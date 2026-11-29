@@ -166,7 +166,7 @@ export const transitGuides: readonly TravelGuide[] = [
   },
   {
     slug: "cara-naik-mrt-singapura-kartu-contactless-ez-link",
-    title: "Naik MRT Singapura Pakai Kartu Indonesia? Cek Biayanya",
+    title: "Biaya MRT Singapura dan Cara Bayar Pakai Kartu Indonesia",
     description:
       "Cara bayar MRT Singapura dari Changi dengan kartu contactless, biaya harian kartu Visa atau Mastercard Indonesia, dan kapan EZ-Link lebih praktis.",
     eyebrow: "TRANSPORTASI SINGAPURA",

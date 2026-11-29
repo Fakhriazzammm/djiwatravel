@@ -5,7 +5,7 @@ export const searchGuides: readonly TravelGuide[] = [
     slug: "anello-dan-legato-largo-apakah-sama",
     title: "anello dan Legato Largo Apakah Sama? Kenali Bedanya Sebelum Beli",
     description:
-      "Dua merek di satu toko resmi Jepang. Bandingkan contoh model, bukaan tas, dan cara membawa barang sebelum memilih untuk perjalananmu.",
+      "Tidak sama: anello dan Legato Largo adalah dua merek berbeda dari Carrot Company. Dua merek di satu toko resmi Jepang. Bandingkan contoh model, bukaan tas, dan cara membawa barang sebelum memilih untuk perjalananmu.",
     heading: "anello dan Legato Largo Apakah Sama? Kenali Bedanya Sebelum Beli",
     eyebrow: "BELANJA JEPANG",
     publishedAt: "2026-11-27",

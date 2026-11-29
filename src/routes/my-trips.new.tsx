@@ -13,6 +13,12 @@ import type { FlightPlace } from "@/lib/flights";
 
 export const Route = createFileRoute("/my-trips/new")({
   loader: () => getGuestTripStatus(),
+  head: () => ({
+    meta: [
+      { title: "Buat agenda perjalanan — Djiwa Travel" },
+      { name: "robots", content: "noindex, follow" },
+    ],
+  }),
   component: NewTrip,
 });
 

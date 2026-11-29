@@ -2,9 +2,10 @@ import { searchGuides } from "./travel-guides-search";
 import { esimExplainerGuides } from "./travel-guides-esim";
 import { itineraryGuides } from "./travel-guides-itinerary";
 import { transitGuides } from "./travel-guides-transit";
+import { gscGuides } from "./travel-guides-gsc";
 
 export type GuideLink =
-  | { to: "/titip-belanja" | "/my-trips/new"; label: string }
+  | { to: "/titip-belanja" | "/my-trips/new" | "/catalog" | "/template"; label: string }
   | { guide: string; label: string }
   | { template: string; label: string };
 
@@ -35,6 +36,7 @@ export type TravelGuide = {
 
 /** Curated guides are intentionally versioned in source so every indexed page stays useful. */
 export const travelGuides: readonly TravelGuide[] = [
+  ...gscGuides,
   ...searchGuides,
   ...transitGuides,
   ...itineraryGuides,
@@ -173,9 +175,9 @@ export const travelGuides: readonly TravelGuide[] = [
   },
   {
     slug: "internet-saat-umrah-dan-perjalanan-ke-arab-saudi",
-    title: "Internet Saat Umrah dan Perjalanan ke Arab Saudi",
+    title: "Internet di Arab Saudi Saat Umrah: eSIM, Roaming, atau SIM Lokal?",
     description:
-      "Persiapan eSIM dan internet untuk umrah: cek perangkat, koordinasi rombongan, simpan informasi penting, dan pahami aktivasi paket.",
+      "Pilihan internet di Arab Saudi untuk umrah dan liburan: cek perangkat, koordinasi rombongan, simpan informasi penting, dan pahami aktivasi paket.",
     eyebrow: "PANDUAN UMRAH",
     heading: "Siapkan koneksi untuk perjalanan umrah dari bandara hingga hotel",
     publishedAt: "2026-10-15",
@@ -751,7 +753,7 @@ export const travelGuides: readonly TravelGuide[] = [
   },
   {
     slug: "itinerary-jepang-7-hari-tokyo-kyoto-osaka",
-    title: "Itinerary Jepang 7 Hari untuk Pemula: Tokyo, Kyoto, Osaka",
+    title: "Itinerary Jepang 7 Hari Tokyo–Kyoto–Osaka untuk Pemula (+ Template Siap Salin)",
     description:
       "Contoh itinerary Jepang 7 hari untuk pertama kali: pembagian hari di Tokyo, Kyoto, dan Osaka, pengaturan transportasi, dan komponen biaya yang perlu dihitung.",
     eyebrow: "PANDUAN JEPANG",

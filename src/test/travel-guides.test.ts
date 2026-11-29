@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { gscGuides } from "@/lib/travel-guides-gsc";
 import { itineraryGuides } from "@/lib/travel-guides-itinerary";
 import { officialTemplates } from "@/lib/official-templates";
 import { buildGuideRss, buildGuidesFullText } from "@/lib/guide-feed";
@@ -103,7 +104,7 @@ describe("travel guide SEO registry", () => {
     );
     expect(guides).toHaveLength(10);
     expect(new Set(guides.map((g) => g.image)).size).toBe(10);
-    const newest = getNewestTravelGuides(10 + itineraryGuides.length);
+    const newest = getNewestTravelGuides(10 + itineraryGuides.length + gscGuides.length);
     for (const guide of guides) expect(newest).toContain(guide);
     for (const guide of guides) {
       expect(guide.faqs?.length).toBeGreaterThanOrEqual(2);
@@ -139,6 +140,23 @@ describe("travel guide SEO registry", () => {
       "utf8",
     );
     for (const slug of slugs) expect(sql).toContain(`'${slug}'`);
+  });
+
+  it("publishes ten long-form guides planned from Search Console queries", () => {
+    expect(gscGuides).toHaveLength(10);
+    const slugs = new Set(travelGuides.map((g) => g.slug));
+    expect(slugs.size).toBe(travelGuides.length);
+    for (const guide of gscGuides) {
+      expect(guide.paragraphs.length).toBeGreaterThanOrEqual(6);
+      expect(guide.steps.length).toBeGreaterThanOrEqual(5);
+      expect(guide.faqs?.length).toBeGreaterThanOrEqual(2);
+      expect(guide.sources?.length).toBeGreaterThanOrEqual(1);
+      for (const link of guide.relatedLinks ?? []) {
+        if ("guide" in link) expect(slugs.has(link.guide)).toBe(true);
+        if ("template" in link)
+          expect(officialTemplates.some((t) => t.slug === link.template)).toBe(true);
+      }
+    }
   });
 
   it("builds RSS and full-text feeds for every guide", () => {

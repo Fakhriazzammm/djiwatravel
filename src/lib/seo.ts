@@ -86,12 +86,22 @@ export function organizationJsonLd(): JsonLd {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: "Djiwa Travel",
+    alternateName: ["Djiwa", "DjiwaTravel", "djiwatravel.com"],
     url: `${SEO_BASE_URL}/`,
     logo: `${SEO_BASE_URL}/icon-512.png`,
     description:
       "Layanan eSIM internasional untuk traveler Indonesia: bayar Rupiah lewat QRIS atau virtual account, eSIM dikirim digital.",
     areaServed: "ID",
-    knowsAbout: ["eSIM", "paket data roaming internasional", "travel"],
+    knowsAbout: [
+      "eSIM",
+      "eSIM traveling",
+      "paket data roaming internasional",
+      "itinerary perjalanan",
+      "template itinerary",
+      "titip belanja luar negeri",
+      "transportasi bandara",
+      "travel",
+    ],
   };
 }
 
@@ -100,6 +110,7 @@ export function websiteJsonLd(): JsonLd {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: "Djiwa Travel",
+    alternateName: ["Djiwa", "djiwatravel.com"],
     url: `${SEO_BASE_URL}/`,
     inLanguage: "id-ID",
   };
