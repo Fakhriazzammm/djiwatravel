@@ -643,6 +643,7 @@ function Settings({
     key:
       | "feePercent"
       | "shippingIdr"
+      | "shippingOutsideJavaIdr"
       | "paymentWindowMinutes"
       | "maxQtyPerItem"
       | "maxLinesPerOrder"
@@ -748,7 +749,11 @@ function Settings({
           Jasa titip (%)<div className="mt-1">{num("feePercent")}</div>
         </label>
         <label className="text-xs font-semibold">
-          Ongkir per pesanan (Rp)<div className="mt-1">{num("shippingIdr")}</div>
+          Ongkir Pulau Jawa per pesanan (Rp)<div className="mt-1">{num("shippingIdr")}</div>
+        </label>
+        <label className="text-xs font-semibold">
+          Ongkir luar Jawa per pesanan (Rp)
+          <div className="mt-1">{num("shippingOutsideJavaIdr")}</div>
         </label>
         {SHOPPER_COUNTRIES.map((c) => (
           <label key={c.code} className="text-xs font-semibold">

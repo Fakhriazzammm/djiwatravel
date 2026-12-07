@@ -819,6 +819,7 @@ export async function createShoppingOrderHandler({
     rate,
     config,
     domesticIdr,
+    data.address.postalCode,
   );
   if (quote.totalIdr <= 0) throw new Error("Pesanan kosong");
 

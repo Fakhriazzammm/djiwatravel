@@ -16,6 +16,7 @@ import {
   brandById,
   brandChipAction,
   formatIdr,
+  isJavaPostalCode,
   formatMinor,
   productGallery,
   productTitle,
@@ -549,7 +550,10 @@ export function CartSheet({
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const quote = useMemo(() => cartQuote(cart, money.rate, config), [cart, money.rate, config]);
+  const quote = useMemo(
+    () => cartQuote(cart, money.rate, config, address.postalCode),
+    [cart, money.rate, config, address.postalCode],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -688,7 +692,14 @@ export function CartSheet({
               <Row label="Kirim dalam Jepang (estimasi)" value={formatIdr(quote.domesticIdr)} />
             )}
             <Row label={`Jasa titip ${config.feePercent}%`} value={formatIdr(quote.feeIdr)} />
-            <Row label="Ongkir ke Indonesia" value={formatIdr(quote.shippingIdr)} />
+            <Row
+              label={
+                /^\d{5}$/.test(address.postalCode.trim())
+                  ? `Ongkir ke Indonesia (${isJavaPostalCode(address.postalCode) ? "Pulau Jawa" : "luar Jawa"})`
+                  : `Ongkir (Jawa ${formatIdr(config.shippingIdr)}, luar Jawa ${formatIdr(config.shippingOutsideJavaIdr)})`
+              }
+              value={formatIdr(quote.shippingIdr)}
+            />
             <Row label="Total" value={formatIdr(quote.totalIdr)} strong />
           </dl>
           <FeeExplainer config={config} hasMarket={quote.domesticIdr > 0} />

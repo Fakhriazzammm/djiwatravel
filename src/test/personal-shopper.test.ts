@@ -121,6 +121,17 @@ describe("shopper pricing", () => {
     expect(q.shippingIdr).toBe(60000);
     expect(q.totalIdr).toBe(135450 + 13600 + 60000);
   });
+  it("charges flat shipping by postal code: Java Rp 20.000, outside Java Rp 40.000", () => {
+    const cfg = { feePercent: 0, shippingIdr: 20000, shippingOutsideJavaIdr: 40000 };
+    const line = [{ unitMinor: 1000, quantity: 1 }];
+    const ship = (postal?: string) => quoteShopperOrder(line, 100, cfg, 0, postal).shippingIdr;
+    for (const java of ["10110", "16424", "40115", "46100", "55281", "60111", "69999"])
+      expect(ship(java), java).toBe(20000);
+    for (const outside of ["23111", "35141", "20111", "75111", "80361", "90111", "99999"])
+      expect(ship(outside), outside).toBe(40000);
+    expect(ship(undefined)).toBe(20000);
+    expect(ship("abc")).toBe(20000);
+  });
   it("charges nothing for an empty cart", () => {
     expect(quoteShopperOrder([], 105, { feePercent: 10, shippingIdr: 60000 }).totalIdr).toBe(0);
   });

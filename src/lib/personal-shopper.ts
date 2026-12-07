@@ -161,8 +161,10 @@ export type ShopperConfig = {
   brands: Record<ShopperBrandId, boolean>;
   /** Service fee on the goods subtotal, in percent. */
   feePercent: number;
-  /** One shipping charge per order, in IDR. */
+  /** One shipping charge per order inside Java (by postal code), in IDR. */
   shippingIdr: number;
+  /** One shipping charge per order outside Java, in IDR. */
+  shippingOutsideJavaIdr: number;
   /** IDR for one unit of the country's currency (for example 105 for 1 JPY). */
   rates: Record<string, number>;
   /** How long the quoted rate holds while the customer pays, in minutes. */
@@ -193,7 +195,8 @@ export const DEFAULT_SHOPPER_CONFIG: ShopperConfig = {
     muji: false,
   },
   feePercent: 10,
-  shippingIdr: 60_000,
+  shippingIdr: 20_000,
+  shippingOutsideJavaIdr: 40_000,
   rates: { JPY: 105, KRW: 11.5, THB: 460, SGD: 12_000 },
   paymentWindowMinutes: 60,
   maxQtyPerItem: 5,
@@ -326,6 +329,10 @@ export function parseShopperConfig(value: unknown): ShopperConfig {
       raw["shippingIdr"] === undefined
         ? d.shippingIdr
         : intIn(raw["shippingIdr"], 0, 5_000_000, "shippingIdr"),
+    shippingOutsideJavaIdr:
+      raw["shippingOutsideJavaIdr"] === undefined
+        ? d.shippingOutsideJavaIdr
+        : intIn(raw["shippingOutsideJavaIdr"], 0, 5_000_000, "shippingOutsideJavaIdr"),
     rates,
     paymentWindowMinutes:
       raw["paymentWindowMinutes"] === undefined
@@ -410,6 +417,28 @@ export const marketEnabled = (config: ShopperConfig, site: MarketSite) =>
 /** IDR for an amount in the store's minor units (whole yen for Japan). */
 export const toIdr = (minor: number, rate: number) => Math.round(minor * rate);
 
+/**
+ * Java postal codes: 10000-19999 (Jakarta, Banten, Bogor, Depok, Bekasi) and 40000-69999 (Jawa Barat,
+ * Jawa Tengah, DI Yogyakarta, Jawa Timur). Everything else is outside Java.
+ */
+export function isJavaPostalCode(postalCode: string | undefined): boolean {
+  const code = (postalCode ?? "").trim();
+  if (!/^\d{5}$/.test(code)) return false;
+  const n = Number(code);
+  return (n >= 10000 && n <= 19999) || (n >= 40000 && n <= 69999);
+}
+
+/** Flat shipping to the customer: the Java price for a Java postal code, otherwise the outside price. */
+export function shippingForPostalCode(
+  config: { shippingIdr: number; shippingOutsideJavaIdr?: number },
+  postalCode: string | undefined,
+): number {
+  const outside = config.shippingOutsideJavaIdr ?? config.shippingIdr;
+  // Until a postal code is known the cart shows the Java price (the cheaper flat rate).
+  if (!postalCode || !/^\d{5}$/.test(postalCode.trim())) return config.shippingIdr;
+  return isJavaPostalCode(postalCode) ? config.shippingIdr : outside;
+}
+
 export type QuoteLine = { unitMinor: number; quantity: number };
 export type OrderQuote = {
   subtotalIdr: number;
@@ -429,13 +458,16 @@ export type OrderQuote = {
 export function quoteShopperOrder(
   lines: readonly QuoteLine[],
   rate: number,
-  config: Pick<ShopperConfig, "feePercent" | "shippingIdr">,
+  config: Pick<ShopperConfig, "feePercent" | "shippingIdr"> & {
+    shippingOutsideJavaIdr?: number;
+  },
   domesticIdr = 0,
+  postalCode?: string,
 ): OrderQuote {
   const subtotalIdr = lines.reduce((sum, l) => sum + toIdr(l.unitMinor, rate) * l.quantity, 0);
   const feeIdr =
     subtotalIdr === 0 ? 0 : Math.ceil((subtotalIdr * config.feePercent) / 100 / 100) * 100;
-  const shippingIdr = subtotalIdr === 0 ? 0 : config.shippingIdr;
+  const shippingIdr = subtotalIdr === 0 ? 0 : shippingForPostalCode(config, postalCode);
   const domestic = subtotalIdr === 0 ? 0 : domesticIdr;
   return {
     subtotalIdr,

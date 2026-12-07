@@ -126,8 +126,10 @@ export function cartQuote(
   cart: readonly CartLine[],
   rate: number,
   config: Pick<ShopperConfig, "feePercent" | "shippingIdr"> & {
+    shippingOutsideJavaIdr?: number;
     market?: Pick<ShopperConfig["market"], "domesticIdr">;
   },
+  postalCode?: string,
 ) {
   const marketLines = cart.filter((l) => l.marketItemId).length;
   return quoteShopperOrder(
@@ -135,5 +137,6 @@ export function cartQuote(
     rate,
     config,
     marketLines * (config.market?.domesticIdr ?? 0),
+    postalCode,
   );
 }
