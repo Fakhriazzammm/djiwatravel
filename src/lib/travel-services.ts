@@ -59,7 +59,8 @@ export const travelServices: TravelServiceCategory[] = [
     label: "Kirim Barang",
     description: "Express mancanegara",
     icon: "shipping",
-    status: "COMING_SOON",
+    status: "ACTIVE",
+    href: "/kirim-barang",
     displayOrder: 5,
   },
   {
@@ -67,7 +68,8 @@ export const travelServices: TravelServiceCategory[] = [
     label: "Titip Belanja",
     description: "Belanja dari jauh",
     icon: "personal-shopper",
-    status: "COMING_SOON",
+    status: "ACTIVE",
+    href: "/titip-belanja",
     displayOrder: 6,
   },
   {
