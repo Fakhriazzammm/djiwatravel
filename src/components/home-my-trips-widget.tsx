@@ -17,6 +17,7 @@ import {
   Sun,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useHomeTripView } from "@/hooks/use-home-trip-view";
 import ItineraryMap from "@/components/itinerary-map";
 import { TripMiniRoute } from "@/components/trip-mini-route";
 import { formatTripMoney } from "@/lib/trip-money";
@@ -28,7 +29,7 @@ import {
   type MapPin,
   type MapRoute,
 } from "@/lib/itinerary-map";
-import { buildHomeTripWidget, buildMyTripsHome, type HomeTripWidget } from "@/lib/my-trips-home";
+import type { HomeTripWidget } from "@/lib/my-trips-home";
 import { compactMoney } from "@/lib/trip-overview";
 import { getTripWeather } from "@/lib/trip-weather.fn";
 import {
@@ -37,7 +38,6 @@ import {
   type DayWeather,
   type WeatherKind,
 } from "@/lib/trip-weather";
-import { getMyTripsHome } from "@/lib/my-trips.fn";
 
 type Section = "itinerary" | "budget" | "checklist" | "bookings";
 
@@ -52,35 +52,22 @@ const WEATHER_ICON: Record<WeatherKind, typeof Sun> = {
   snow: Snowflake,
 };
 
-type State = { status: "loading" } | { status: "ready"; home: ReturnType<typeof buildMyTripsHome> };
-
 const CARD = "ios-card mt-2 p-4";
 
 /**
  * Home entry point for /my-trips. Signed-out users, users without a trip and load failures all
  * land on the same "start planning" call to action; an unavailable trip list never blocks Home.
+ * Home passes the `view` it already loaded for the "next step" card so the list is read once.
  */
-export function HomeMyTripsWidget({ signedIn }: { signedIn: boolean }) {
-  const [state, setState] = useState<State>({ status: "loading" });
-
-  useEffect(() => {
-    if (!signedIn) {
-      setState({ status: "ready", home: buildMyTripsHome([], [], []) });
-      return;
-    }
-    let cancelled = false;
-    void getMyTripsHome()
-      .then((home) => !cancelled && setState({ status: "ready", home }))
-      .catch(() => !cancelled && setState({ status: "ready", home: buildMyTripsHome([], [], []) }));
-    return () => {
-      cancelled = true;
-    };
-  }, [signedIn]);
-
-  const view = useMemo(
-    () => (state.status === "ready" ? buildHomeTripWidget(state.home, new Date()) : null),
-    [state],
-  );
+export function HomeMyTripsWidget({
+  signedIn,
+  view: provided,
+}: {
+  signedIn: boolean;
+  view?: HomeTripWidget | null;
+}) {
+  const own = useHomeTripView(signedIn, provided !== undefined);
+  const view = provided !== undefined ? provided : own;
 
   if (!view) {
     return (

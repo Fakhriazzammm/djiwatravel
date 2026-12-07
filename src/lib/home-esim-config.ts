@@ -28,6 +28,14 @@ export type HomeEsimConfig = {
   quickBuyEnabled: boolean;
   /** Shows the My Trips widget on Home. Admin-controlled; defaults on. */
   myTripsWidgetEnabled: boolean;
+  /** "Langkah berikutnya" card under the hero. Admin-controlled; defaults on. */
+  contextCardEnabled: boolean;
+  /** "Paket Jepang" bundle card (eSIM, Titip Belanja, Kirim Barang, panduan). Defaults on. */
+  japanBundleEnabled: boolean;
+  /** Photo mosaic of other destinations under the Japan bundle. Defaults on. */
+  destinationMosaicEnabled: boolean;
+  /** "Baca sebelum berangkat" guide strip. Defaults on. */
+  guidesEnabled: boolean;
   /** Shows provider multi-country bundles (Asia, Eropa, Global…) on Home, Finder and destination pages. */
   multiCountryEnabled: boolean;
   /** Destination pages pick the trip length with a day slider (1–60); off falls back to the range tabs. */
@@ -53,6 +61,10 @@ export const DESTINATION_ORDER_MAX = 12;
 export const DEFAULT_HOME_ESIM_CONFIG: HomeEsimConfig = {
   quickBuyEnabled: true,
   myTripsWidgetEnabled: true,
+  contextCardEnabled: true,
+  japanBundleEnabled: true,
+  destinationMosaicEnabled: true,
+  guidesEnabled: true,
   multiCountryEnabled: true,
   daySliderEnabled: true,
   heroSky: "auto",
@@ -119,6 +131,10 @@ export function parseHomeEsimConfig(value: unknown): HomeEsimConfig {
   const input = value as {
     quickBuyEnabled?: unknown;
     myTripsWidgetEnabled?: unknown;
+    contextCardEnabled?: unknown;
+    japanBundleEnabled?: unknown;
+    destinationMosaicEnabled?: unknown;
+    guidesEnabled?: unknown;
     multiCountryEnabled?: unknown;
     daySliderEnabled?: unknown;
     heroSky?: unknown;
@@ -134,6 +150,17 @@ export function parseHomeEsimConfig(value: unknown): HomeEsimConfig {
   // Records saved before the widget existed omit the flag; treat that as enabled.
   if (input.myTripsWidgetEnabled !== undefined && typeof input.myTripsWidgetEnabled !== "boolean") {
     throw new Error("myTripsWidgetEnabled harus boolean");
+  }
+  // Home layout blocks (added with the 2026-12 redesign): records saved earlier omit them, so on.
+  for (const key of [
+    "contextCardEnabled",
+    "japanBundleEnabled",
+    "destinationMosaicEnabled",
+    "guidesEnabled",
+  ] as const) {
+    if (input[key] !== undefined && typeof input[key] !== "boolean") {
+      throw new Error(`${key} harus boolean`);
+    }
   }
   if (input.multiCountryEnabled !== undefined && typeof input.multiCountryEnabled !== "boolean") {
     throw new Error("multiCountryEnabled harus boolean");
@@ -202,6 +229,10 @@ export function parseHomeEsimConfig(value: unknown): HomeEsimConfig {
   return {
     quickBuyEnabled: input.quickBuyEnabled,
     myTripsWidgetEnabled: input.myTripsWidgetEnabled ?? true,
+    contextCardEnabled: (input.contextCardEnabled as boolean | undefined) ?? true,
+    japanBundleEnabled: (input.japanBundleEnabled as boolean | undefined) ?? true,
+    destinationMosaicEnabled: (input.destinationMosaicEnabled as boolean | undefined) ?? true,
+    guidesEnabled: (input.guidesEnabled as boolean | undefined) ?? true,
     multiCountryEnabled: input.multiCountryEnabled ?? true,
     daySliderEnabled: input.daySliderEnabled ?? true,
     heroSky: input.heroSky ?? "auto",

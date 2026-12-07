@@ -1,5 +1,5 @@
 import { MoneyInput } from "@/components/money-input";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { BackBar, Page, btnRed, group, label, row } from "@/components/shell";
 import { postTrip } from "@/lib/my-trips.fn";
@@ -9,6 +9,8 @@ import { CustomerAuth } from "@/components/customer-auth";
 import { TripCountryPicker } from "@/components/trip-country-picker";
 import { tripCurrencyFor } from "@/lib/trip-countries";
 import { FlightPlaceField } from "@/components/flight-place-field";
+import { useTemplatesStatus } from "@/hooks/use-templates-status";
+import { useTravoAvailable } from "@/hooks/use-travo-available";
 import type { FlightPlace } from "@/lib/flights";
 
 export const Route = createFileRoute("/my-trips/new")({
@@ -39,6 +41,8 @@ function NewTrip() {
     totalBudgetMinor: 0,
     timezone: "",
   });
+  const travoOn = useTravoAvailable();
+  const templatesOn = useTemplatesStatus().enabled;
   const [origin, setOrigin] = useState<FlightPlace | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -72,6 +76,34 @@ function NewTrip() {
             Simpan rencana perjalananmu di satu tempat.
           </p>
         </div>
+        {(travoOn || templatesOn) && (
+          <div
+            data-testid="new-trip-shortcuts"
+            className="flex items-center gap-2 rounded-2xl bg-brand-red-soft px-3 py-2"
+          >
+            <span className="min-w-0 flex-1 text-[12px] leading-snug">
+              <b className="block text-[13px]">Mau lebih cepat?</b>
+              Biarkan itinerary disusun untukmu.
+            </span>
+            {travoOn && (
+              <Link
+                to="/travo"
+                search={{ q: "Buatkan itinerary perjalanan saya" }}
+                className="tap inline-flex min-h-9 shrink-0 items-center rounded-xl bg-brand-red px-3 text-[13px] font-semibold text-white"
+              >
+                Dengan Travo
+              </Link>
+            )}
+            {templatesOn && (
+              <Link
+                to="/template"
+                className="tap inline-flex min-h-9 shrink-0 items-center rounded-xl bg-surface px-3 text-[13px] font-semibold"
+              >
+                Template
+              </Link>
+            )}
+          </div>
+        )}
         {!user && !authLoading && (
           <section className="rounded-2xl bg-surface px-3 py-2.5 ring-1 ring-border/50">
             {guestBlocked ? (

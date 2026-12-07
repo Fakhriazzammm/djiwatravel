@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { SwipeableTicket, useSwipeHint, type SwipeAction } from "@/components/swipeable-ticket";
 import { CustomerAuth } from "@/components/customer-auth";
+import { ItineraryHub } from "@/components/my-trips/itinerary-hub";
 import { FixedLayer } from "@/components/motion-primitives";
 import { Page } from "@/components/shell";
 import { claimGuestTrips } from "@/lib/guest-trips.fn";
@@ -232,14 +233,32 @@ function MyTrips() {
 
   return (
     <Page>
-      <h1 className="px-1 pb-2 pt-1 text-[22px] font-bold leading-tight tracking-tight">
-        Perjalanan
-      </h1>
+      <header className="px-1 pb-1 pt-1">
+        <h1 className="text-[22px] font-bold leading-tight tracking-tight">Perjalanan</h1>
+        <p className="text-[12px] text-muted-foreground">
+          Itinerary, budget, checklist, dan booking di satu tempat.
+        </p>
+      </header>
 
       {guestMode && <GuestBanner guest={data.guest} />}
 
+      {view === "today" && (user || data.guest.remaining > 0) && (
+        <ItineraryHub
+          trip={
+            data.focusTrip
+              ? {
+                  id: data.focusTrip.id,
+                  title: tripTitle(data.focusTrip),
+                  destination: data.focusTrip.destination_name,
+                  emptyAgenda: data.agenda.length === 0,
+                }
+              : null
+          }
+        />
+      )}
+
       <nav
-        className="flex rounded-[10px] bg-secondary p-0.5"
+        className="mt-3 flex rounded-[10px] bg-secondary p-0.5"
         role="tablist"
         aria-label="Tampilan perjalanan"
       >
@@ -272,7 +291,7 @@ function MyTrips() {
         onShare={openShare}
       />
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <AlertDialogContent className="max-w-[20rem] rounded-2xl p-5">
+        <AlertDialogContent className="max-w-[20rem] rounded-2xl p-4">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-[16px]">Hapus perjalanan?</AlertDialogTitle>
             <AlertDialogDescription className="text-[13px]">

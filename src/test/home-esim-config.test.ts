@@ -16,6 +16,10 @@ const valid: HomeEsimConfig = {
   multiCountryEnabled: true,
   daySliderEnabled: true,
   myTripsWidgetEnabled: true,
+  contextCardEnabled: true,
+  japanBundleEnabled: true,
+  destinationMosaicEnabled: true,
+  guidesEnabled: true,
   heroSky: "auto",
   recentPurchasesEnabled: true,
   destinationOrder: ["KR", "JP"],
@@ -39,6 +43,23 @@ describe("home eSIM config", () => {
     ).toBe(false);
     expect(() => parseHomeEsimConfig({ ...valid, myTripsWidgetEnabled: "no" })).toThrow();
     expect(DEFAULT_HOME_ESIM_CONFIG.myTripsWidgetEnabled).toBe(true);
+  });
+
+  it("defaults the redesigned Home blocks on for older records and rejects non-booleans", () => {
+    const {
+      contextCardEnabled: _a,
+      japanBundleEnabled: _b,
+      destinationMosaicEnabled: _c,
+      guidesEnabled: _d,
+      ...legacy
+    } = valid;
+    const parsed = parseHomeEsimConfig(legacy);
+    expect(parsed.contextCardEnabled).toBe(true);
+    expect(parsed.japanBundleEnabled).toBe(true);
+    expect(parsed.destinationMosaicEnabled).toBe(true);
+    expect(parsed.guidesEnabled).toBe(true);
+    expect(parseHomeEsimConfig({ ...valid, guidesEnabled: false }).guidesEnabled).toBe(false);
+    expect(() => parseHomeEsimConfig({ ...valid, japanBundleEnabled: "no" })).toThrow();
   });
 
   it("defaults the day slider on for older records and rejects non-booleans", () => {

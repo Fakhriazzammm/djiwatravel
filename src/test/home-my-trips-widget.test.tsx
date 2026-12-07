@@ -138,10 +138,13 @@ describe("Home trip card model (design A)", () => {
 
 describe("Home integration contract", () => {
   const home = readFileSync("src/routes/index.tsx", "utf8");
-  it("gates the widget on the admin flag and reuses the Explore service grid", () => {
+  it("gates the widget on the admin flag and builds the bento from the Explore service source", () => {
     expect(home).toContain("homeConfig.myTripsWidgetEnabled");
     expect(home).toContain("<HomeMyTripsWidget");
-    expect(home).toContain("<ServiceCategoryGrid waitlist />");
+    expect(home).toContain("<HomeServiceBento");
+    expect(readFileSync("src/components/home/home-service-bento.tsx", "utf8")).toContain(
+      "useExploreServices",
+    );
     expect(readFileSync("src/routes/explore.tsx", "utf8")).toContain("<ServiceCategoryGrid />");
   });
   it("renders the compact empty strip with a single Mulai call to action", () => {

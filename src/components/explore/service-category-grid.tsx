@@ -40,7 +40,7 @@ const WAITLIST_FEATURE: Record<string, "shipping" | "shopper"> = {
   "personal-shopper": "shopper",
 };
 
-function useExploreServices() {
+export function useExploreServices() {
   const flights = useFlightsStatus();
   const flightsTile = flights.available && showFlightsTile(flights.config);
   const templatesTile = useTemplatesStatus().showTile;

@@ -120,6 +120,42 @@ export function AdminHomeEsimPanel({
         <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">
           <input
             type="checkbox"
+            checked={draft.contextCardEnabled}
+            onChange={(event) => setDraft({ ...draft, contextCardEnabled: event.target.checked })}
+            className="size-5 accent-primary"
+          />
+          Kartu "Langkah berikutnya" di bawah hero (eSIM, trip, itinerary)
+        </label>
+        <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">
+          <input
+            type="checkbox"
+            checked={draft.japanBundleEnabled}
+            onChange={(event) => setDraft({ ...draft, japanBundleEnabled: event.target.checked })}
+            className="size-5 accent-primary"
+          />
+          Kartu "Paket Jepang" (eSIM, Titip Belanja, Kirim Barang, panduan pajak)
+        </label>
+        <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">
+          <input
+            type="checkbox"
+            checked={draft.destinationMosaicEnabled}
+            onChange={(event) => setDraft({ ...draft, destinationMosaicEnabled: event.target.checked })}
+            className="size-5 accent-primary"
+          />
+          Mosaik foto "Tujuan lain" dengan harga eSIM
+        </label>
+        <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">
+          <input
+            type="checkbox"
+            checked={draft.guidesEnabled}
+            onChange={(event) => setDraft({ ...draft, guidesEnabled: event.target.checked })}
+            className="size-5 accent-primary"
+          />
+          Strip "Baca sebelum berangkat" (panduan travel)
+        </label>
+        <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">
+          <input
+            type="checkbox"
             checked={draft.multiCountryEnabled}
             onChange={(event) => setDraft({ ...draft, multiCountryEnabled: event.target.checked })}
             className="size-5 accent-primary"

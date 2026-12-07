@@ -1,11 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Bell, Search, ChevronRight, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { glassIconButtonClass, Page, SectionTitle } from "@/components/shell";
+import { useEffect, useMemo, useState } from "react";
+import { glassIconButtonClass, Page } from "@/components/shell";
 import { HomeHero } from "@/components/home-hero";
 import { InstallAppCard } from "@/components/install-app-card";
 import { RecentPurchaseToast } from "@/components/recent-purchase-toast";
-import { FixedLayer, Reveal, Stagger } from "@/components/motion-primitives";
+import { FixedLayer } from "@/components/motion-primitives";
 import { destinations, type Destination } from "@/lib/catalog";
 import {
   getBundleGroups,
@@ -15,11 +15,20 @@ import {
 import { useOrders } from "@/lib/orders";
 import { CustomerAuth } from "@/components/customer-auth";
 import { useBetterAuthUser } from "@/lib/use-better-auth-user";
-import { destinationPhoto } from "@/lib/destination-artwork";
 import { formatTravelGuideDate, getNewestTravelGuides } from "@/lib/travel-guides";
 import { HomeMyTripsWidget } from "@/components/home-my-trips-widget";
-import { ServiceCategoryGrid } from "@/components/explore/service-category-grid";
-import { EsimHomeSummaryCard } from "@/components/esim-home-summary-card";
+import { HomeContextCard } from "@/components/home/home-context-card";
+import { HomeDestinationMosaic } from "@/components/home/home-destination-mosaic";
+import { HomeDock } from "@/components/home/home-dock";
+import { HomeEsimPasses } from "@/components/home/home-esim-passes";
+import { HomeEsimQuickSheet } from "@/components/home/home-esim-quick-sheet";
+import { HomeJapanBundle } from "@/components/home/home-japan-bundle";
+import { HomeServiceBento, type HomeBentoMode } from "@/components/home/home-service-bento";
+import { HomeTravoFab } from "@/components/home/home-travo-fab";
+import { EsimCheckoutSheet } from "@/components/esim-checkout-sheet";
+import { useHomeTripView } from "@/hooks/use-home-trip-view";
+import { buildEsimWalletCards } from "@/lib/esim-home-wallet";
+import { buildHomeContext } from "@/lib/home-context";
 import { EsimPackageResults } from "@/components/esim-package-results";
 import { jsonLdScript, organizationJsonLd, websiteJsonLd } from "@/lib/seo";
 import { useReducedMotion } from "motion/react";
@@ -117,6 +126,12 @@ function Home() {
     };
   }, []);
   const [sheetDestination, setSheetDestination] = useState<SheetDestination | null>(null);
+  const [heroTab, setHeroTab] = useState<HomeBentoMode>("esim");
+  const [quick, setQuick] = useState<{ open: boolean; code: string | null }>({
+    open: false,
+    code: null,
+  });
+  const [checkoutCode, setCheckoutCode] = useState<string | null>(null);
   const { user, loading } = useBetterAuthUser();
   const unread = useUnreadNotifications(Boolean(user));
   useEffect(() => {
@@ -203,6 +218,26 @@ function Home() {
     else setSearchOpen(true);
   };
   const accountLabel = user?.name?.trim().split(/\s+/)[0] || "Akun";
+  const tripView = useHomeTripView(
+    Boolean(user),
+    !homeConfig.myTripsWidgetEnabled && !homeConfig.contextCardEnabled,
+  );
+  const walletCards = useMemo(
+    () => (orders ? buildEsimWalletCards(orders, Date.now(), homeConfig.lowQuotaPercent) : null),
+    [orders, homeConfig.lowQuotaPercent],
+  );
+  const homeContext = useMemo(
+    () => buildHomeContext(walletCards, tripView),
+    [walletCards, tripView],
+  );
+  const openQuickEsim = (code: string | null) => {
+    if (!homeConfig.quickBuyEnabled) {
+      setSearchOpen(true);
+      return;
+    }
+    trackAnalytics("home_esim_sheet_open", "/", { destination: code ?? "none", source: "rail" });
+    setQuick({ open: true, code });
+  };
 
   return (
     <Page>
@@ -214,6 +249,7 @@ function Home() {
         travoTab={travoTab}
         searchOpen={searchOpen}
         onOpenSearch={() => setSearchOpen(true)}
+        onTabChange={setHeroTab}
         headerAction={
           <>
             {loading ? (
@@ -385,174 +421,161 @@ function Home() {
         </FixedLayer>
       )}
 
-      <Reveal as="section" className="relative z-[4] -mt-16">
-        <EsimHomeSummaryCard
+      <div className="flex flex-col gap-3.5 pb-2">
+        {homeConfig.contextCardEnabled ? (
+          <HomeContextCard
+            context={homeContext}
+            onQuickEsim={openQuickEsim}
+            onBuy={setCheckoutCode}
+          />
+        ) : (
+          <div className="-mt-6" />
+        )}
+
+        {((!loading && !user && orders !== null && orders.length > 0) || promo) && (
+          <div className="flex flex-col gap-2">
+            {!loading && !user && orders !== null && orders.length > 0 && (
+              <Link
+                to="/profile"
+                search={{
+                  admin: undefined,
+                  returnTo: undefined,
+                  calendar: undefined,
+                  calendarSync: undefined,
+                }}
+                data-testid="home-sync-prompt"
+                className="tap flex min-h-11 w-full items-center gap-2 rounded-2xl bg-surface px-3 text-left text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">Masuk agar eSIM tersimpan di akunmu</span>
+                  <span className="block text-[11px] text-muted-foreground">
+                    eSIM ini baru ada di browser ini. Masuk untuk melihatnya di perangkat lain.
+                  </span>
+                </span>
+                <ChevronRight
+                  className="size-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </Link>
+            )}
+            {promo && (
+              <button
+                type="button"
+                onClick={openPromo}
+                data-testid="home-promo-banner"
+                className="tap flex min-h-11 w-full items-center gap-2 rounded-2xl bg-surface px-3 text-left text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="min-w-0 flex-1 truncate">{promo.text}</span>
+                <ChevronRight
+                  className="size-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </button>
+            )}
+          </div>
+        )}
+
+        <section aria-labelledby="home-services-title">
+          <div className="mb-2 flex items-baseline justify-between gap-3">
+            <h2 id="home-services-title" className="text-[15px] font-bold tracking-[-0.01em]">
+              Kebutuhan perjalanan
+            </h2>
+            <Link to="/explore" className="tap text-xs font-semibold text-brand-red">
+              Semua
+            </Link>
+          </div>
+          <HomeServiceBento
+            mode={heroTab}
+            esimQuick={homeConfig.quickBuyEnabled}
+            onOpenEsim={() => openQuickEsim(null)}
+          />
+        </section>
+
+        <HomeEsimPasses
           orders={orders}
-          onSearchPackages={() => setSearchOpen(true)}
-          destinations={railDestinations}
-          onSelectDestination={(destination) => {
-            // Packages open inside the card; only the funnel events are recorded here.
-            trackAnalytics("home_esim_chip_tap", "/", { destination: destination.code });
-            trackAnalytics("home_esim_sheet_open", "/", {
-              destination: destination.code,
-              source: "rail",
-            });
-          }}
-          config={homeConfig}
-          bundleChip={bundleChip}
+          lowQuotaPercent={homeConfig.lowQuotaPercent}
+          onBuy={setCheckoutCode}
         />
-        {!loading && !user && orders !== null && orders.length > 0 && (
-          <Link
-            to="/profile"
-            search={{
-              admin: undefined,
-              returnTo: undefined,
-              calendar: undefined,
-              calendarSync: undefined,
-            }}
-            data-testid="home-sync-prompt"
-            className="tap mt-2.5 flex min-h-11 w-full items-center gap-2 rounded-2xl border border-border/60 bg-surface px-4 text-left text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold">Masuk agar eSIM tersimpan di akunmu</span>
-              <span className="block text-[12px] text-muted-foreground">
-                eSIM ini baru ada di browser ini. Masuk untuk melihatnya di perangkat lain.
-              </span>
-            </span>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          </Link>
+
+        {homeConfig.myTripsWidgetEnabled && (
+          <section aria-labelledby="home-trips-title">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 id="home-trips-title" className="text-[15px] font-bold tracking-[-0.01em]">
+                Perjalananmu
+              </h2>
+              <Link to="/my-trips" className="tap text-xs font-semibold text-brand-red">
+                Buka ›
+              </Link>
+            </div>
+            <HomeMyTripsWidget signedIn={Boolean(user)} view={tripView} />
+          </section>
         )}
-        {promo && (
-          <button
-            type="button"
-            onClick={openPromo}
-            data-testid="home-promo-banner"
-            className="tap mt-2.5 flex min-h-11 w-full items-center gap-2 rounded-2xl border border-border/60 bg-surface px-4 text-left text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <span className="min-w-0 flex-1 truncate">{promo.text}</span>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          </button>
+
+        {homeConfig.japanBundleEnabled && <HomeJapanBundle onOpenEsim={openQuickEsim} />}
+
+        {homeConfig.destinationMosaicEnabled && (
+          <HomeDestinationMosaic destinations={railDestinations} onOpenEsim={openQuickEsim} />
         )}
-      </Reveal>
-      {homeConfig.myTripsWidgetEnabled && (
-        <Reveal as="section" className="mt-4" aria-labelledby="home-trips-title">
-          <SectionTitle action={<Link to="/my-trips">Buka ›</Link>}>
-            <span id="home-trips-title">Perjalananmu</span>
-          </SectionTitle>
-          <HomeMyTripsWidget signedIn={Boolean(user)} />
-        </Reveal>
-      )}
-      <RecentPurchaseToast paused={searchOpen || sheetDestination !== null} />
+
+        {homeConfig.guidesEnabled && (
+          <section aria-labelledby="home-guides-title">
+            <div className="mb-2 flex items-baseline justify-between gap-3">
+              <h2 id="home-guides-title" className="text-[15px] font-bold tracking-[-0.01em]">
+                Baca sebelum berangkat
+              </h2>
+              <Link to="/panduan" className="tap text-xs font-semibold text-brand-red">
+                Semua panduan
+              </Link>
+            </div>
+            <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto scroll-px-4 px-4">
+              {featuredGuides.map((guide) => (
+                <Link
+                  key={guide.slug}
+                  to="/panduan/$slug"
+                  params={{ slug: guide.slug }}
+                  aria-label={`Baca panduan: ${guide.title}`}
+                  className="tap flex min-h-[104px] w-[210px] shrink-0 snap-start flex-col justify-between rounded-2xl bg-surface p-3"
+                >
+                  <span>
+                    <span className="block text-[10px] font-bold uppercase tracking-wide text-brand-red">
+                      {guide.eyebrow}
+                    </span>
+                    <span className="mt-0.5 line-clamp-3 block text-[14px] font-semibold leading-snug">
+                      {guide.title}
+                    </span>
+                  </span>
+                  <time dateTime={guide.publishedAt} className="text-[11px] text-muted-foreground">
+                    Terbit {formatTravelGuideDate(guide.publishedAt)}
+                  </time>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <InstallAppCard />
+      </div>
+      <RecentPurchaseToast paused={searchOpen || sheetDestination !== null || quick.open} />
       <EsimDestinationSheet
         destination={sheetDestination}
         onClose={() => setSheetDestination(null)}
       />
-
-      <Stagger className="block">
-        <Reveal as="section" className="mt-4">
-          <SectionTitle action={<Link to="/explore">Lihat Semua ›</Link>}>
-            Destinasi Populer
-          </SectionTitle>
-          <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-4 pt-0.5">
-            {popular.map((d) => {
-              const photo = destinationPhoto(d.code);
-              return (
-                <Link
-                  key={d.code}
-                  to="/destination/$code"
-                  params={{ code: d.code.toLowerCase() }}
-                  aria-label={`eSIM ${d.nameId}: lihat paket`}
-                  className="tap relative h-[20rem] w-[76%] max-w-[17rem] shrink-0 snap-center overflow-hidden rounded-[22px] bg-secondary"
-                >
-                  {photo ? (
-                    <img
-                      src={photo}
-                      alt=""
-                      loading="lazy"
-                      width={736}
-                      height={912}
-                      className="absolute inset-0 size-full object-cover"
-                    />
-                  ) : (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary/12 to-secondary pb-16 text-7xl"
-                    >
-                      {d.flag}
-                    </span>
-                  )}
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent via-45% to-transparent"
-                  />
-                  <span className="absolute left-5 top-[1.125rem] text-[12px] font-bold tracking-[0.08em] text-white [text-shadow:0_1px_8px_rgb(0_0_0/0.5)]">
-                    POPULER
-                  </span>
-                  <h3 className="absolute inset-x-5 top-9 text-[22px] font-bold leading-tight tracking-tight text-white [text-shadow:0_2px_14px_rgb(0_0_0/0.45)]">
-                    {d.nameId}
-                  </h3>
-                  <div className="glass !bg-[rgb(40_40_44/0.38)] absolute inset-x-2.5 bottom-2.5 flex items-center gap-3 rounded-[20px] py-2.5 pl-3.5 pr-3 text-white">
-                    <span className="min-w-0 flex-1 text-[13px] leading-tight">
-                      <b className="block truncate text-[15px]">eSIM {d.nameId}</b>
-                      Lihat paket eSIM live
-                    </span>
-                    <span className="rounded-full bg-white/95 px-4 py-1.5 text-[14px] font-bold text-brand-red">
-                      Lihat
-                    </span>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </Reveal>
-
-        <Reveal as="section" className="mt-1" aria-labelledby="home-services-title">
-          <SectionTitle action={<Link to="/explore">Layanan ›</Link>}>
-            <span id="home-services-title">Kebutuhan perjalanan</span>
-          </SectionTitle>
-          <div className="ios-card px-1.5 pb-1.5 pt-3.5">
-            <ServiceCategoryGrid waitlist />
-          </div>
-        </Reveal>
-
-        <InstallAppCard className="mt-4" />
-
-        <Reveal as="section" className="mt-4" aria-labelledby="home-guides-title">
-          <SectionTitle action={<Link to="/panduan">Lihat semua ›</Link>}>
-            <span id="home-guides-title">Panduan Travel</span>
-          </SectionTitle>
-          <div className="ios-card divide-y divide-border/70 overflow-hidden">
-            {featuredGuides.map((guide) => (
-              <Link
-                key={guide.slug}
-                to="/panduan/$slug"
-                params={{ slug: guide.slug }}
-                aria-label={`Baca panduan: ${guide.title}`}
-                className="tap flex min-h-11 items-center gap-3 px-4 py-3.5 active:bg-black/[0.04]"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[11px] font-bold uppercase tracking-wide text-brand-red">
-                    {guide.eyebrow}
-                  </span>
-                  <span className="mt-0.5 block text-[16px] font-semibold leading-snug tracking-[-0.01em]">
-                    {guide.title}
-                  </span>
-                  <time
-                    dateTime={guide.publishedAt}
-                    className="mt-1 block text-xs font-medium text-muted-foreground"
-                  >
-                    Terbit {formatTravelGuideDate(guide.publishedAt)}
-                  </time>
-                </span>
-                <ChevronRight
-                  className="size-5 shrink-0 text-muted-foreground/60"
-                  aria-hidden="true"
-                />
-              </Link>
-            ))}
-          </div>
-        </Reveal>
-      </Stagger>
+      <HomeEsimQuickSheet
+        open={quick.open}
+        initialCode={quick.code}
+        destinations={railDestinations}
+        bundleChip={bundleChip}
+        onClose={() => setQuick((value) => ({ ...value, open: false }))}
+        onBuy={setCheckoutCode}
+      />
+      <EsimCheckoutSheet packageCode={checkoutCode} onClose={() => setCheckoutCode(null)} />
+      <HomeDock
+        hint={searchHint}
+        unread={unread}
+        signedIn={Boolean(user)}
+        onOpenSearch={() => setSearchOpen(true)}
+      />
+      {travoTab && <HomeTravoFab />}
       <GeoAnswer heading="Pertanyaan umum eSIM" faqs={HOME_FAQS} />
     </Page>
   );

@@ -175,7 +175,7 @@ export function ShareTripSheet({
             </button>
           </div>
         )}
-        <section className="mt-5 border-t border-border/60 pt-4" aria-label="Dokumen PDF">
+        <section className="mt-4 border-t border-border/60 pt-4" aria-label="Dokumen PDF">
           <p className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             Dokumen PDF
           </p>

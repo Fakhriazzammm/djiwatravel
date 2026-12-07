@@ -48,6 +48,7 @@ export function HomeHero({
   travoTab = false,
   searchOpen,
   onOpenSearch,
+  onTabChange,
 }: {
   mode: HeroSkyMode;
   firstName?: string | null;
@@ -59,6 +60,8 @@ export function HomeHero({
   travoTab?: boolean;
   searchOpen: boolean;
   onOpenSearch: () => void;
+  /** Lets Home re-flow its service grid around the chosen tab (eSIM, Tiket or Travo). */
+  onTabChange?: (tab: "esim" | "tiket" | "travo") => void;
 }) {
   // Server render has no device clock: start on the neutral "sore" sky and the clock line empty,
   // then adopt the device time after mount so hydration stays stable.
@@ -270,7 +273,10 @@ export function HomeHero({
                 type="button"
                 role="tab"
                 aria-selected={tab === id}
-                onClick={() => setTab(id)}
+                onClick={() => {
+                  setTab(id);
+                  onTabChange?.(id);
+                }}
                 className={`tap inline-flex min-h-8 items-center gap-1 rounded-full px-3.5 ${
                   tab === id ? "bg-brand-red text-white shadow-sm" : ""
                 }`}

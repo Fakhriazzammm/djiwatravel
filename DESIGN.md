@@ -179,17 +179,30 @@ integration; never present a Travel balance as the source of truth. QR/code or
 activation data is revealed only in an authorized order context and never in
 admin list summaries.
 
-### Home eSIM card
+### Home layout
 
-One card, top to bottom: "Mau ke mana berikutnya?" with destination chips (always
-shown), then, only when the customer owns eSIMs, the swipeable "eSIM kamu" rail.
-Rail cards show a stand-alone flag (no tile behind it), remaining data, a linear
-progress bar, used data, and days left, ordered low quota → active → ready to
-install → in progress → expired. Tapping a chip opens two server-chosen
-packages (Terlaris, Best Deal) inside the card; "Beli sekarang" opens checkout
-as a bottom sheet. Never show more than these two picks there; the full catalogue
-stays on the destination page. Admin pins override each slot per destination
-(Admin → Settings → eSIM Beranda).
+The hero is unchanged (time-of-day sky, mascot, greeting, eSIM | Tiket | Travo tabs, search).
+Below it, top to bottom, each block has its own shape so the page reads by form:
+
+1. **Langkah berikutnya** (context card, overlaps the hero by 24px): one title, one body, one
+   primary action; rules in `buildHomeContext`. The fallback card also offers "Susun itinerary".
+2. **Kebutuhan perjalanan** bento: eSIM, Tiket, Itinerary, Kirim Barang, Titip Belanja as tinted
+   tiles on a 2-column grid (row height 88px); the tall tile follows the hero tab (eSIM, Tiket,
+   Travo → Itinerary). Other services sit in a 4-column icon row below.
+3. **eSIM kamu** as a stack of passes (lowest quota on top, fan out on tap, one action per
+   status). Hidden without eSIMs. The eSIM tile opens the quick sheet: destination chips, then
+   exactly the two server-chosen picks (Terlaris, Best Deal; Admin pins override) and a link to the
+   destination page for the trip-length slider. Never show more than two picks there.
+4. **Perjalananmu** trip card, **Paket Jepang** photo card, **Tujuan lain** mosaic, **Baca sebelum
+   berangkat** strip, install card and FAQ. Admin can hide the context card, Japan bundle, mosaic
+   and guide strip.
+5. After the hero scrolls away a floating search dock keeps search and notifications in reach; the
+   Travo button sits above the tab bar when the assistant is on.
+
+The tab bar is a pill: icons only, and the active tab expands with its label (44px hit areas).
+
+My Trips leads with the itinerary hub: Travo, template, manual (tall tile = first available way).
+With a focus trip whose agenda is empty the hub speaks about that trip.
 
 ### Destination page (`/destination/$code`)
 

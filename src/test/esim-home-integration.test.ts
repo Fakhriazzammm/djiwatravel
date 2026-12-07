@@ -5,20 +5,18 @@ const homeSource = readFileSync("src/routes/index.tsx", "utf8");
 const shellSource = readFileSync("src/components/shell.tsx", "utf8");
 
 describe("Home eSIM dashboard integration", () => {
-  it("renders the eSIM summary before destination discovery and removes the duplicate active-trip block", () => {
-    const cardPosition = homeSource.indexOf("<EsimHomeSummaryCard");
-    const destinationPosition = homeSource.indexOf("Destinasi Populer");
+  it("composes the redesigned Home: next-step card, eSIM passes, then destination discovery", () => {
+    const context = homeSource.indexOf("<HomeContextCard");
+    const passes = homeSource.indexOf("<HomeEsimPasses");
+    const mosaic = homeSource.indexOf("<HomeDestinationMosaic");
 
-    expect(homeSource).toContain(
-      'import { EsimHomeSummaryCard } from "@/components/esim-home-summary-card";',
-    );
     expect(homeSource).toContain(
       'import { EsimPackageResults } from "@/components/esim-package-results";',
     );
-    expect(homeSource).toContain("onSearchPackages={() => setSearchOpen(true)}");
     expect(homeSource).toContain("<EsimPackageResults");
-    expect(cardPosition).toBeGreaterThan(-1);
-    expect(cardPosition).toBeLessThan(destinationPosition);
+    expect(context).toBeGreaterThan(-1);
+    expect(context).toBeLessThan(passes);
+    expect(passes).toBeLessThan(mosaic);
     expect(homeSource).not.toContain("Perjalanan aktif");
   });
 
@@ -43,7 +41,7 @@ describe("shared eSIM modules (no duplicated flows)", () => {
     expect(homeSource).toContain("<EsimDestinationSheet");
     expect(homeSource.match(/<EsimDestinationSheet/g)).toHaveLength(1);
     expect(homeSource).toContain('openSheet(destination, "search")');
-    expect(homeSource).toContain("home_esim_chip_tap");
+    expect(homeSource).toContain("home_esim_sheet_open");
     expect(homeSource).toContain("home_esim_promo_tap");
     expect(homeSource).toContain("openPromo");
   });

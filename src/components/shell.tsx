@@ -1,9 +1,7 @@
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { Home, Compass, BriefcaseBusiness, User, ChevronLeft, WalletCards } from "lucide-react";
-import { motion } from "motion/react";
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import logo from "@/assets/logo.png";
-import { springSnappy } from "@/lib/motion";
 import { FixedLayer } from "@/components/motion-primitives";
 
 const tabs = [
@@ -21,31 +19,18 @@ const isActiveTab = (to: string, pathname: string) =>
       pathname.startsWith(`${to}/`) ||
       (to === "/explore" && pathname === "/esim/finder");
 
-/** Remembers the previous tab so the pill can slide from it even though each route mounts its own bar. */
-let previousTabIndex: number | null = null;
-
+/**
+ * Pill tab bar: icons only, and the active tab expands into a pill with its label. Each tab keeps a
+ * 44px hit area; the bar stays about 68px tall with its offset, so sticky CTAs above it still clear it.
+ */
 export function TabBar() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const activeIndex = tabs.findIndex(({ to }) => isActiveTab(to, pathname));
-  const fromIndex = previousTabIndex ?? activeIndex;
-  useEffect(() => {
-    if (activeIndex >= 0) previousTabIndex = activeIndex;
-  }, [activeIndex]);
   return (
     <nav
       aria-label="Navigasi utama"
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
     >
-      <div className="glass pointer-events-auto relative mx-auto grid max-w-[406px] grid-cols-5 rounded-[34px] border border-white/65 p-1.5 shadow-[0_14px_38px_rgb(40_30_90/0.22),inset_0_1px_0_rgb(255_255_255/0.8)]">
-        {activeIndex >= 0 && (
-          <motion.span
-            aria-hidden="true"
-            initial={{ x: `${Math.max(fromIndex, 0) * 100}%` }}
-            animate={{ x: `${activeIndex * 100}%` }}
-            transition={{ type: "spring", stiffness: 380, damping: 26, mass: 0.8 }}
-            className="absolute inset-y-1.5 left-1.5 w-[calc((100%-0.75rem)/5)] rounded-[26px] bg-brand-red-soft shadow-[inset_0_0_0_1px_rgb(200_52_58/0.12),0_4px_12px_rgb(200_52_58/0.15)]"
-          />
-        )}
+      <div className="glass pointer-events-auto mx-auto flex max-w-[406px] items-center justify-around rounded-[26px] border border-white/65 p-1.5 shadow-[0_8px_28px_rgb(40_30_90/0.2),inset_0_1px_0_rgb(255_255_255/0.8)]">
         {tabs.map(({ to, label, icon: Icon }) => {
           const active = isActiveTab(to, pathname);
           return (
@@ -54,18 +39,13 @@ export function TabBar() {
               to={to}
               activeOptions={{ exact: to === "/" }}
               aria-current={active ? "page" : undefined}
-              className={`tap relative z-10 flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-[26px] text-[10px] font-medium tracking-[-0.01em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                active ? "text-brand-red" : "text-muted-foreground"
+              aria-label={label}
+              className={`tap relative flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-[20px] text-xs font-bold tracking-[-0.01em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                active ? "bg-brand-red-soft px-3.5 text-brand-red" : "px-2.5 text-muted-foreground"
               }`}
             >
-              <motion.span
-                animate={{ scale: active ? 1.14 : 1, y: active ? -2 : 0 }}
-                transition={springSnappy}
-                className="flex size-7 items-center justify-center"
-              >
-                <Icon className="size-[24px]" strokeWidth={active ? 2.2 : 1.7} />
-              </motion.span>
-              {label}
+              <Icon className="size-[22px]" strokeWidth={active ? 2.2 : 1.7} aria-hidden="true" />
+              {active && <span>{label}</span>}
             </Link>
           );
         })}

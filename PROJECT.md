@@ -160,8 +160,23 @@ import callable exports directly from `.server.ts`. Production import-protection
 violations fail the build instead of shipping mocks. Shared presentational logic belongs in
 `src/components/`, `src/hooks/`, and non-server `src/lib/` modules.
 
-Home quick-buy contract: `esim-home-summary-card.tsx` renders the card;
-`esim-home-wallet.ts` builds the eSIM rail; `home-quick-packages.ts` (pure rule),
+Home layout (2026-12 redesign; hero kept): `src/routes/index.tsx` composes the hero, then
+`home/home-context-card.tsx` (rules in `src/lib/home-context.ts`: low/ready/pending eSIM, trip
+without an eSIM for its destination, empty itinerary, active/expired eSIM, else start),
+`home/home-service-bento.tsx` (tiles from `useExploreServices`, the tall tile follows the hero tab),
+`home/home-esim-passes.tsx` (wallet-style stack from `buildEsimWalletCards`),
+`home-my-trips-widget.tsx` (fed by `hooks/use-home-trip-view.ts`), `home/home-japan-bundle.tsx`,
+`home/home-destination-mosaic.tsx`, a guide strip, `home/home-esim-quick-sheet.tsx`, the search
+dock (`home/home-dock.tsx`) and the Travo button (`home/home-travo-fab.tsx`). Admin →
+Settings → eSIM Beranda switches the context card, Japan bundle, mosaic and guide strip
+(`homeEsim.contextCardEnabled`, `japanBundleEnabled`, `destinationMosaicEnabled`, `guidesEnabled`;
+records saved earlier default to on, no migration). `esim-home-summary-card.tsx` is no longer
+mounted on Home (kept for its tests and the Admin preview).
+My Trips (`/my-trips`) opens with `my-trips/itinerary-hub.tsx`: Travo (`/travo?q&trip`), templates
+(`/template`) and manual creation; each path is hidden when Admin has switched it off.
+
+Home quick-buy contract: the quick-buy sheet (`home/home-esim-quick-sheet.tsx`) hosts the panel;
+`esim-home-wallet.ts` builds the eSIM passes; `home-quick-packages.ts` (pure rule),
 `.server.ts` (paid-order counts over 90 days + Admin pins from
 `admin_settings.homeEsim.packageHighlights`) and `.fn.ts` choose the Terlaris and
 Best Deal picks. Checkout is one `checkout-form.tsx` used by `/checkout/$id` and
