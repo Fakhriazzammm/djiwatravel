@@ -1,3 +1,4 @@
+import { JAPAN_SHOPPING, japanShoppingEstimate } from "@/lib/japan-services-seo";
 import { useChatUnread } from "@/hooks/use-chat-unread";
 import { ShopperAbout } from "./shopper-about";
 import { ShopperDiscovery } from "./shopper-discovery";
@@ -52,6 +53,7 @@ import { ImageViewer } from "./shopper-viewer";
 import { BrandBubble, ProductImage, SaleTag } from "./shopper-ui";
 
 export type ShopperHomeData = {
+  available: boolean;
   config: ShopperConfig;
   open: boolean;
   products: ShopperProduct[];
@@ -108,6 +110,7 @@ export function ShopperHome({
   const cartBar = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
+  const japanEstimate = country === "JP" ? japanShoppingEstimate(data) : null;
   const info = countryByCode(country)!;
   const countryOpen = config.enabled && config.countries[country];
   const rate = config.rates[info.currency] ?? 0;
@@ -219,11 +222,19 @@ export function ShopperHome({
           </span>
         }
       />
-      <p className="ios-subtitle -mt-1 mb-2">
-        {countryOpen
-          ? `Belanja dari ${info.name}, kami belikan dan kirim · ${info.symbol}1 = ${formatIdr(rate)}`
-          : "Segera hadir"}
+      <h1 className="ios-title">
+        {country === "JP" ? JAPAN_SHOPPING.name : `Titip Belanja dari ${info.name}`}
+      </h1>
+      {country === "JP" && (
+        <p className="mt-1 text-[13px] text-muted-foreground">{JAPAN_SHOPPING.description}</p>
+      )}
+      <p className="ios-subtitle mt-2 mb-2">
+        {countryOpen && data.available
+          ? `Kurs ${info.symbol}1 = ${formatIdr(rate)}`
+          : "Layanan belum tersedia"}
       </p>
+
+      {japanEstimate && <p className="mb-2 text-[12px] text-muted-foreground">{japanEstimate}</p>}
 
       {/* Country segment */}
       <div

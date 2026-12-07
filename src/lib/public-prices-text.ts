@@ -1,3 +1,4 @@
+import { buildJapanServicesText, type JapanParcelRate } from "./japan-services-seo";
 import { formatFlightPrice } from "./flights";
 import { packageCoverageLabel, packageDataLabel, packageDestinationLabel } from "./package-copy";
 import type { ViewPackage } from "./package-view";
@@ -7,11 +8,13 @@ import { SEO_BASE_URL } from "./seo";
 export function buildPublicPricesText(
   flights: PublicFlightFares[],
   esim: { syncedAt: number; packages: ViewPackage[] } | null,
-  shipping: { priceIdr: number; minKg: number } | null,
+  shipping: JapanParcelRate | null,
+  shopping: string | null = null,
 ) {
   return [
     "# Harga publik Djiwa Travel",
     "",
+    buildJapanServicesText(shipping, shopping),
     "## Tiket pesawat",
     FLIGHT_PRICE_NOTE,
     ...flights.flatMap(({ route, fares }) =>
@@ -33,13 +36,6 @@ export function buildPublicPricesText(
           ),
         ]
       : ["Harga paket belum tersedia."]),
-    "",
-    "## Kirim barang ke Jepang",
-    ...(shipping
-      ? [
-          `Tarif publik ${formatFlightPrice(shipping.priceIdr)} per kg, minimum ${shipping.minKg.toLocaleString("id-ID")} kg. Sumber: ${SEO_BASE_URL}/kirim-barang`,
-        ]
-      : [`Lihat ketersediaan layanan: ${SEO_BASE_URL}/kirim-barang`]),
     "",
   ].join("\n");
 }

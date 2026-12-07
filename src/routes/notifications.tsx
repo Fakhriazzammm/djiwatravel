@@ -127,7 +127,7 @@ function NotificationsLoading() {
 }
 
 /** Width of Arsip + Hapus revealed by a left swipe, and of Baca revealed by a right swipe. */
-const ACTION_W = 112;
+const ACTION_W = 88;
 const READ_W = 96;
 
 function Notifications() {
@@ -328,7 +328,7 @@ function Notifications() {
               transition={{ delay: 0.6 }}
               className="mt-2 px-1 text-[11px] text-muted-foreground"
             >
-              ↔ Geser kiri untuk Arsip atau Hapus, kanan untuk Buka detail
+              ↔ Geser kiri untuk Arsip, kanan untuk Buka detail
             </motion.p>
           )}
           {error && (
@@ -593,16 +593,18 @@ function Row({
   const start = useRef<{ x: number; y: number; base: number } | null>(null);
   const moved = useRef(false);
   const press = useRef<number | null>(null);
+  // Right swipe: restore in the archive, open the detail link in the inbox.
+  const canSwipeRight = archivedView || !!item.action_href;
   const [peek, setPeek] = useState(0);
   const reduce = useReducedMotion();
   const offset = drag ?? (open ? -ACTION_W : peek);
   useEffect(() => {
     if (!hint || reduce || selecting) return;
-    // Peek left (Arsip/Hapus), rest, peek right (Buka detail, only when the notification has a link), rest.
+    // Peek left (Arsip), rest, peek right (Buka detail, only when the notification has a link), rest.
     const timers = [
       window.setTimeout(() => setPeek(-ACTION_W * 0.7), 1400),
       window.setTimeout(() => setPeek(0), 2400),
-      ...(item.action_href
+      ...(canSwipeRight
         ? [
             window.setTimeout(() => setPeek(READ_W * 0.7), 3000),
             window.setTimeout(() => setPeek(0), 4000),
@@ -613,7 +615,7 @@ function Row({
       timers.forEach((t) => window.clearTimeout(t));
       setPeek(0);
     };
-  }, [hint, reduce, selecting, item.action_href]);
+  }, [hint, reduce, selecting, canSwipeRight]);
   const clearPress = () => {
     if (press.current) window.clearTimeout(press.current);
     press.current = null;
@@ -622,32 +624,42 @@ function Row({
   return (
     <article className="relative overflow-hidden border-b border-border/70 last:border-b-0">
       <div className="absolute inset-y-0 left-0 flex" style={{ width: READ_W }} aria-hidden="true">
-        <div className="flex flex-1 items-center justify-center gap-1 bg-sky-500 text-xs font-bold text-white">
-          <ExternalLink className="size-3.5" aria-hidden="true" />
-          Buka detail
-        </div>
+        {archivedView ? (
+          <div className="flex flex-1 items-center justify-center gap-1 bg-emerald-600 text-xs font-bold text-white">
+            <ArchiveRestore className="size-3.5" aria-hidden="true" />
+            Kembalikan
+          </div>
+        ) : (
+          <div className="flex flex-1 items-center justify-center gap-1 bg-sky-500 text-xs font-bold text-white">
+            <ExternalLink className="size-3.5" aria-hidden="true" />
+            Buka detail
+          </div>
+        )}
       </div>
       <div
         className="absolute inset-y-0 right-0 flex"
         style={{ width: ACTION_W }}
         aria-hidden={!open}
       >
-        <button
-          type="button"
-          tabIndex={open ? 0 : -1}
-          onClick={onArchive}
-          className="flex-1 bg-zinc-500 text-xs font-bold text-white"
-        >
-          {archivedView ? "Kembalikan" : "Arsip"}
-        </button>
-        <button
-          type="button"
-          tabIndex={open ? 0 : -1}
-          onClick={onDelete}
-          className="flex-1 bg-red-600 text-xs font-bold text-white"
-        >
-          Hapus
-        </button>
+        {archivedView ? (
+          <button
+            type="button"
+            tabIndex={open ? 0 : -1}
+            onClick={onDelete}
+            className="flex-1 bg-red-600 text-xs font-bold text-white"
+          >
+            Hapus
+          </button>
+        ) : (
+          <button
+            type="button"
+            tabIndex={open ? 0 : -1}
+            onClick={onArchive}
+            className="flex-1 bg-zinc-500 text-xs font-bold text-white"
+          >
+            Arsip
+          </button>
+        )}
       </div>
       <div
         className={`relative flex gap-2.5 bg-surface px-3 py-2.5 ${drag === null ? "transition-transform duration-200 motion-reduce:transition-none" : ""}`}
@@ -676,7 +688,7 @@ function Row({
           if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 8) {
             onUsed();
             setDrag(
-              Math.min(item.action_href ? READ_W : 0, Math.max(-ACTION_W, start.current.base + dx)),
+              Math.min(canSwipeRight ? READ_W : 0, Math.max(-ACTION_W, start.current.base + dx)),
             );
           }
         }}
@@ -685,7 +697,8 @@ function Row({
           if (drag !== null) {
             if (drag > READ_W / 2) {
               onOpenChange(false);
-              if (item.action_href) {
+              if (archivedView) onArchive();
+              else if (item.action_href) {
                 if (!item.read_at) onRead();
                 window.location.assign(item.action_href);
               }
@@ -743,19 +756,7 @@ function Row({
           <p className="mt-0.5 whitespace-pre-wrap text-[13px] leading-snug text-muted-foreground">
             {item.body}
           </p>
-          <div className="flex items-center justify-between">
-            {item.action_href && !selecting ? (
-              <a
-                href={item.action_href}
-                onClick={() => !item.read_at && onRead()}
-                className="inline-flex min-h-8 items-center gap-1 text-[13px] font-semibold text-brand-red"
-              >
-                Buka detail
-                <ExternalLink className="size-3.5" aria-hidden="true" />
-              </a>
-            ) : (
-              <span />
-            )}
+          <div className="flex items-center justify-end">
             {!selecting && (
               <button
                 type="button"

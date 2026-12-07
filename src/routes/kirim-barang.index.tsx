@@ -1,3 +1,10 @@
+import {
+  JAPAN_SHIPPING,
+  japanParcelRate,
+  japanServiceJsonLd,
+  japanServiceMetadata,
+} from "@/lib/japan-services-seo";
+import { jsonLdScript } from "@/lib/seo";
 import { canonicalSearchPage } from "@/lib/public-search-pages";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
@@ -34,17 +41,6 @@ const INFO_TABS = [
 type InfoTab = (typeof INFO_TABS)[number]["id"];
 
 export const Route = createFileRoute("/kirim-barang/")({
-  head: () => ({
-    links: canonicalSearchPage("/kirim-barang"),
-    meta: [
-      { title: "Kirim Barang ke Jepang — Djiwa Travel" },
-      {
-        name: "description",
-        content:
-          "Antar paketmu ke drop point Djiwa di Tasikmalaya, kami timbang dan kirim express ke Jepang. Tarif per kilogram.",
-      },
-    ],
-  }),
   loader: async () => {
     const status = await getShippingStatus().catch(() => ({
       config: DEFAULT_PUBLIC_SHIPPING_CONFIG,
@@ -54,6 +50,13 @@ export const Route = createFileRoute("/kirim-barang/")({
     const mine = await listMyShippingOrders().catch(() => null);
     return { config: status.config, available: status.available, mine };
   },
+  head: ({ loaderData }) => ({
+    links: canonicalSearchPage(JAPAN_SHIPPING.path),
+    meta: japanServiceMetadata(JAPAN_SHIPPING),
+    scripts: [
+      jsonLdScript(japanServiceJsonLd(JAPAN_SHIPPING, loaderData && japanParcelRate(loaderData))),
+    ],
+  }),
   component: ShippingHome,
 });
 
@@ -61,7 +64,6 @@ function ShippingHome() {
   const { config, available, mine } = Route.useLoaderData();
   const [tab, setTab] = useState<InfoTab>("cara");
   const tariff = config.countries.JP;
-  const countryName = "Jepang";
   const etaMin = config.eta.toBandungDays + config.eta.toJakartaDays + config.eta.toJapanMinDays;
   const etaMax = config.eta.toBandungDays + config.eta.toJakartaDays + config.eta.toJapanMaxDays;
   const open = available && config.enabled;
@@ -75,10 +77,10 @@ function ShippingHome() {
             🇯🇵 Jepang · Express
           </span>
           <h1 className="mt-2 text-[21px] font-bold leading-[1.1] tracking-tight">
-            Paketmu sampai {countryName}
+            {JAPAN_SHIPPING.name}
           </h1>
           <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">
-            Antar ke drop point, kami timbang dan kirim express. Kamu tinggal melacak.
+            Antar paket ke drop point Tasikmalaya. Kami timbang, kirim, dan sediakan pelacakan.
           </p>
         </div>
         <ShippingHeroTruck />

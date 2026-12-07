@@ -1,3 +1,11 @@
+import {
+  JAPAN_SHIPPING,
+  JAPAN_SHOPPING,
+  japanParcelRate,
+  japanShoppingEstimate,
+  japanServiceJsonLd,
+} from "@/lib/japan-services-seo";
+import { DEFAULT_SHOPPER_CONFIG } from "@/lib/personal-shopper";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { DEFAULT_SHIPPING_CONFIG, publicShippingConfig } from "@/lib/shipping";
 import type { FlightOffer } from "@/lib/flights";
@@ -88,6 +96,46 @@ describe("public prices", () => {
     expect(text).toContain("Rp 150.000 per kg");
     expect(text).toContain("Harga paket belum tersedia.");
     expect(text).not.toContain("marker");
+  });
+
+  it("publishes the configured Japan service terms before the long catalogs", () => {
+    const config = {
+      ...DEFAULT_SHOPPER_CONFIG,
+      enabled: true,
+      feePercent: 12.5,
+      shippingIdr: 73_500,
+    };
+    const estimate = japanShoppingEstimate({ available: true, config });
+    const shipping = {
+      ...publicShippingConfig(DEFAULT_SHIPPING_CONFIG),
+      enabled: true,
+      minKg: 2,
+      countries: { JP: { rateIdrPerKg: 179_000 } },
+    };
+    const rate = japanParcelRate({ available: true, config: shipping });
+    const text = buildPublicPricesText([], null, rate, estimate);
+    expect(text).toContain("Rp 179.000 per kg, minimum 2 kg");
+    expect(text).toContain("12,5% dari subtotal barang");
+    expect(text).toContain("Rp 73.500 per pesanan");
+    expect(text.indexOf(JAPAN_SHOPPING.name)).toBeLessThan(text.indexOf("## Paket eSIM"));
+    expect(japanServiceJsonLd(JAPAN_SHIPPING, rate).offers?.priceSpecification).toMatchObject({
+      price: 179_000,
+      priceCurrency: "IDR",
+      unitCode: "KGM",
+      eligibleQuantity: { minValue: 2 },
+    });
+    expect(japanServiceJsonLd(JAPAN_SHOPPING)).not.toHaveProperty("offers");
+
+    expect(
+      japanShoppingEstimate({
+        available: true,
+        config: { ...config, countries: { ...config.countries, JP: false } },
+      }),
+    ).toBeNull();
+    expect(japanShoppingEstimate({ available: false, config })).toBeNull();
+    expect(japanParcelRate({ available: false, config: shipping })).toBeNull();
+    expect(japanServiceJsonLd(JAPAN_SHIPPING)).not.toHaveProperty("offers");
+    expect(buildPublicPricesText([], null, null)).not.toMatch(/Rp [0-9]/);
   });
 
   it("projects only the customer tariff and shipping terms", () => {

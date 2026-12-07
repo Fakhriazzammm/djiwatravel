@@ -1,3 +1,5 @@
+import { JAPAN_SHOPPING, japanServiceJsonLd, japanServiceMetadata } from "@/lib/japan-services-seo";
+import { jsonLdScript } from "@/lib/seo";
 import { canonicalSearchPage } from "@/lib/public-search-pages";
 import { useCallback } from "react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -14,15 +16,9 @@ export const Route = createFileRoute("/titip-belanja/")({
   validateSearch: (search: Record<string, unknown>): { cart?: boolean } =>
     search["cart"] === true || search["cart"] === "true" ? { cart: true } : {},
   head: () => ({
-    links: canonicalSearchPage("/titip-belanja"),
-    meta: [
-      { title: "Titip Belanja — Djiwa Travel" },
-      {
-        name: "description",
-        content:
-          "Titip belanja dari Uniqlo dan GU Jepang. Kami belikan di toko resmi dan kirim ke Indonesia.",
-      },
-    ],
+    links: canonicalSearchPage(JAPAN_SHOPPING.path),
+    meta: japanServiceMetadata(JAPAN_SHOPPING),
+    scripts: [jsonLdScript(japanServiceJsonLd(JAPAN_SHOPPING))],
   }),
   loader: async () => {
     const status = await getShopperStatus().catch(() => ({
