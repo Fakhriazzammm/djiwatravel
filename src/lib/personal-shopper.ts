@@ -140,8 +140,8 @@ export const brandById = (id: string) => SHOPPER_BRANDS.find((b) => b.id === id)
 
 /* ------------------------------------------------------------------ config */
 
-export type MarketSite = "mercari" | "rakuten";
-export const MARKET_SITES: readonly MarketSite[] = ["mercari", "rakuten"];
+export type MarketSite = "mercari" | "rakuten" | "yahoo" | "other";
+export const MARKET_SITES: readonly MarketSite[] = ["mercari", "rakuten", "yahoo", "other"];
 export type MarketConfig = {
   enabled: boolean;
   sites: Record<MarketSite, boolean>;
@@ -177,7 +177,7 @@ export type ShopperConfig = {
   showBestSellers: boolean;
   /** Things the team will not buy or ship, shown to customers as "Tidak bisa dititip". */
   prohibited: string[];
-  /** Mercari and Rakuten links priced from the item page (Japan only). */
+  /** Mercari, Rakuten, Yahoo! Shopping and other Japanese shop links priced from the item page. */
   market: MarketConfig;
 };
 
@@ -213,7 +213,7 @@ export const DEFAULT_SHOPPER_CONFIG: ShopperConfig = {
   ],
   market: {
     enabled: false,
-    sites: { mercari: true, rakuten: true },
+    sites: { mercari: true, rakuten: true, yahoo: true, other: true },
     domesticIdr: 35_000,
     lookupsPerDay: 30,
     cacheMinutes: 10,

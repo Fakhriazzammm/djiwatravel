@@ -78,6 +78,32 @@ const metaContent = (html: string, prop: string) => {
 /** A live read of the item page (never an old cached copy: the price and stock must be current). */
 export async function fetchMarketPage(ref: MarketRef): Promise<MarketPage> {
   const base = { urls: [ref.url], ttl: 0 };
+  if (ref.site === "yahoo" || ref.site === "other") {
+    const page = await tinyFetch({ ...base, format: "markdown", page_metadata: true });
+    const og = page.page_metadata?.og;
+    const other = page.page_metadata?.other ?? {};
+    return {
+      title: String(page.title ?? ""),
+      text: String(page.text ?? "").slice(0, 20_000),
+      ogTitle: og?.title ?? null,
+      ogImage: Array.isArray(og?.image) ? (og?.image[0] ?? null) : (og?.image ?? null),
+      metaPrice:
+        other["product:price:amount"] ??
+        other["og:price:amount"] ??
+        other["product:sale_price:amount"] ??
+        null,
+      metaCurrency:
+        other["product:price:currency"] ??
+        other["og:price:currency"] ??
+        other["product:sale_price:currency"] ??
+        null,
+      metaAvailability: other["product:availability"] ?? other["og:availability"] ?? null,
+      itempropPrice: null,
+      itempropCurrency: null,
+      itempropAvailability: null,
+      checkoutButtonDisabled: null,
+    };
+  }
   const [page, button] = await Promise.all([
     tinyFetch({ ...base, format: "markdown", page_metadata: true }),
     ref.site === "mercari"

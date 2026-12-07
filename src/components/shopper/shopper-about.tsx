@@ -17,7 +17,7 @@ const CAN = [
   {
     icon: Link2,
     title: "Barang dari link",
-    text: "Tempel link Mercari atau Rakuten, harga dibaca otomatis dari halamannya.",
+    text: "Tempel link Mercari, Rakuten, Yahoo! Shopping, atau toko Jepang lain, harga dibaca otomatis dari halamannya.",
   },
   {
     icon: Package,

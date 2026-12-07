@@ -11,6 +11,33 @@ export const MARKET_SITE_INFO: Record<
 > = {
   mercari: { name: "Mercari", used: true, color: "#ff0211", monogram: "ME" },
   rakuten: { name: "Rakuten", used: false, color: "#bf0000", monogram: "RK" },
+  yahoo: { name: "Yahoo! Shopping", used: false, color: "#ff0033", monogram: "YS" },
+  other: { name: "Toko Jepang", used: false, color: "#475569", monogram: "JP" },
+};
+
+/**
+ * Hosts whose pages never give a price to our reader (bot protection, JavaScript-only prices or
+ * bidding). A link here is not read at all, so it does not use the member's daily lookups.
+ */
+const UNREADABLE_HOSTS = [
+  "zozo.jp",
+  "amazon.co.jp",
+  "auctions.yahoo.co.jp",
+  "paypayfleamarket.yahoo.co.jp",
+  "page.auctions.yahoo.co.jp",
+  "jp.mercari.com",
+  "item.rakuten.co.jp",
+  "store.shopping.yahoo.co.jp",
+  "uniqlo.com",
+  "gu-global.com",
+];
+const TRACKING_PARAM = /^(utm_|gclid|fbclid|srsltid|yclid|msclkid|ref$|_ga)/i;
+const hostIn = (host: string, list: readonly string[]) =>
+  list.some((h) => host === h || host.endsWith(`.${h}`));
+const shortHash = (value: string) => {
+  let h = 5381;
+  for (let i = 0; i < value.length; i += 1) h = ((h << 5) + h + value.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
 };
 
 export type MarketRef = { site: MarketSite; externalId: string; url: string };
@@ -40,6 +67,36 @@ export function parseMarketUrl(raw: string): MarketRef | null {
           url: `https://item.rakuten.co.jp/${m[1]}/${m[2]}/`,
         }
       : null;
+  }
+  if (host === "store.shopping.yahoo.co.jp") {
+    const m = url.pathname.match(/^\/([A-Za-z0-9_-]{2,40})\/([A-Za-z0-9_.-]{1,80})\.html$/);
+    return m
+      ? {
+          site: "yahoo",
+          externalId: `${m[1]}/${m[2]}`,
+          url: `https://store.shopping.yahoo.co.jp/${m[1]}/${m[2]}.html`,
+        }
+      : null;
+  }
+  // Any other Japanese shop (.jp host): read only when its own page states a price in yen.
+  if (
+    /^[a-z0-9-]+(\.[a-z0-9-]+)*\.jp$/.test(host) &&
+    !hostIn(host, UNREADABLE_HOSTS) &&
+    url.pathname.length > 1
+  ) {
+    const params = [...url.searchParams.entries()]
+      .filter(([k]) => !TRACKING_PARAM.test(k))
+      .sort(([a], [b]) => (a < b ? -1 : 1));
+    const query = params.map(([k, v]) => `${k}=${v}`).join("&");
+    const path = url.pathname.replace(/\/+$/, "");
+    const clean = `${host}${path}${query ? `?${query}` : ""}`;
+    const externalId = clean.length <= 130 ? clean : `${clean.slice(0, 100)}~${shortHash(clean)}`;
+    if (externalId.length < 3) return null;
+    return {
+      site: "other",
+      externalId,
+      url: `https://${host}${path}${query ? `?${query}` : ""}`.slice(0, 1000),
+    };
   }
   return null;
 }
@@ -75,6 +132,8 @@ export type MarketPage = {
    * `null` means it was not checked.
    */
   checkoutButtonDisabled?: boolean | null;
+  /** Yahoo! Shopping and other shops: `product:availability` / `og:availability`. */
+  metaAvailability?: string | null;
 };
 
 const IMAGE_HOSTS = [
@@ -89,7 +148,10 @@ export function safeMarketImage(value: unknown): string | null {
   if (typeof value !== "string") return null;
   try {
     const url = new URL(value.trim().replace(/^http:\/\//, "https://"));
-    return url.protocol === "https:" && IMAGE_HOSTS.includes(url.hostname) ? url.toString() : null;
+    const host = url.hostname.toLowerCase();
+    return url.protocol === "https:" && (IMAGE_HOSTS.includes(host) || host.endsWith(".jp"))
+      ? url.toString()
+      : null;
   } catch {
     return null;
   }
@@ -109,6 +171,7 @@ const compact = (text: string) => text.replace(/[#*\s]+/g, "");
 export type MarketParse = { ok: true; listing: MarketListing } | { ok: false; reason: string };
 
 export function parseMarketPage(ref: MarketRef, page: MarketPage): MarketParse {
+  if (ref.site === "yahoo" || ref.site === "other") return parseStructuredPage(ref, page);
   const name =
     ref.site === "mercari"
       ? (page.ogTitle || page.title).replace(/\s*by\s*メルカリ\s*$/i, "").trim()
@@ -164,6 +227,38 @@ export function parseMarketPage(ref: MarketRef, page: MarketPage): MarketParse {
   };
 }
 
+/**
+ * Yahoo! Shopping and other Japanese shops: only the page's own `product:price:amount` (yen) counts.
+ * A page without it is never guessed from its text.
+ */
+function parseStructuredPage(ref: MarketRef, page: MarketPage): MarketParse {
+  const name = (page.ogTitle || page.title)
+    .replace(/\s*[:：][^:：]*[-－]\s*通販\s*[-－]\s*Yahoo!ショッピング\s*$/, "")
+    .replace(/\s*[-－]\s*通販\s*[-－]\s*Yahoo!ショッピング\s*$/, "")
+    .trim();
+  if (name.length < 2) return { ok: false, reason: "Nama produk tidak terbaca." };
+  if (!page.metaCurrency || page.metaCurrency.toUpperCase() !== "JPY")
+    return { ok: false, reason: "Halaman ini tidak menyebut harga dalam yen." };
+  const price = priceOf(page.metaPrice ?? null, page.metaCurrency);
+  if (price === null) return { ok: false, reason: "Harga tidak terbaca dari halaman." };
+  const availability = page.metaAvailability ?? "";
+  const sold = /out.?of.?stock|oos|sold.?out|discontinued|unavailable/i.test(availability);
+  return {
+    ok: true,
+    listing: {
+      site: ref.site,
+      externalId: ref.externalId,
+      sourceUrl: ref.url,
+      name: name.slice(0, 300),
+      priceJpy: price,
+      imageUrl: safeMarketImage(page.ogImage),
+      conditionText: null,
+      sizeText: null,
+      sold,
+    },
+  };
+}
+
 /** What the customer sees and the cart keeps. */
 export type MarketItemView = {
   id: string;
@@ -180,7 +275,7 @@ export type MarketItemView = {
   maxQuantity: number;
 };
 
-export const marketNeedsVariant = (site: MarketSite) => site === "rakuten";
+export const marketNeedsVariant = (site: MarketSite) => site !== "mercari";
 export const marketMaxQuantity = (site: MarketSite, maxQtyPerItem: number) =>
   site === "mercari" ? 1 : maxQtyPerItem;
 

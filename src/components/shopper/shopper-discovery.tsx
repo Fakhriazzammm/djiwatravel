@@ -14,7 +14,7 @@ import {
   type ShopperProduct,
 } from "@/lib/personal-shopper";
 import type { DiscoverySearchResult } from "@/lib/shopper-discovery";
-import type { MarketItemView } from "@/lib/shopper-market";
+import { MARKET_SITE_INFO, type MarketItemView } from "@/lib/shopper-market";
 import { ProductImage, ShopperSheet } from "./shopper-ui";
 const field = "min-h-10 w-full rounded-xl border border-border bg-secondary px-3 text-[13px]";
 export function ShopperDiscovery({
@@ -214,8 +214,9 @@ export function ShopperDiscovery({
                   </button>
                 )}
                 <p className="text-[11px] text-muted-foreground">
-                  Link Uniqlo, GU, Mercari, dan Rakuten dihitung otomatis. Link toko lain diperiksa
-                  tim. Foto menghasilkan kandidat; periksa produknya sebelum membeli.
+                  Link Uniqlo, GU, Mercari, Rakuten, Yahoo! Shopping, dan toko Jepang yang
+                  mencantumkan harga dihitung otomatis. Link lain diperiksa tim. Foto menghasilkan
+                  kandidat; periksa produknya sebelum membeli.
                 </p>
               </>
             )}
@@ -241,7 +242,7 @@ export function ShopperDiscovery({
                     />
                     <span className="min-w-0">
                       <span className="block text-[10px] text-muted-foreground">
-                        {result.market.site === "mercari" ? "Mercari" : "Rakuten"}
+                        {MARKET_SITE_INFO[result.market.site].name}
                         {result.market.conditionText ? ` · ${result.market.conditionText}` : ""}
                       </span>
                       <span className="line-clamp-2 text-[13px] font-semibold">

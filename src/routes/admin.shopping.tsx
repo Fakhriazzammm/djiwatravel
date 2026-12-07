@@ -806,7 +806,7 @@ function Settings({
       </label>
       <div>
         <p className="mb-1 text-xs font-semibold text-muted-foreground">
-          Mercari dan Rakuten (tempel link, harga dibaca dari halaman)
+          Link toko Jepang (tempel link, harga dibaca dari halaman)
         </p>
         <div className="grid gap-2 sm:grid-cols-2">
           {flag("Aktifkan link marketplace", config.market.enabled, (v) =>
@@ -817,6 +817,12 @@ function Settings({
           )}
           {flag("Rakuten", config.market.sites.rakuten, (v) =>
             set("market", { ...config.market, sites: { ...config.market.sites, rakuten: v } }),
+          )}
+          {flag("Yahoo! Shopping", config.market.sites.yahoo, (v) =>
+            set("market", { ...config.market, sites: { ...config.market.sites, yahoo: v } }),
+          )}
+          {flag("Toko Jepang lain (yang mencantumkan harga yen)", config.market.sites.other, (v) =>
+            set("market", { ...config.market, sites: { ...config.market.sites, other: v } }),
           )}
         </div>
         <div className="mt-2 grid gap-3 sm:grid-cols-3">

@@ -372,7 +372,12 @@ export function SortSheet({
 
 /* ------------------------------------------------------------------ marketplace */
 
-const SITE_NAME = { mercari: "Mercari", rakuten: "Rakuten" } as const;
+const SITE_NAME = {
+  mercari: "Mercari",
+  rakuten: "Rakuten",
+  yahoo: "Yahoo! Shopping",
+  other: "Toko Jepang",
+} as const;
 
 /** A Mercari or Rakuten item priced from its own page: confirm the choice, then add to the cart. */
 export function MarketSheet({
@@ -649,7 +654,7 @@ export function CartSheet({
                   <p className="line-clamp-1 text-[13px] font-semibold">{l.name}</p>
                   <p className="text-[11px] text-muted-foreground">
                     {l.marketItemId
-                      ? `${l.brand === "rakuten" ? "Rakuten" : "Mercari"}${l.variant ? ` · ${l.variant}` : ""}`
+                      ? `${SITE_NAME[l.brand as keyof typeof SITE_NAME] ?? "Toko Jepang"}${l.variant ? ` · ${l.variant}` : ""}`
                       : `${brandById(l.brand)?.name}${l.size !== "-" ? ` · ${l.size}` : ""}${l.color ? ` · ${l.color}` : ""}`}{" "}
                   </p>
                   <p className="text-[11px] text-muted-foreground">

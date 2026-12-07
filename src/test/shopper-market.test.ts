@@ -50,6 +50,64 @@ describe("marketplace links", () => {
     ])
       expect(parseMarketUrl(bad), bad).toBeNull();
   });
+  it("reads Yahoo! Shopping items and other Japanese shops, but never unreadable hosts", () => {
+    expect(
+      parseMarketUrl("https://store.shopping.yahoo.co.jp/metaballer/aq1775-100.html?sc_i=x"),
+    ).toEqual({
+      site: "yahoo",
+      externalId: "metaballer/aq1775-100",
+      url: "https://store.shopping.yahoo.co.jp/metaballer/aq1775-100.html",
+    });
+    const other = parseMarketUrl("https://www.example-shop.jp/item/123/?utm_source=x&color=red");
+    expect(other).toEqual({
+      site: "other",
+      externalId: "www.example-shop.jp/item/123?color=red",
+      url: "https://www.example-shop.jp/item/123?color=red",
+    });
+    for (const unreadable of [
+      "https://zozo.jp/shop/beams/goods/79988524/",
+      "https://auctions.yahoo.co.jp/jp/auction/t1254471980",
+      "https://paypayfleamarket.yahoo.co.jp/item/w1159203871",
+      "https://www.example-shop.jp/",
+      "https://shop.example.com/item/1",
+      "https://192.168.0.1/item/1",
+    ])
+      expect(parseMarketUrl(unreadable), unreadable).toBeNull();
+    const long = parseMarketUrl(`https://www.example-shop.jp/${"a".repeat(300)}`)!;
+    expect(long.externalId.length).toBeLessThanOrEqual(140);
+  });
+  it("prices a Yahoo! Shopping page only from its own yen metadata", () => {
+    const ref = parseMarketUrl("https://store.shopping.yahoo.co.jp/metaballer/aq1775-100.html")!;
+    const ok = parseMarketPage(
+      ref,
+      page({
+        title: "NIKE EBERNON LOW : メタボーラー - 通販 - Yahoo!ショッピング",
+        ogImage: "https://item-shopping.c.yimg.jp/i/n/metaballer_aq1775-100_i_1",
+        metaPrice: "8500",
+        metaCurrency: "JPY",
+      }),
+    );
+    expect(ok.ok && ok.listing.priceJpy).toBe(8500);
+    expect(ok.ok && ok.listing.name).toBe("NIKE EBERNON LOW");
+    expect(ok.ok && ok.listing.imageUrl).toContain("yimg.jp");
+    const noCurrency = parseMarketPage(ref, page({ title: "Item name", metaPrice: "8500" }));
+    expect(noCurrency.ok).toBe(false);
+    const usd = parseMarketPage(
+      ref,
+      page({ title: "Item name", metaPrice: "85", metaCurrency: "USD" }),
+    );
+    expect(usd.ok).toBe(false);
+    const gone = parseMarketPage(
+      ref,
+      page({
+        title: "Item name",
+        metaPrice: "8500",
+        metaCurrency: "JPY",
+        metaAvailability: "out of stock",
+      }),
+    );
+    expect(gone.ok && gone.listing.sold).toBe(true);
+  });
   it("only trusts images from the marketplaces' own CDNs", () => {
     expect(
       safeMarketImage("https://static.mercdn.net/item/detail/orig/photos/m1_1.jpg?1"),
