@@ -82,6 +82,10 @@ export async function fetchMarketPage(ref: MarketRef): Promise<MarketPage> {
     const page = await tinyFetch({ ...base, format: "markdown", page_metadata: true });
     const og = page.page_metadata?.og;
     const other = page.page_metadata?.other ?? {};
+    // Shopify-style shops publish the price as Open Graph `price:amount`, others as `product:price:*`.
+    const ogMeta = (og ?? {}) as Record<string, unknown>;
+    const ogText = (key: string) =>
+      typeof ogMeta[key] === "string" ? (ogMeta[key] as string) : null;
     return {
       title: String(page.title ?? ""),
       text: String(page.text ?? "").slice(0, 20_000),
@@ -91,13 +95,14 @@ export async function fetchMarketPage(ref: MarketRef): Promise<MarketPage> {
         other["product:price:amount"] ??
         other["og:price:amount"] ??
         other["product:sale_price:amount"] ??
-        null,
+        ogText("price:amount"),
       metaCurrency:
         other["product:price:currency"] ??
         other["og:price:currency"] ??
         other["product:sale_price:currency"] ??
-        null,
-      metaAvailability: other["product:availability"] ?? other["og:availability"] ?? null,
+        ogText("price:currency"),
+      metaAvailability:
+        other["product:availability"] ?? other["og:availability"] ?? ogText("availability"),
       itempropPrice: null,
       itempropCurrency: null,
       itempropAvailability: null,
