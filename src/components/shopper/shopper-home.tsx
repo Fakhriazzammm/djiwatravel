@@ -1,4 +1,4 @@
-import { JAPAN_SHOPPING, japanShoppingEstimate } from "@/lib/japan-services-seo";
+import { JAPAN_SHOPPING } from "@/lib/japan-services-seo";
 import { useChatUnread } from "@/hooks/use-chat-unread";
 import { ShopperAbout } from "./shopper-about";
 import { ShopperDiscovery } from "./shopper-discovery";
@@ -51,6 +51,9 @@ import type { MarketItemView } from "@/lib/shopper-market";
 import { ShopperNav } from "./shopper-nav";
 import { ImageViewer } from "./shopper-viewer";
 import { BrandBubble, ProductImage, SaleTag } from "./shopper-ui";
+
+/** 20000 -> "Rp 20rb" for tight one-line captions. */
+const shortRp = (n: number) => `Rp ${Math.round(n / 1000)}rb`;
 
 export type ShopperHomeData = {
   available: boolean;
@@ -110,8 +113,7 @@ export function ShopperHome({
   const cartBar = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const japanEstimate = country === "JP" ? japanShoppingEstimate(data) : null;
-  const info = countryByCode(country)!;
+    const info = countryByCode(country)!;
   const countryOpen = config.enabled && config.countries[country];
   const rate = config.rates[info.currency] ?? 0;
   const money = { symbol: info.symbol, rate, currency: info.currency };
@@ -225,16 +227,12 @@ export function ShopperHome({
       <h1 className="ios-title">
         {country === "JP" ? JAPAN_SHOPPING.name : `Titip Belanja dari ${info.name}`}
       </h1>
-      {country === "JP" && (
-        <p className="mt-1 text-[13px] text-muted-foreground">{JAPAN_SHOPPING.description}</p>
-      )}
-      <p className="ios-subtitle mt-2 mb-2">
+      {country === "JP" && <p className="sr-only">{JAPAN_SHOPPING.description}</p>}
+      <p className="ios-subtitle -mt-0.5 mb-2">
         {countryOpen && data.available
-          ? `Kurs ${info.symbol}1 = ${formatIdr(rate)}`
+          ? `Kurs ${info.symbol}1 = ${formatIdr(rate)} · Jasa ${config.feePercent}% · Ongkir ${shortRp(config.shippingIdr)} Jawa, ${shortRp(config.shippingOutsideJavaIdr)} luar Jawa`
           : "Layanan belum tersedia"}
       </p>
-
-      {japanEstimate && <p className="mb-2 text-[12px] text-muted-foreground">{japanEstimate}</p>}
 
       {/* Country segment */}
       <div
