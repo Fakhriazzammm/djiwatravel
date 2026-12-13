@@ -178,7 +178,12 @@ async function fetchViaTinyFish(url: string): Promise<string> {
       "X-API-Key": process.env["TINYFISH_API_KEY"] ?? "",
       "content-type": "application/json",
     },
-    body: JSON.stringify({ urls: [url], format: "html" }),
+    // Without a selector TinyFish returns a reduced text version; the product tiles are needed whole.
+    body: JSON.stringify({
+      urls: [url],
+      format: "html",
+      include_selectors: ["article.fs-c-productListItem"],
+    }),
     signal: AbortSignal.timeout(60_000),
   });
   if (!response.ok) throw new Error(`store_${response.status}`);
