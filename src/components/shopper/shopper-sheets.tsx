@@ -10,7 +10,7 @@ import { getBetterAuthSession } from "@/lib/better-auth-client";
 import { createShoppingOrder, getLastShoppingAddress } from "@/lib/personal-shopper.fn";
 import {
   SHOPPER_BRANDS,
-  SHOPPER_CATEGORIES,
+  categoriesFor,
   SHOPPER_COUNTRIES,
   SHOPPER_SORTS,
   brandById,
@@ -268,7 +268,7 @@ export function FilterSheet({
         >
           Semua
         </Chip>
-        {SHOPPER_CATEGORIES.map((c) => (
+        {categoriesFor(brandById(filters.brand)?.group ?? "Fashion").map((c) => (
           <Chip
             key={c}
             on={filters.category === c}

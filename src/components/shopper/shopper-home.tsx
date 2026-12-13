@@ -25,7 +25,7 @@ import {
   SHOPPER_GROUPS,
   type ShopperGroup,
   SHOPPER_BRANDS,
-  SHOPPER_CATEGORIES,
+  categoriesFor,
   SHOPPER_COUNTRIES,
   activeFilterCount,
   bestSellerProducts,
@@ -492,21 +492,24 @@ export function ShopperHome({
                   </button>
                 </div>
               </div>
-              {filters.brand !== "all" && brandById(filters.brand)?.group === "Fashion" && (
-                <div className="mb-1.5 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
-                  {(["all", ...SHOPPER_CATEGORIES] as const).map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => update({ ...filters, category: c })}
-                      style={filters.category === c ? accent : undefined}
-                      className={`tap ios-chip shrink-0 ${filters.category === c ? "bg-brand-red text-white" : "bg-secondary"}`}
-                    >
-                      {c === "all" ? "Semua" : c}
-                    </button>
-                  ))}
-                </div>
-              )}
+              {filters.brand !== "all" &&
+                categoriesFor(brandById(filters.brand)?.group).length > 0 && (
+                  <div className="mb-1.5 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+                    {(["all", ...categoriesFor(brandById(filters.brand)?.group)] as const).map(
+                      (c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => update({ ...filters, category: c })}
+                          style={filters.category === c ? accent : undefined}
+                          className={`tap ios-chip shrink-0 ${filters.category === c ? "bg-brand-red text-white" : "bg-secondary"}`}
+                        >
+                          {c === "all" ? "Semua" : c}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                )}
               {results.length === 0 ? (
                 <p className="py-10 text-center text-[13px] text-muted-foreground">
                   {shelf.length === 0

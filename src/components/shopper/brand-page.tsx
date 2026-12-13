@@ -68,6 +68,18 @@ const BRAND_THEMES: Partial<Record<ShopperBrandId, BrandTheme>> = {
     ratio: 1,
     tagline: "Tas dan ransel harian dari Jepang",
   },
+  drugstore: {
+    accent: "#0f766e",
+    accentFg: "#ffffff",
+    tint: "#e3f3f1",
+    bg: "#f4faf9",
+    fg: "#10302c",
+    hero: "card",
+    serif: false,
+    radius: 14,
+    ratio: 1,
+    tagline: "Obat, suplemen, dan perawatan pilihan dari Jepang",
+  },
   longchamp: {
     accent: "#0b2a5b",
     accentFg: "#ffffff",

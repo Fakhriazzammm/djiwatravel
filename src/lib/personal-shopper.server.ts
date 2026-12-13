@@ -390,7 +390,7 @@ async function runRefresh(trigger: string) {
   const config = await getShopperConfig();
   const results = [];
   for (const brand of SHOPPER_BRANDS) {
-    if (!brand.adapter || !config.brands[brand.id]) continue;
+    if (!brand.adapter || brand.curated || !config.brands[brand.id]) continue;
     results.push(
       isBagBrand(brand.id)
         ? await refreshBagBrand(brand.id, trigger)
@@ -429,7 +429,7 @@ export async function sweepShopperCatalog() {
   );
   const loadedBrands = new Set((loaded.rows as { brand: string }[]).map((r) => r.brand));
   const missingBrand = SHOPPER_BRANDS.some(
-    (b) => b.adapter && config.brands[b.id] && !loadedBrands.has(b.id),
+    (b) => b.adapter && !b.curated && config.brands[b.id] && !loadedBrands.has(b.id),
   );
   const unread = await pool.query(
     "select 1 from shopping_catalog_items where gallery is null and hidden = false limit 1",
@@ -520,8 +520,13 @@ export async function getShopperCatalogHandler({
           group by i.brand, i.product_code
        ) s on s.brand = c.brand and s.product_code = c.product_code
       where c.country = $1 and c.hidden = false and c.brand = any($2)
-        and c.fetched_at > now() - ($3 || ' hours')::interval`,
-    [code, brands, String(config.catalogRefreshHours * 4)],
+        and (c.fetched_at > now() - ($3 || ' hours')::interval or c.brand = any($4))`,
+    [
+      code,
+      brands,
+      String(config.catalogRefreshHours * 4),
+      SHOPPER_BRANDS.filter((b) => b.curated).map((b) => b.id),
+    ],
   );
   const products = (rows.rows as CatalogRowDb[]).map(toProduct);
   const updatedAt = await pool

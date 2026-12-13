@@ -7,8 +7,18 @@ export const SHOPPER_SETTING_KEY = "personalShopper";
 
 export type ShopperCountryCode = "JP" | "KR" | "TH" | "SG";
 export type ShopperBrandId =
-  "uniqlo" | "gu" | "legato" | "anello" | "longchamp" | "coach" | "donki" | "muji";
-export type ShopperCategory = "Atasan" | "Bawahan" | "Jaket" | "Inner" | "Tas" | "Lainnya";
+  "uniqlo" | "gu" | "legato" | "anello" | "longchamp" | "coach" | "donki" | "muji" | "drugstore";
+export type ShopperCategory =
+  | "Atasan"
+  | "Bawahan"
+  | "Jaket"
+  | "Inner"
+  | "Tas"
+  | "Lainnya"
+  | "Obat & Plester"
+  | "Suplemen"
+  | "Skincare"
+  | "Perawatan";
 /** Top-level shelf a brand sits on; the garment types below stay as its sub-categories. */
 export type ShopperGroup = "Fashion" | "Kesehatan" | "Lifestyle" | "Merchandise" | "Lainnya";
 export type ShopperSort = "pop" | "best" | "low" | "high" | "new";
@@ -43,6 +53,8 @@ export const SHOPPER_BRANDS: readonly {
   country: ShopperCountryCode;
   /** Brands with a working catalog adapter. The others are shown as "Segera". */
   adapter: boolean;
+  /** Hand-curated catalogue stored in the database: never refreshed from a store and never expires. */
+  curated?: boolean;
   /**
    * No readable catalogue, but the team can still buy it on request. The chip then opens the
    * request form instead of filtering the list, so the entry is live without a price feed.
@@ -102,6 +114,17 @@ export const SHOPPER_BRANDS: readonly {
     logo: { src: "/shopper-brands/longchamp.png", mode: "fill" },
   },
   {
+    id: "drugstore",
+    group: "Kesehatan",
+    name: "Djiwa Drugstore",
+    monogram: "DD",
+    color: "#0f766e",
+    country: "JP",
+    adapter: true,
+    curated: true,
+    logo: { src: "/shopper-brands/drugstore.svg", mode: "fill" },
+  },
+  {
     id: "coach",
     group: "Fashion",
     name: "Coach",
@@ -145,6 +168,17 @@ export const SHOPPER_CATEGORIES: readonly ShopperCategory[] = [
   "Inner",
   "Tas",
 ];
+
+const HEALTH_CATEGORIES: readonly ShopperCategory[] = [
+  "Obat & Plester",
+  "Suplemen",
+  "Skincare",
+  "Perawatan",
+];
+
+/** Sub-categories a shelf offers; shelves without catalogue categories offer none. */
+export const categoriesFor = (group: ShopperGroup | undefined): readonly ShopperCategory[] =>
+  group === "Fashion" ? SHOPPER_CATEGORIES : group === "Kesehatan" ? HEALTH_CATEGORIES : [];
 
 export const SHOPPER_SORTS: readonly { id: ShopperSort; label: string }[] = [
   { id: "pop", label: "Paling populer" },
@@ -212,6 +246,7 @@ export const DEFAULT_SHOPPER_CONFIG: ShopperConfig = {
     coach: true,
     donki: false,
     muji: false,
+    drugstore: true,
   },
   feePercent: 10,
   shippingIdr: 20_000,
