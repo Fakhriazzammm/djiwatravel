@@ -410,8 +410,17 @@ export async function sweepShopperCatalog() {
   );
   const at = (last.rows[0] as { at: Date | null } | undefined)?.at;
   // A brand switched on later (or added by a release) must not wait for the next refresh window.
+  // A brand whose last run failed is retried after an hour instead of waiting out the window.
   const loaded = await pool.query(
-    "select distinct brand from shopping_catalog_runs where items_saved > 0",
+    `select distinct r.brand from shopping_catalog_runs r
+      where r.items_saved > 0
+        and not exists (
+          select 1 from shopping_catalog_runs l
+           where l.brand = r.brand and l.started_at > r.started_at
+             and l.items_saved = 0 and l.error is not null
+             and l.started_at < now() - interval '1 hour'
+             and not exists (select 1 from shopping_catalog_runs n
+                              where n.brand = r.brand and n.started_at > l.started_at))`,
   );
   const loadedBrands = new Set((loaded.rows as { brand: string }[]).map((r) => r.brand));
   const missingBrand = SHOPPER_BRANDS.some(
