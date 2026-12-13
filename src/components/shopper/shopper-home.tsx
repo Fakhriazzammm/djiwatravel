@@ -243,13 +243,32 @@ export function ShopperHome({
         </BrandPageShell>
       ) : (
         <>
-          <h1 className="ios-title">
-            {country === "JP" ? JAPAN_SHOPPING.name : `Titip Belanja dari ${info.name}`}
-          </h1>
-          {country === "JP" && <p className="sr-only">{JAPAN_SHOPPING.description}</p>}
+          {country === "JP" ? (
+            <header className="relative mt-1 h-[150px] overflow-hidden rounded-2xl bg-[#fdf1ee]">
+              <img
+                src="/assets/shopper/titip-banner.webp"
+                alt=""
+                width={1200}
+                height={547}
+                fetchPriority="high"
+                className="absolute inset-0 size-full object-cover object-right"
+              />
+              <div className="relative flex h-full max-w-[58%] flex-col justify-center gap-1 pl-4">
+                <h1 className="text-[22px] font-extrabold leading-[1.1] tracking-tight text-[#7d1f1f]">
+                  {JAPAN_SHOPPING.name}
+                </h1>
+                <p className="text-[12px] font-medium leading-snug text-[#5a3a36]">
+                  Mau barang dari Jepang? Titip aja, kami belikan dan kirim ke rumahmu.
+                </p>
+              </div>
+              <p className="sr-only">{JAPAN_SHOPPING.description}</p>
+            </header>
+          ) : (
+            <h1 className="ios-title">{`Titip Belanja dari ${info.name}`}</h1>
+          )}
         </>
       )}
-      <p className="ios-subtitle mb-2 mt-1">
+      <p className="ios-subtitle mb-2 mt-1.5">
         {countryOpen && data.available
           ? `Kurs ${info.symbol}1 = ${formatIdr(rate)} · Jasa ${config.feePercent}% · Ongkir ${shortRp(config.shippingIdr)} Jawa, ${shortRp(config.shippingOutsideJavaIdr)} luar Jawa`
           : "Layanan belum tersedia"}
