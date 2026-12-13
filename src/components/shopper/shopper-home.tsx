@@ -17,6 +17,7 @@ import {
 import { BackBar, Page } from "@/components/shell";
 import { FixedLayer } from "@/components/motion-primitives";
 import { TravelWaitlistCard } from "@/components/travel-waitlist-card";
+import { BrandHero, BrandPageShell, BrandProductCard, accentStyle, brandTheme } from "./brand-page";
 import { MascotLoader } from "@/components/mascot-loader";
 import { getShopperCatalog } from "@/lib/personal-shopper.fn";
 import {
@@ -119,7 +120,7 @@ export function ShopperHome({
   const cartBar = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-    const info = countryByCode(country)!;
+  const info = countryByCode(country)!;
   const countryOpen = config.enabled && config.countries[country];
   const rate = config.rates[info.currency] ?? 0;
   const money = { symbol: info.symbol, rate, currency: info.currency };
@@ -130,6 +131,8 @@ export function ShopperHome({
   const cartInfo = countryByCode(cartCountry)!;
   const cartRate = config.rates[cartInfo.currency] ?? 0;
   const cartMoney = { symbol: cartInfo.symbol, rate: cartRate, currency: cartInfo.currency };
+  const theme = brandTheme(initialBrand);
+  const accent = accentStyle(theme);
   const brands = SHOPPER_BRANDS.filter((b) => b.country === country);
 
   // A short shimmer on every change keeps the list from jumping and mirrors the prototype.
@@ -230,11 +233,22 @@ export function ShopperHome({
           </span>
         }
       />
-      <h1 className="ios-title">
-        {country === "JP" ? JAPAN_SHOPPING.name : `Titip Belanja dari ${info.name}`}
-      </h1>
-      {country === "JP" && <p className="sr-only">{JAPAN_SHOPPING.description}</p>}
-      <p className="ios-subtitle -mt-0.5 mb-2">
+      {theme && initialBrand ? (
+        <BrandPageShell theme={theme}>
+          <BrandHero
+            brand={initialBrand}
+            count={products.filter((p) => p.brand === initialBrand).length}
+          />
+        </BrandPageShell>
+      ) : (
+        <>
+          <h1 className="ios-title">
+            {country === "JP" ? JAPAN_SHOPPING.name : `Titip Belanja dari ${info.name}`}
+          </h1>
+          {country === "JP" && <p className="sr-only">{JAPAN_SHOPPING.description}</p>}
+        </>
+      )}
+      <p className="ios-subtitle mb-2 mt-1">
         {countryOpen && data.available
           ? `Kurs ${info.symbol}1 = ${formatIdr(rate)} · Jasa ${config.feePercent}% · Ongkir ${shortRp(config.shippingIdr)} Jawa, ${shortRp(config.shippingOutsideJavaIdr)} luar Jawa`
           : "Layanan belum tersedia"}
@@ -244,6 +258,7 @@ export function ShopperHome({
       <div
         role="tablist"
         aria-label="Negara"
+        hidden={Boolean(theme)}
         className="relative mb-2 grid grid-cols-4 rounded-xl bg-secondary p-0.5"
       >
         {SHOPPER_COUNTRIES.map((c) => {
@@ -295,11 +310,16 @@ export function ShopperHome({
             />
           </label>
 
-          <ShopperDiscovery onProduct={setOpenProduct} onMarket={setOpenMarket} rate={rate} />
-          <ShopperAbout config={config} />
+          {!theme && (
+            <ShopperDiscovery onProduct={setOpenProduct} onMarket={setOpenMarket} rate={rate} />
+          )}
+          {!theme && <ShopperAbout config={config} />}
 
           {/* Brand stories */}
-          <div className="-mx-4 mt-2 flex gap-3 overflow-x-auto px-4 pb-2 pt-1 [scrollbar-width:none]">
+          <div
+            hidden={Boolean(theme)}
+            className="-mx-4 mt-2 flex gap-3 overflow-x-auto px-4 pb-2 pt-1 [scrollbar-width:none]"
+          >
             <BrandStory
               label="Semua"
               brand="all"
@@ -327,7 +347,7 @@ export function ShopperHome({
           </div>
 
           <AnimatePresence initial={false} mode="wait">
-            {filters.brand !== "all" && (
+            {filters.brand !== "all" && !theme && (
               <BrandBanner key={filters.brand} brand={filters.brand} products={products} />
             )}
           </AnimatePresence>
@@ -417,6 +437,7 @@ export function ShopperHome({
                       key={c}
                       type="button"
                       onClick={() => update({ ...filters, category: c })}
+                      style={filters.category === c ? accent : undefined}
                       className={`tap ios-chip shrink-0 ${filters.category === c ? "bg-brand-red text-white" : "bg-secondary"}`}
                     >
                       {c === "all" ? "Semua" : c}
@@ -429,7 +450,9 @@ export function ShopperHome({
                   Tidak ada produk. Coba ubah filter.
                 </p>
               ) : (
-                <ul className="space-y-1.5 pb-28">
+                <ul
+                  className={theme ? "grid grid-cols-2 gap-x-3 gap-y-4 pb-28" : "space-y-1.5 pb-28"}
+                >
                   {results.slice(0, 60).map((p, i) => (
                     <motion.li
                       key={p.id}
@@ -442,52 +465,68 @@ export function ShopperHome({
                         damping: 30,
                       }}
                     >
-                      <div className="flex w-full items-center gap-2.5 rounded-2xl border border-border/70 bg-surface p-2">
-                        <button
-                          type="button"
-                          aria-label={`Lihat foto ${productTitle(p)}`}
-                          onClick={() => setViewer({ product: p, color: null, titip: true })}
-                          className="tap shrink-0"
-                        >
-                          <ProductImage
-                            src={p.imageUrl}
-                            alt={productTitle(p)}
-                            width={160}
-                            className="size-14"
-                          />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setOpenProduct(p)}
-                          className="tap flex min-w-0 flex-1 items-center gap-2.5 text-left"
-                        >
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-[10px] text-muted-foreground">
-                              {brandById(p.brand)?.name} · {p.category}
-                            </span>
-                            <span className="line-clamp-2 text-[12px] font-semibold leading-tight">
-                              {productTitle(p)}
-                            </span>
-                            <span className="block text-[12px] font-bold">
-                              {formatMinor(p.price, info.symbol)}
-                              {p.originalPrice ? (
-                                <s className="ml-1 text-[9px] font-normal text-muted-foreground">
-                                  {formatMinor(p.originalPrice, info.symbol)}
-                                </s>
-                              ) : null}
-                              <span className="ml-1 text-[10px] font-normal text-muted-foreground">
-                                ≈ {formatIdrShort(toIdr(p.price, rate))}
+                      {theme && initialBrand ? (
+                        <BrandProductCard
+                          brand={initialBrand}
+                          src={p.imageUrl}
+                          title={productTitle(p)}
+                          price={formatMinor(p.price, info.symbol)}
+                          idr={`≈ ${formatIdrShort(toIdr(p.price, rate))}`}
+                          sold={soldLabel(p)}
+                          onOpen={() => setOpenProduct(p)}
+                          onZoom={() => setViewer({ product: p, color: null, titip: true })}
+                        />
+                      ) : (
+                        <div className="flex w-full items-center gap-2.5 rounded-2xl border border-border/70 bg-surface p-2">
+                          <button
+                            type="button"
+                            aria-label={`Lihat foto ${productTitle(p)}`}
+                            onClick={() => setViewer({ product: p, color: null, titip: true })}
+                            className="tap shrink-0"
+                          >
+                            <ProductImage
+                              src={p.imageUrl}
+                              alt={productTitle(p)}
+                              width={160}
+                              className="size-14"
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setOpenProduct(p)}
+                            className="tap flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                          >
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[10px] text-muted-foreground">
+                                {brandById(p.brand)?.name} · {p.category}
+                              </span>
+                              <span className="line-clamp-2 text-[12px] font-semibold leading-tight">
+                                {productTitle(p)}
+                              </span>
+                              <span className="block text-[12px] font-bold">
+                                {formatMinor(p.price, info.symbol)}
+                                {p.originalPrice ? (
+                                  <s className="ml-1 text-[9px] font-normal text-muted-foreground">
+                                    {formatMinor(p.originalPrice, info.symbol)}
+                                  </s>
+                                ) : null}
+                                <span className="ml-1 text-[10px] font-normal text-muted-foreground">
+                                  ≈ {formatIdrShort(toIdr(p.price, rate))}
+                                </span>
+                              </span>
+                              <span className="block text-[10px] text-muted-foreground">
+                                {soldLabel(p)}
                               </span>
                             </span>
-                            <span className="block text-[10px] text-muted-foreground">
-                              {soldLabel(p)}
+                            <span
+                              style={accent}
+                              className="ios-btn min-h-7 bg-brand-red px-2.5 text-[11px] text-white"
+                            >
+                              Titip
                             </span>
-                          </span>
-                          <span className="ios-btn min-h-7 bg-brand-red px-2.5 text-[11px] text-white">
-                            Titip
-                          </span>
-                        </button>
-                      </div>
+                          </button>
+                        </div>
+                      )}
                     </motion.li>
                   ))}
                 </ul>
@@ -546,7 +585,10 @@ export function ShopperHome({
               className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md px-4"
             >
               <div className="flex items-center gap-2 rounded-2xl bg-foreground p-2 pl-3 text-background shadow-lg">
-                <span className="flex min-w-5 items-center justify-center rounded-full bg-brand-red px-1.5 text-[11px] font-bold text-white">
+                <span
+                  style={accent}
+                  className="flex min-w-5 items-center justify-center rounded-full bg-brand-red px-1.5 text-[11px] font-bold text-white"
+                >
                   {cartCount(cart)}
                 </span>
                 <span className="flex-1 text-[13px] font-semibold">

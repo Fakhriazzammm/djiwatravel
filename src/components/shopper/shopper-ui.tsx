@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { brandById, imageVariant, type ShopperProduct } from "@/lib/personal-shopper";
 
@@ -21,6 +21,7 @@ export function ProductImage({
   alt,
   className = "",
   width,
+  style,
   children,
 }: {
   src: string | null;
@@ -28,11 +29,13 @@ export function ProductImage({
   className?: string;
   /** Ask the image server for a smaller file (CSS pixels x 2 is a good value). */
   width?: number;
+  style?: CSSProperties;
   children?: ReactNode;
 }) {
   const [failed, setFailed] = useState(false);
   return (
     <div
+      style={style}
       className={`relative flex items-center justify-center overflow-hidden rounded-xl bg-secondary text-muted-foreground ${className}`}
     >
       {src && !failed ? (
