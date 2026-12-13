@@ -158,10 +158,34 @@ async function fetchPage(url: string): Promise<string> {
     },
     signal: AbortSignal.timeout(20_000),
   });
-  if (!response.ok) throw new Error(`store_${response.status}`);
-  const html = await response.text();
+  // Carrot Online answers 406 to our VPS addresses; a rendered fetch from TinyFish gets through.
+  const html =
+    response.status === 406 && process.env["TINYFISH_API_KEY"]
+      ? await fetchViaTinyFish(url)
+      : response.ok
+        ? await response.text()
+        : (() => {
+            throw new Error(`store_${response.status}`);
+          })();
   if (html.length > 6_000_000) throw new Error("store_format");
   return html;
+}
+
+async function fetchViaTinyFish(url: string): Promise<string> {
+  const response = await fetch("https://api.fetch.tinyfish.ai", {
+    method: "POST",
+    headers: {
+      "X-API-Key": process.env["TINYFISH_API_KEY"] ?? "",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ urls: [url], format: "html" }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!response.ok) throw new Error(`store_${response.status}`);
+  const first = ((await response.json()) as { results?: { text?: string; error?: unknown }[] })
+    .results?.[0];
+  if (!first?.text || first.error) throw new Error("store_406");
+  return first.text;
 }
 
 /** Bag brands: read the stores' public search pages (Carrot Online, Longchamp). */

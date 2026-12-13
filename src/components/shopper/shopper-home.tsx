@@ -22,6 +22,8 @@ import { MascotLoader } from "@/components/mascot-loader";
 import { getShopperCatalog } from "@/lib/personal-shopper.fn";
 import {
   DEFAULT_SHOPPER_FILTERS,
+  SHOPPER_GROUPS,
+  type ShopperGroup,
   SHOPPER_BRANDS,
   SHOPPER_CATEGORIES,
   SHOPPER_COUNTRIES,
@@ -134,7 +136,10 @@ export function ShopperHome({
   const navigate = useNavigate();
   const theme = brandTheme(initialBrand);
   const accent = accentStyle(theme);
-  const brands = SHOPPER_BRANDS.filter((b) => b.country === country);
+  const [group, setGroup] = useState<ShopperGroup>("Fashion");
+  const brands = SHOPPER_BRANDS.filter(
+    (b) => b.country === country && (theme || b.group === group),
+  );
 
   // A short shimmer on every change keeps the list from jumping and mirrors the prototype.
   const touch = useCallback(() => {
@@ -169,11 +174,16 @@ export function ShopperHome({
     }
   }
 
-  const scoped = useMemo(
-    () => products.filter((p) => filters.brand === "all" || p.brand === filters.brand),
-    [products, filters.brand],
+  // The shelf (Fashion, Lifestyle…) narrows the catalogue; a brand page already is one brand.
+  const shelf = useMemo(
+    () => (theme ? products : products.filter((p) => brandById(p.brand)?.group === group)),
+    [products, theme, group],
   );
-  const results = useMemo(() => filterShopperProducts(products, filters), [products, filters]);
+  const scoped = useMemo(
+    () => shelf.filter((p) => filters.brand === "all" || p.brand === filters.brand),
+    [shelf, filters.brand],
+  );
+  const results = useMemo(() => filterShopperProducts(shelf, filters), [shelf, filters]);
   const filtering =
     filters.query.trim() !== "" || activeFilterCount(filters) > 0 || filters.sort !== "pop";
   const maxPrice = useMemo(() => products.reduce((m, p) => Math.max(m, p.price), 0), [products]);
@@ -335,6 +345,31 @@ export function ShopperHome({
           )}
           {!theme && <ShopperAbout config={config} />}
 
+          {/* Shelves: the top-level groups; garment types stay as sub-categories below */}
+          {!theme && (
+            <div
+              role="tablist"
+              aria-label="Kategori"
+              className="-mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]"
+            >
+              {SHOPPER_GROUPS.map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  role="tab"
+                  aria-selected={group === g}
+                  onClick={() => {
+                    setGroup(g);
+                    update({ ...filters, brand: "all", category: "all" });
+                  }}
+                  className={`tap ios-chip shrink-0 ${group === g ? "bg-foreground text-background" : "bg-secondary"}`}
+                >
+                  {g}
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* Brand stories */}
           <div
             hidden={Boolean(theme)}
@@ -346,6 +381,11 @@ export function ShopperHome({
               selected={filters.brand === "all"}
               onClick={() => update({ ...filters, brand: "all" })}
             />
+            {!theme && brands.length === 0 && (
+              <p className="self-center text-[12px] text-muted-foreground">
+                Toko {group} segera hadir.
+              </p>
+            )}
             {brands.map((b) => {
               const action = brandChipAction(config, b.id);
               return (
@@ -452,7 +492,7 @@ export function ShopperHome({
                   </button>
                 </div>
               </div>
-              {filters.brand !== "all" && (
+              {filters.brand !== "all" && brandById(filters.brand)?.group === "Fashion" && (
                 <div className="mb-1.5 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
                   {(["all", ...SHOPPER_CATEGORIES] as const).map((c) => (
                     <button
@@ -469,7 +509,9 @@ export function ShopperHome({
               )}
               {results.length === 0 ? (
                 <p className="py-10 text-center text-[13px] text-muted-foreground">
-                  Tidak ada produk. Coba ubah filter.
+                  {shelf.length === 0
+                    ? `Produk ${group} segera hadir.`
+                    : "Tidak ada produk. Coba ubah filter."}
                 </p>
               ) : (
                 <ul

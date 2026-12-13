@@ -9,6 +9,8 @@ export type ShopperCountryCode = "JP" | "KR" | "TH" | "SG";
 export type ShopperBrandId =
   "uniqlo" | "gu" | "legato" | "anello" | "longchamp" | "coach" | "donki" | "muji";
 export type ShopperCategory = "Atasan" | "Bawahan" | "Jaket" | "Inner" | "Tas" | "Lainnya";
+/** Top-level shelf a brand sits on; the garment types below stay as its sub-categories. */
+export type ShopperGroup = "Fashion" | "Kesehatan" | "Lifestyle" | "Merchandise" | "Lainnya";
 export type ShopperSort = "pop" | "best" | "low" | "high" | "new";
 
 export const SHOPPER_COUNTRIES: readonly {
@@ -24,8 +26,17 @@ export const SHOPPER_COUNTRIES: readonly {
   { code: "SG", name: "Singapura", short: "Singapura", currency: "SGD", symbol: "S$" },
 ];
 
+export const SHOPPER_GROUPS: readonly ShopperGroup[] = [
+  "Fashion",
+  "Kesehatan",
+  "Lifestyle",
+  "Merchandise",
+  "Lainnya",
+];
+
 export const SHOPPER_BRANDS: readonly {
   id: ShopperBrandId;
+  group: ShopperGroup;
   name: string;
   monogram: string;
   color: string;
@@ -42,6 +53,7 @@ export const SHOPPER_BRANDS: readonly {
 }[] = [
   {
     id: "uniqlo",
+    group: "Fashion",
     name: "Uniqlo",
     monogram: "UQ",
     color: "#e60012",
@@ -51,6 +63,7 @@ export const SHOPPER_BRANDS: readonly {
   },
   {
     id: "gu",
+    group: "Fashion",
     name: "GU",
     monogram: "GU",
     color: "#1d1d1f",
@@ -60,6 +73,7 @@ export const SHOPPER_BRANDS: readonly {
   },
   {
     id: "legato",
+    group: "Fashion",
     name: "Legato Largo",
     monogram: "LL",
     color: "#1f6f5c",
@@ -69,6 +83,7 @@ export const SHOPPER_BRANDS: readonly {
   },
   {
     id: "anello",
+    group: "Fashion",
     name: "anello",
     monogram: "AN",
     color: "#e8663d",
@@ -78,6 +93,7 @@ export const SHOPPER_BRANDS: readonly {
   },
   {
     id: "longchamp",
+    group: "Fashion",
     name: "Longchamp",
     monogram: "LC",
     color: "#0b2a5b",
@@ -87,6 +103,7 @@ export const SHOPPER_BRANDS: readonly {
   },
   {
     id: "coach",
+    group: "Fashion",
     name: "Coach",
     monogram: "CO",
     color: "#1b1b1b",
@@ -101,6 +118,7 @@ export const SHOPPER_BRANDS: readonly {
   },
   {
     id: "donki",
+    group: "Lainnya",
     name: "Don Quijote",
     monogram: "DQ",
     color: "#d99100",
@@ -110,6 +128,7 @@ export const SHOPPER_BRANDS: readonly {
   },
   {
     id: "muji",
+    group: "Lifestyle",
     name: "MUJI",
     monogram: "MJ",
     color: "#7d1f1f",
