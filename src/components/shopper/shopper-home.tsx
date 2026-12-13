@@ -39,6 +39,7 @@ import {
   soldLabel,
   toIdr,
   trendingProducts,
+  type ShopperBrandId,
   type ShopperConfig,
   type ShopperCountryCode,
   type ShopperFilters,
@@ -70,8 +71,11 @@ export function ShopperHome({
   data,
   cartRequested = false,
   onCartHandled,
+  initialBrand,
 }: {
   data: ShopperHomeData;
+  /** A brand page (`/titip-belanja/uniqlo`) opens with that brand already chosen. */
+  initialBrand?: ShopperBrandId;
   cartRequested?: boolean;
   onCartHandled?: () => void;
 }) {
@@ -82,7 +86,9 @@ export function ShopperHome({
   const [country, setCountry] = useState<ShopperCountryCode>(firstOpen);
   const [products, setProducts] = useState<ShopperProduct[]>(data.products);
   const [loading, setLoading] = useState(false);
-  const [filters, setFilters] = useState<ShopperFilters>(DEFAULT_SHOPPER_FILTERS);
+  const [filters, setFilters] = useState<ShopperFilters>(
+    initialBrand ? { ...DEFAULT_SHOPPER_FILTERS, brand: initialBrand } : DEFAULT_SHOPPER_FILTERS,
+  );
   const [busy, setBusy] = useState(false);
   const unread = useChatUnread();
   const [openProduct, setOpenProduct] = useState<ShopperProduct | null>(null);

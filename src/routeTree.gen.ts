@@ -106,6 +106,7 @@ import { Route as TemplateIndexRouteImport } from './routes/template.index'
 import { Route as TemplateSlugRouteImport } from './routes/template.$slug'
 import { Route as TiketRuteRouteImport } from './routes/tiket_.$rute'
 import { Route as TitipBelanjaIndexRouteImport } from './routes/titip-belanja.index'
+import { Route as TitipBelanjaBrandRouteImport } from './routes/titip-belanja.$brand'
 import { Route as WalletPayRouteImport } from './routes/wallet.pay'
 import { Route as AdminCustomerIdRouteImport } from './routes/admin.customer.$id'
 import { Route as AdminOrdersIdRouteImport } from './routes/admin.orders.$id'
@@ -626,6 +627,11 @@ const TitipBelanjaIndexRoute = TitipBelanjaIndexRouteImport.update({
   path: '/titip-belanja/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TitipBelanjaBrandRoute = TitipBelanjaBrandRouteImport.update({
+  id: '/titip-belanja/$brand',
+  path: '/titip-belanja/$brand',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WalletPayRoute = WalletPayRouteImport.update({
   id: '/pay',
   path: '/pay',
@@ -889,6 +895,7 @@ export interface FileRoutesByFullPath {
   '/share/$token': typeof ShareTokenRoute
   '/template/$slug': typeof TemplateSlugRoute
   '/tiket/$rute': typeof TiketRuteRoute
+  '/titip-belanja/$brand': typeof TitipBelanjaBrandRoute
   '/wallet/pay': typeof WalletPayRoute
   '/admin/': typeof AdminIndexRoute
   '/feeds/': typeof FeedsIndexRoute
@@ -1021,6 +1028,7 @@ export interface FileRoutesByTo {
   '/share/$token': typeof ShareTokenRoute
   '/template/$slug': typeof TemplateSlugRoute
   '/tiket/$rute': typeof TiketRuteRoute
+  '/titip-belanja/$brand': typeof TitipBelanjaBrandRoute
   '/wallet/pay': typeof WalletPayRoute
   '/admin': typeof AdminIndexRoute
   '/feeds': typeof FeedsIndexRoute
@@ -1154,6 +1162,7 @@ export interface FileRoutesById {
   '/share/$token': typeof ShareTokenRoute
   '/template/$slug': typeof TemplateSlugRoute
   '/tiket_/$rute': typeof TiketRuteRoute
+  '/titip-belanja/$brand': typeof TitipBelanjaBrandRoute
   '/wallet/pay': typeof WalletPayRoute
   '/admin/': typeof AdminIndexRoute
   '/feeds/': typeof FeedsIndexRoute
@@ -1288,6 +1297,7 @@ export interface FileRouteTypes {
     | '/share/$token'
     | '/template/$slug'
     | '/tiket/$rute'
+    | '/titip-belanja/$brand'
     | '/wallet/pay'
     | '/admin/'
     | '/feeds/'
@@ -1420,6 +1430,7 @@ export interface FileRouteTypes {
     | '/share/$token'
     | '/template/$slug'
     | '/tiket/$rute'
+    | '/titip-belanja/$brand'
     | '/wallet/pay'
     | '/admin'
     | '/feeds'
@@ -1552,6 +1563,7 @@ export interface FileRouteTypes {
     | '/share/$token'
     | '/template/$slug'
     | '/tiket_/$rute'
+    | '/titip-belanja/$brand'
     | '/wallet/pay'
     | '/admin/'
     | '/feeds/'
@@ -1683,6 +1695,7 @@ export interface RootRouteChildren {
   ShareTokenRoute: typeof ShareTokenRoute
   TemplateSlugRoute: typeof TemplateSlugRoute
   TiketRuteRoute: typeof TiketRuteRoute
+  TitipBelanjaBrandRoute: typeof TitipBelanjaBrandRoute
   AdminIndexRoute: typeof AdminIndexRoute
   FeedsIndexRoute: typeof FeedsIndexRoute
   KirimBarangIndexRoute: typeof KirimBarangIndexRoute
@@ -2401,6 +2414,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TitipBelanjaIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/titip-belanja/$brand': {
+      id: '/titip-belanja/$brand'
+      path: '/titip-belanja/$brand'
+      fullPath: '/titip-belanja/$brand'
+      preLoaderRoute: typeof TitipBelanjaBrandRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/wallet/pay': {
       id: '/wallet/pay'
       path: '/pay'
@@ -2786,6 +2806,7 @@ const rootRouteChildren: RootRouteChildren = {
   ShareTokenRoute: ShareTokenRoute,
   TemplateSlugRoute: TemplateSlugRoute,
   TiketRuteRoute: TiketRuteRoute,
+  TitipBelanjaBrandRoute: TitipBelanjaBrandRoute,
   AdminIndexRoute: AdminIndexRoute,
   FeedsIndexRoute: FeedsIndexRoute,
   KirimBarangIndexRoute: KirimBarangIndexRoute,

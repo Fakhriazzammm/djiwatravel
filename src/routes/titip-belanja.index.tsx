@@ -5,12 +5,7 @@ import { useCallback } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ShopperHome } from "@/components/shopper/shopper-home";
 import { RoutePendingScreen } from "@/components/route-loading";
-import { getShopperCatalog, getShopperStatus } from "@/lib/personal-shopper.fn";
-import {
-  DEFAULT_SHOPPER_CONFIG,
-  SHOPPER_COUNTRIES,
-  normalizeShopperConfig,
-} from "@/lib/personal-shopper";
+import { loadShopperHome } from "@/lib/shopper-home-loader";
 
 export const Route = createFileRoute("/titip-belanja/")({
   validateSearch: (search: Record<string, unknown>): { cart?: boolean } =>
@@ -20,24 +15,7 @@ export const Route = createFileRoute("/titip-belanja/")({
     meta: japanServiceMetadata(JAPAN_SHOPPING),
     scripts: [jsonLdScript(japanServiceJsonLd(JAPAN_SHOPPING))],
   }),
-  loader: async () => {
-    const status = await getShopperStatus().catch(() => ({
-      config: DEFAULT_SHOPPER_CONFIG,
-      available: false,
-    }));
-    const config = normalizeShopperConfig(status.config);
-    const first = SHOPPER_COUNTRIES.find((c) => config.enabled && config.countries[c.code])?.code;
-    const catalog = first
-      ? await getShopperCatalog({ data: { country: first } }).catch(() => null)
-      : null;
-    return {
-      config,
-      available: status.available,
-      open: Boolean(catalog && catalog.open),
-      products: catalog?.products ?? [],
-      updatedAt: catalog?.updatedAt ?? null,
-    };
-  },
+  loader: loadShopperHome,
   pendingComponent: () => (
     <RoutePendingScreen label="Memuat Titip Belanja…" hint="Menyiapkan katalog toko untukmu." />
   ),

@@ -1,4 +1,9 @@
-import { countryEnabled, formatIdr, type ShopperConfig } from "./personal-shopper";
+import {
+  countryEnabled,
+  formatIdr,
+  type ShopperBrandId,
+  type ShopperConfig,
+} from "./personal-shopper";
 import { SEO_BASE_URL } from "./seo";
 import type { PublicShippingConfig } from "./shipping";
 
@@ -55,7 +60,7 @@ export function buildJapanServicesText(shipping: JapanParcelRate | null, shoppin
 }
 
 export function japanServiceJsonLd(
-  service: typeof JAPAN_SHIPPING | typeof JAPAN_SHOPPING,
+  service: { path: string; name: string; description: string },
   rate?: JapanParcelRate | null,
 ) {
   const url = SEO_BASE_URL + service.path;
@@ -89,7 +94,7 @@ export function japanServiceJsonLd(
   };
 }
 
-export function japanServiceMetadata(service: typeof JAPAN_SHIPPING | typeof JAPAN_SHOPPING) {
+export function japanServiceMetadata(service: { path: string; name: string; description: string }) {
   const title = `${service.name} | Djiwa Travel`;
   return [
     { title },
@@ -99,3 +104,18 @@ export function japanServiceMetadata(service: typeof JAPAN_SHIPPING | typeof JAP
     { property: "og:url", content: SEO_BASE_URL + service.path },
   ];
 }
+
+/** Search-facing copy for one brand's catalogue page, derived from the brand so no list drifts. */
+export function japanBrandService(brand: { id: ShopperBrandId; name: string }) {
+  return {
+    path: `${JAPAN_SHOPPING.path}/${brand.id}`,
+    name: `Titip Belanja ${brand.name} dari Jepang`,
+    description: `Jasa titip ${brand.name} dari Jepang ke Indonesia. Lihat katalog dan harga dalam yen dan rupiah, lalu cek rincian biaya sebelum memesan.`,
+  };
+}
+
+export const japanBrandMetadata = (brand: { id: ShopperBrandId; name: string }) =>
+  japanServiceMetadata(japanBrandService(brand));
+
+export const japanBrandJsonLd = (brand: { id: ShopperBrandId; name: string }) =>
+  japanServiceJsonLd(japanBrandService(brand));

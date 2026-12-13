@@ -4,6 +4,8 @@ import { getListableDestinations } from "@/lib/destination-availability.server";
 import { PUBLIC_FLIGHT_ROUTES } from "@/lib/public-flight-fares";
 import { publicFlightFaresEnabled } from "@/lib/public-flight-fares.server";
 import { PUBLIC_SEARCH_PAGES } from "@/lib/public-search-pages";
+import { getShopperConfig } from "@/lib/personal-shopper.server";
+import { SHOPPER_BRANDS, brandEnabled } from "@/lib/personal-shopper";
 import { getNewestTravelGuides } from "@/lib/travel-guides";
 import { getIndexablePlans } from "@/lib/seo-indexability.server";
 import { listIndexableTemplateSlugs } from "@/lib/trip-templates.server";
@@ -22,14 +24,20 @@ export const Route = createFileRoute("/sitemap.xml")({
   server: {
     handlers: {
       GET: async () => {
-        const [destinations, plans, flights, templates] = await Promise.allSettled([
+        const [destinations, plans, flights, templates, shopper] = await Promise.allSettled([
           getListableDestinations(5_000),
           getIndexablePlans(5_000),
           publicFlightFaresEnabled(),
           listIndexableTemplateSlugs(),
+          getShopperConfig(),
         ]);
         const entries = [
           ...PUBLIC_SEARCH_PAGES.map(({ path }) => urlEntry(path)),
+          ...(shopper.status === "fulfilled"
+            ? SHOPPER_BRANDS.filter((b) => brandEnabled(shopper.value, b.id)).map((b) =>
+                urlEntry(`/titip-belanja/${b.id}`),
+              )
+            : []),
           ...(flights.status === "fulfilled" && flights.value
             ? [
                 urlEntry("/tiket"),
