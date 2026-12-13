@@ -1,3 +1,4 @@
+import { OrderTimeline } from "./order-timeline";
 import { FeeExplainer } from "./shopper-about";
 import { ImageViewer } from "./shopper-viewer";
 import { useEffect, useMemo, useState } from "react";
@@ -10,6 +11,7 @@ import { getBetterAuthSession } from "@/lib/better-auth-client";
 import { createShoppingOrder, getLastShoppingAddress } from "@/lib/personal-shopper.fn";
 import {
   SHOPPER_BRANDS,
+  ARRIVAL_DAYS,
   categoriesFor,
   SHOPPER_COUNTRIES,
   SHOPPER_SORTS,
@@ -707,6 +709,19 @@ export function CartSheet({
             />
             <Row label="Total" value={formatIdr(quote.totalIdr)} strong />
           </dl>
+          <div className="mt-2 rounded-xl bg-secondary p-2.5">
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-[12px] font-semibold">Estimasi pengiriman</p>
+              <span className="rounded-full bg-brand-red/10 px-2 py-0.5 text-[11px] font-bold text-brand-red">
+                {ARRIVAL_DAYS.min}–{ARRIVAL_DAYS.max} hari
+              </span>
+            </div>
+            <OrderTimeline status={null} />
+            <p className="mt-1 text-[10px] text-muted-foreground">
+              Dihitung dari pembayaran. Setelah tiba di Indonesia, pesananmu dikirim kurir ke
+              seluruh Indonesia.
+            </p>
+          </div>
           <FeeExplainer config={config} hasMarket={quote.domesticIdr > 0} />
           <p className="mt-1 text-[10px] text-muted-foreground">
             Jasa titip dihitung dari harga barang dalam Rupiah. Harga toko dicek saat barang dibeli;

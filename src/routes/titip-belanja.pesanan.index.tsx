@@ -1,6 +1,7 @@
+import { OrderTimelineMini } from "@/components/shopper/order-timeline";
 import { ShopperNav } from "@/components/shopper/shopper-nav";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronRight, ShoppingBag } from "lucide-react";
+import { ChevronRight, Search, ShoppingBag } from "lucide-react";
 import { CustomerAuth } from "@/components/customer-auth";
 import { BackBar, Page, btnPrimary } from "@/components/shell";
 import { ProductImage } from "@/components/shopper/shopper-ui";
@@ -24,7 +25,8 @@ const TONE: Record<ShopperOrderStatus, string> = {
   PAID: "bg-[#0A84FF]",
   PURCHASED: "bg-[#0A84FF]",
   SHIPPED: "bg-[#0A84FF]",
-  ARRIVED: "bg-[#34C759]",
+  ARRIVED: "bg-[#0A84FF]",
+  DISPATCHED: "bg-[#0A84FF]",
   DELIVERED: "bg-[#34C759]",
   CANCELLED: "bg-[#8E8E93]",
   EXPIRED: "bg-[#8E8E93]",
@@ -36,6 +38,13 @@ function ShopperOrders() {
     <Page tabs={false}>
       <ShopperNav active="orders" />
       <BackBar title="Pesanan Titip Belanja" fallbackTo="/titip-belanja" />
+      <Link
+        to="/titip-belanja/pesanan/lacak"
+        className="tap ios-btn mb-2 w-full gap-1.5 border border-border/70 bg-surface text-[13px]"
+      >
+        <Search className="size-4" aria-hidden="true" />
+        Lacak dengan kode pesanan
+      </Link>
       {orders === null ? (
         <div className="mt-4">
           <p className="mb-2 text-[13px] text-muted-foreground">Masuk untuk melihat pesananmu.</p>
@@ -70,6 +79,11 @@ function ShopperOrders() {
                       <i className={`size-1.5 rounded-full ${TONE[o.status]}`} aria-hidden="true" />
                       {ORDER_STATUS_LABEL[o.status]} · {o.items.length} barang
                     </span>
+                    {!["PAYMENT_PENDING", "CANCELLED", "EXPIRED"].includes(o.status) && (
+                      <span className="mt-1.5 block">
+                        <OrderTimelineMini status={o.status} />
+                      </span>
+                    )}
                   </span>
                   <span className="text-[13px] font-bold">{formatIdr(o.totalIdr)}</span>
                   <ChevronRight className="size-4 text-muted-foreground/70" aria-hidden="true" />

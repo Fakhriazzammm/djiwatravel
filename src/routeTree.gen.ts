@@ -139,6 +139,7 @@ import { Route as TitipBelanjaPesanIndexRouteImport } from './routes/titip-belan
 import { Route as TitipBelanjaPesanIdRouteImport } from './routes/titip-belanja.pesan.$id'
 import { Route as TitipBelanjaPesananIndexRouteImport } from './routes/titip-belanja.pesanan.index'
 import { Route as TitipBelanjaPesananIdRouteImport } from './routes/titip-belanja.pesanan.$id'
+import { Route as TitipBelanjaPesananLacakRouteImport } from './routes/titip-belanja.pesanan.lacak'
 import { Route as ApiWebhooksEsimAccessTokenRouteImport } from './routes/api.webhooks.esim-access.$token'
 
 const IndexRoute = IndexRouteImport.update({
@@ -798,6 +799,12 @@ const TitipBelanjaPesananIdRoute = TitipBelanjaPesananIdRouteImport.update({
   path: '/titip-belanja/pesanan/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TitipBelanjaPesananLacakRoute =
+  TitipBelanjaPesananLacakRouteImport.update({
+    id: '/titip-belanja/pesanan/lacak',
+    path: '/titip-belanja/pesanan/lacak',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiWebhooksEsimAccessTokenRoute =
   ApiWebhooksEsimAccessTokenRouteImport.update({
     id: '/api/webhooks/esim-access/$token',
@@ -934,6 +941,7 @@ export interface FileRoutesByFullPath {
   '/share/$handle/$token': typeof ShareHandleTokenRoute
   '/titip-belanja/pesan/$id': typeof TitipBelanjaPesanIdRoute
   '/titip-belanja/pesanan/$id': typeof TitipBelanjaPesananIdRoute
+  '/titip-belanja/pesanan/lacak': typeof TitipBelanjaPesananLacakRoute
   '/titip-belanja/pesan/': typeof TitipBelanjaPesanIndexRoute
   '/titip-belanja/pesanan/': typeof TitipBelanjaPesananIndexRoute
   '/api/webhooks/esim-access/$token': typeof ApiWebhooksEsimAccessTokenRoute
@@ -1067,6 +1075,7 @@ export interface FileRoutesByTo {
   '/share/$handle/$token': typeof ShareHandleTokenRoute
   '/titip-belanja/pesan/$id': typeof TitipBelanjaPesanIdRoute
   '/titip-belanja/pesanan/$id': typeof TitipBelanjaPesananIdRoute
+  '/titip-belanja/pesanan/lacak': typeof TitipBelanjaPesananLacakRoute
   '/titip-belanja/pesan': typeof TitipBelanjaPesanIndexRoute
   '/titip-belanja/pesanan': typeof TitipBelanjaPesananIndexRoute
   '/api/webhooks/esim-access/$token': typeof ApiWebhooksEsimAccessTokenRoute
@@ -1201,6 +1210,7 @@ export interface FileRoutesById {
   '/share/$handle/$token': typeof ShareHandleTokenRoute
   '/titip-belanja/pesan/$id': typeof TitipBelanjaPesanIdRoute
   '/titip-belanja/pesanan/$id': typeof TitipBelanjaPesananIdRoute
+  '/titip-belanja/pesanan/lacak': typeof TitipBelanjaPesananLacakRoute
   '/titip-belanja/pesan/': typeof TitipBelanjaPesanIndexRoute
   '/titip-belanja/pesanan/': typeof TitipBelanjaPesananIndexRoute
   '/api/webhooks/esim-access/$token': typeof ApiWebhooksEsimAccessTokenRoute
@@ -1336,6 +1346,7 @@ export interface FileRouteTypes {
     | '/share/$handle/$token'
     | '/titip-belanja/pesan/$id'
     | '/titip-belanja/pesanan/$id'
+    | '/titip-belanja/pesanan/lacak'
     | '/titip-belanja/pesan/'
     | '/titip-belanja/pesanan/'
     | '/api/webhooks/esim-access/$token'
@@ -1469,6 +1480,7 @@ export interface FileRouteTypes {
     | '/share/$handle/$token'
     | '/titip-belanja/pesan/$id'
     | '/titip-belanja/pesanan/$id'
+    | '/titip-belanja/pesanan/lacak'
     | '/titip-belanja/pesan'
     | '/titip-belanja/pesanan'
     | '/api/webhooks/esim-access/$token'
@@ -1602,6 +1614,7 @@ export interface FileRouteTypes {
     | '/share/$handle/$token'
     | '/titip-belanja/pesan/$id'
     | '/titip-belanja/pesanan/$id'
+    | '/titip-belanja/pesanan/lacak'
     | '/titip-belanja/pesan/'
     | '/titip-belanja/pesanan/'
     | '/api/webhooks/esim-access/$token'
@@ -1728,6 +1741,7 @@ export interface RootRouteChildren {
   ShareHandleTokenRoute: typeof ShareHandleTokenRoute
   TitipBelanjaPesanIdRoute: typeof TitipBelanjaPesanIdRoute
   TitipBelanjaPesananIdRoute: typeof TitipBelanjaPesananIdRoute
+  TitipBelanjaPesananLacakRoute: typeof TitipBelanjaPesananLacakRoute
   TitipBelanjaPesanIndexRoute: typeof TitipBelanjaPesanIndexRoute
   TitipBelanjaPesananIndexRoute: typeof TitipBelanjaPesananIndexRoute
   ApiWebhooksEsimAccessTokenRoute: typeof ApiWebhooksEsimAccessTokenRoute
@@ -2645,6 +2659,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TitipBelanjaPesananIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/titip-belanja/pesanan/lacak': {
+      id: '/titip-belanja/pesanan/lacak'
+      path: '/titip-belanja/pesanan/lacak'
+      fullPath: '/titip-belanja/pesanan/lacak'
+      preLoaderRoute: typeof TitipBelanjaPesananLacakRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/webhooks/esim-access/$token': {
       id: '/api/webhooks/esim-access/$token'
       path: '/api/webhooks/esim-access/$token'
@@ -2839,6 +2860,7 @@ const rootRouteChildren: RootRouteChildren = {
   ShareHandleTokenRoute: ShareHandleTokenRoute,
   TitipBelanjaPesanIdRoute: TitipBelanjaPesanIdRoute,
   TitipBelanjaPesananIdRoute: TitipBelanjaPesananIdRoute,
+  TitipBelanjaPesananLacakRoute: TitipBelanjaPesananLacakRoute,
   TitipBelanjaPesanIndexRoute: TitipBelanjaPesanIndexRoute,
   TitipBelanjaPesananIndexRoute: TitipBelanjaPesananIndexRoute,
   ApiWebhooksEsimAccessTokenRoute: ApiWebhooksEsimAccessTokenRoute,
@@ -2846,13 +2868,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

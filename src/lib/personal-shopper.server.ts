@@ -610,6 +610,8 @@ type OrderRow = {
   customer_note: string | null;
   courier: string | null;
   tracking_number: string | null;
+  domestic_courier: string | null;
+  domestic_tracking: string | null;
   admin_note: string | null;
   refund_needed: boolean;
   created_at: Date;
@@ -1181,6 +1183,8 @@ const view = (o: OrderRow, items: OrderItemView[], events: OrderEventView[] = []
   note: o.customer_note,
   courier: o.courier,
   trackingNumber: o.tracking_number,
+  domesticCourier: o.domestic_courier,
+  domesticTracking: o.domestic_tracking,
   createdAt: new Date(o.created_at).toISOString(),
   items,
   events,
@@ -1473,8 +1477,15 @@ export async function adminShoppingActionHandler({
       const next = ADMIN_NEXT[order.status];
       if (!next) throw new Error("Status ini tidak bisa dimajukan");
       if (next === "SHIPPED" && !data.trackingNumber) throw new Error("Nomor resi wajib diisi");
+      if (next === "DISPATCHED" && (!data.courier || !data.trackingNumber))
+        throw new Error("Kurir dan nomor resi wajib diisi");
+      // The Japan leg and the Indonesian courier leg keep separate courier and tracking columns.
+      const [courierColumn, trackingColumn] =
+        next === "DISPATCHED"
+          ? ["domestic_courier", "domestic_tracking"]
+          : ["courier", "tracking_number"];
       const updated = await client.query(
-        `update shopping_orders set status = $2, courier = coalesce($3, courier), tracking_number = coalesce($4, tracking_number), updated_at = now()
+        `update shopping_orders set status = $2, ${courierColumn} = coalesce($3, ${courierColumn}), ${trackingColumn} = coalesce($4, ${trackingColumn}), updated_at = now()
           where id = $1 and status = $5 returning id`,
         [order.id, next, data.courier || null, data.trackingNumber || null, order.status],
       );
@@ -1484,7 +1495,8 @@ export async function adminShoppingActionHandler({
       const text: Record<string, string> = {
         PURCHASED: "Barangmu sudah dibeli di toko.",
         SHIPPED: `Barangmu dikirim dari Jepang${data.trackingNumber ? `, resi ${data.trackingNumber}` : ""}.`,
-        ARRIVED: "Barangmu tiba di Indonesia dan segera diantar.",
+        ARRIVED: "Barangmu tiba di Indonesia dan segera dikirim kurir ke alamatmu.",
+        DISPATCHED: `Barangmu dikirim kurir ${data.courier}, resi ${data.trackingNumber}.`,
         DELIVERED: "Pesanan selesai diantar. Terima kasih sudah titip belanja.",
       };
       await notifyOrder(order, next, text[next] ?? ORDER_STATUS_LABEL[next]);
@@ -1626,4 +1638,118 @@ export async function discoverCatalogProducts(
     .sort((a, b) => b.score - a.score)
     .slice(0, 8)
     .map((r) => r.p);
+}
+
+/** The customer confirms the parcel reached them; the courier leg is over. */
+export async function confirmShoppingDeliveredHandler({
+  data,
+}: {
+  data: ReturnType<typeof shoppingOrderIdInput>;
+}) {
+  const user = await getAuthenticatedUser();
+  const order = await ownedOrder(data.orderId, user.id);
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const updated = await client.query(
+      "update shopping_orders set status = 'DELIVERED', updated_at = now() where id = $1 and status = 'DISPATCHED' returning id",
+      [order.id],
+    );
+    if (updated.rows.length === 0) throw new Error("Pesanan belum dikirim kurir");
+    await logEvent(client, order.id, "DELIVERED", "customer");
+    await client.query("commit");
+    return { ok: true as const };
+  } catch (error) {
+    await client.query("rollback").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/* ------------------------------------------------------------ public tracking */
+
+const trackSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^TB-\d{4,10}$/),
+  last4: z
+    .string()
+    .trim()
+    .regex(/^\d{4}$/),
+});
+export const trackShoppingOrderInput = (data: unknown) => trackSchema.parse(data);
+
+const TRACK_WINDOW_MS = 10 * 60 * 1000;
+const TRACK_MAX_PER_CODE = 5;
+const TRACK_MAX_PER_IP = 20;
+const trackAttempts = new Map<string, { count: number; expiresAt: number }>();
+
+function trackAllowed(key: string, max: number) {
+  const now = Date.now();
+  const entry = trackAttempts.get(key);
+  const current =
+    entry && entry.expiresAt > now ? entry : { count: 0, expiresAt: now + TRACK_WINDOW_MS };
+  current.count += 1;
+  trackAttempts.set(key, current);
+  if (trackAttempts.size > 5000) {
+    for (const [k, v] of trackAttempts) if (v.expiresAt <= now) trackAttempts.delete(k);
+  }
+  return current.count <= max;
+}
+
+/**
+ * Track an order by its code plus the last four digits of the delivery WhatsApp number, without
+ * signing in. Codes are sequential, so the second factor and the per-code attempt limit are what
+ * stop someone from walking the list; nothing about the recipient is returned except the city.
+ */
+export async function trackShoppingOrderHandler({
+  data,
+}: {
+  data: ReturnType<typeof trackShoppingOrderInput>;
+}) {
+  const { getRequestHeader } = await import("@tanstack/react-start/server");
+  const ip = (getRequestHeader("x-forwarded-for") ?? "").split(",")[0]?.trim() || "unknown";
+  if (
+    !trackAllowed(`code:${data.code}`, TRACK_MAX_PER_CODE) ||
+    !trackAllowed(`ip:${ip}`, TRACK_MAX_PER_IP)
+  ) {
+    throw Object.assign(new Error("Terlalu banyak percobaan. Coba lagi dalam 10 menit."), {
+      status: 429,
+    });
+  }
+  const mismatch = () => new Error("Kode pesanan atau 4 digit terakhir WhatsApp tidak cocok.");
+  const row = (
+    await pool.query("select * from shopping_orders where public_code = $1", [data.code])
+  ).rows[0] as OrderRow | undefined;
+  if (!row || !row.recipient_whatsapp.replace(/\D/g, "").endsWith(data.last4)) throw mismatch();
+  const items = await itemsFor([row.id]);
+  const events = (
+    await pool.query(
+      "select status, created_at from shopping_order_events where order_id = $1 order by created_at",
+      [row.id],
+    )
+  ).rows.map((e: { status: string; created_at: Date }) => ({
+    status: e.status,
+    at: new Date(e.created_at).toISOString(),
+  }));
+  const full = view(row, items.get(row.id) ?? [], events);
+  return {
+    code: full.code,
+    status: full.status,
+    statusLabel: full.statusLabel,
+    paidAt: full.events.find((e) => e.status === "PAID")?.at ?? null,
+    city: full.city,
+    courier: full.courier,
+    trackingNumber: full.trackingNumber,
+    domesticCourier: full.domesticCourier,
+    domesticTracking: full.domesticTracking,
+    events: full.events,
+    items: (full.items as { name: string; quantity: number }[]).map((i) => ({
+      name: i.name,
+      quantity: i.quantity,
+    })),
+  };
 }

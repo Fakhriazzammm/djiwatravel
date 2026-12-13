@@ -6,12 +6,19 @@ import { toast } from "sonner";
 import { BackBar, Page, btnPrimary } from "@/components/shell";
 import { ProductImage } from "@/components/shopper/shopper-ui";
 import {
+  confirmShoppingDelivered,
   getMyShoppingOrder,
   payShoppingOrder,
   verifyShoppingPayment,
 } from "@/lib/personal-shopper.fn";
 import { openOrderChatThread } from "@/lib/shopper-chat.fn";
-import { ORDER_STATUS_LABEL, ORDER_STEPS, formatIdr } from "@/lib/personal-shopper";
+import {
+  ORDER_STATUS_LABEL,
+  formatIdr,
+  orderEstimate,
+  type ShopperOrderStatus,
+} from "@/lib/personal-shopper";
+import { OrderTimeline } from "@/components/shopper/order-timeline";
 
 export const Route = createFileRoute("/titip-belanja/pesanan/$id")({
   head: () => ({
@@ -83,7 +90,30 @@ function ShopperOrder() {
     }
   }
 
-  const reached = new Map(order.events.map((e) => [e.status, e.at]));
+  async function askTeam() {
+    setAsking(true);
+    try {
+      const r = await openOrderChatThread({ data: { orderId: order.id } });
+      await navigate({ to: "/titip-belanja/pesan/$id", params: { id: r.threadId } });
+    } catch {
+      toast.error("Percakapan belum bisa dibuka. Coba lagi.");
+    } finally {
+      setAsking(false);
+    }
+  }
+  const paidAt = order.events.find((e) => e.status === "PAID")?.at ?? null;
+  const estimate = orderEstimate({ status: order.status, paidAt, events: order.events });
+  async function confirmReceived() {
+    setBusy(true);
+    try {
+      await confirmShoppingDelivered({ data: { orderId: order.id } });
+      await router.invalidate();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Belum bisa menyimpan.");
+    } finally {
+      setBusy(false);
+    }
+  }
   const items = order.items as Line[];
   const dead = order.status === "CANCELLED" || order.status === "EXPIRED";
   const fmt = (iso: string) =>
@@ -121,7 +151,9 @@ function ShopperOrder() {
             Bila sudah membayar, refund diproses tim kami.
           </p>
         )}
-        {(order.status === "ARRIVED" || order.status === "DELIVERED") && (
+        {(order.status === "ARRIVED" ||
+          order.status === "DISPATCHED" ||
+          order.status === "DELIVERED") && (
           <Link to="/explore" search={{ tulis: "titip" }} className={`${btnPrimary} mt-2 w-full`}>
             Bagikan ke Feeds
           </Link>
@@ -134,37 +166,84 @@ function ShopperOrder() {
       </div>
 
       {!dead && !pending && (
-        <ol className="ios-group mt-3 p-3">
-          {ORDER_STEPS.map((step, index) => {
-            const at = reached.get(step);
-            return (
-              <li key={step} className="flex items-start gap-2.5 py-1.5">
-                <span
-                  className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-white ${at ? "bg-brand-red" : "bg-border"}`}
+        <section className="ios-group mt-3 p-3" aria-label="Pelacakan pesanan">
+          {estimate && (
+            <div className="mb-3">
+              <p className="text-[11px] font-semibold text-muted-foreground">{estimate.caption}</p>
+              <p
+                className={`text-[22px] font-extrabold leading-tight tracking-tight ${
+                  order.status === "DELIVERED" ? "text-[#16a34a]" : "text-brand-red"
+                }`}
+              >
+                {estimate.headline}
+              </p>
+              {estimate.dayOfArrival && (
+                <p className="text-[12px] text-muted-foreground">
+                  Hari ke-{estimate.dayOfArrival} dari 7–14 hari
+                </p>
+              )}
+              {estimate.late && (
+                <button
+                  type="button"
+                  onClick={askTeam}
+                  className="tap ios-btn mt-2 w-full border border-border/70 bg-surface text-[13px]"
                 >
-                  {at ? (
-                    <Check className="size-3" aria-hidden="true" />
-                  ) : (
-                    <span className="text-[9px]">{index + 1}</span>
-                  )}
+                  Tanya tim tentang pesanan
+                </button>
+              )}
+            </div>
+          )}
+          <OrderTimeline status={order.status} />
+          <ul className="mt-3 space-y-2 border-t border-border/60 pt-3 text-[12px]">
+            {order.trackingNumber && (
+              <li>
+                <span className="text-muted-foreground">Resi Jepang</span>{" "}
+                <b>
+                  {order.courier ? `${order.courier} · ` : ""}
+                  {order.trackingNumber}
+                </b>
+              </li>
+            )}
+            {order.domesticTracking && (
+              <li className="flex items-center justify-between gap-2">
+                <span>
+                  <span className="text-muted-foreground">Kurir</span>{" "}
+                  <b>
+                    {order.domesticCourier} · {order.domesticTracking}
+                  </b>
                 </span>
-                <span className="min-w-0">
-                  <span
-                    className={`block text-[13px] ${at ? "font-semibold" : "text-muted-foreground"}`}
-                  >
-                    {ORDER_STATUS_LABEL[step]}
+                <button
+                  type="button"
+                  onClick={() => void navigator.clipboard?.writeText(order.domesticTracking ?? "")}
+                  className="tap ios-btn min-h-8 bg-secondary px-3 text-[12px]"
+                >
+                  Salin
+                </button>
+              </li>
+            )}
+            {[...order.events].reverse().map((e) => (
+              <li key={e.status} className="flex gap-2">
+                <i className="mt-1.5 size-2 shrink-0 rounded-full bg-border" aria-hidden="true" />
+                <span>
+                  <span className="font-medium">
+                    {ORDER_STATUS_LABEL[e.status as ShopperOrderStatus] ?? e.status}
                   </span>
-                  {at && <span className="block text-[10px] text-muted-foreground">{fmt(at)}</span>}
-                  {step === "SHIPPED" && order.trackingNumber && (
-                    <span className="block text-[11px]">
-                      {order.courier ? `${order.courier} · ` : ""}Resi {order.trackingNumber}
-                    </span>
-                  )}
+                  <span className="block text-[11px] text-muted-foreground">{fmt(e.at)}</span>
                 </span>
               </li>
-            );
-          })}
-        </ol>
+            ))}
+          </ul>
+          {order.status === "DISPATCHED" && (
+            <button
+              type="button"
+              onClick={confirmReceived}
+              disabled={busy}
+              className={`${btnPrimary} mt-3 w-full disabled:opacity-60`}
+            >
+              {busy ? "Menyimpan…" : "Paket sudah diterima"}
+            </button>
+          )}
+        </section>
       )}
 
       <p className="ios-section-label mt-4">Barang</p>
@@ -226,17 +305,7 @@ function ShopperOrder() {
       <button
         type="button"
         disabled={asking}
-        onClick={async () => {
-          setAsking(true);
-          try {
-            const r = await openOrderChatThread({ data: { orderId: order.id } });
-            await navigate({ to: "/titip-belanja/pesan/$id", params: { id: r.threadId } });
-          } catch {
-            toast.error("Percakapan belum bisa dibuka. Coba lagi.");
-          } finally {
-            setAsking(false);
-          }
-        }}
+        onClick={askTeam}
         className="tap ios-btn mt-3 w-full gap-1.5 border border-border/70 bg-surface text-[13px] disabled:opacity-60"
       >
         <MessageCircle className="size-4" aria-hidden="true" />

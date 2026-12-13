@@ -922,6 +922,7 @@ export type ShopperOrderStatus =
   | "PURCHASED"
   | "SHIPPED"
   | "ARRIVED"
+  | "DISPATCHED"
   | "DELIVERED"
   | "CANCELLED"
   | "EXPIRED";
@@ -932,6 +933,7 @@ export const ORDER_STATUS_LABEL: Record<ShopperOrderStatus, string> = {
   PURCHASED: "Sudah dibeli di toko",
   SHIPPED: "Dikirim dari Jepang",
   ARRIVED: "Tiba di Indonesia",
+  DISPATCHED: "Dikirim kurir",
   DELIVERED: "Selesai diantar",
   CANCELLED: "Dibatalkan",
   EXPIRED: "Kedaluwarsa",
@@ -943,6 +945,7 @@ export const ORDER_STEPS: readonly ShopperOrderStatus[] = [
   "PURCHASED",
   "SHIPPED",
   "ARRIVED",
+  "DISPATCHED",
   "DELIVERED",
 ];
 
@@ -951,13 +954,15 @@ export const ADMIN_NEXT: Partial<Record<ShopperOrderStatus, ShopperOrderStatus>>
   PAID: "PURCHASED",
   PURCHASED: "SHIPPED",
   SHIPPED: "ARRIVED",
-  ARRIVED: "DELIVERED",
+  ARRIVED: "DISPATCHED",
+  DISPATCHED: "DELIVERED",
 };
 export const ADMIN_NEXT_LABEL: Partial<Record<ShopperOrderStatus, string>> = {
   PAID: "Tandai sudah dibeli",
   PURCHASED: "Tandai dikirim",
   SHIPPED: "Tandai tiba di Indonesia",
-  ARRIVED: "Tandai selesai diantar",
+  ARRIVED: "Tandai dikirim kurir",
+  DISPATCHED: "Tandai sudah diterima",
 };
 export const canAdminCancel = (status: ShopperOrderStatus) =>
   status === "PAID" || status === "PURCHASED" || status === "PAYMENT_PENDING";
@@ -983,4 +988,101 @@ export function validateShopperAddress(a: ShopperAddress): Record<string, string
   if (a.city.trim().length < 2) errors["city"] = "Kota wajib diisi";
   if (!/^\d{5}$/.test(a.postalCode.trim())) errors["postalCode"] = "Kode pos 5 digit";
   return errors;
+}
+
+/* ----------------------------------------------------------- order timeline */
+
+/** Short step names on the customer timeline, in `ORDER_STEPS` order. */
+export const ORDER_TIMELINE_LABEL: Record<string, string> = {
+  PAID: "Dibayar",
+  PURCHASED: "Dibeli di Jepang",
+  SHIPPED: "Dikirim dari Jepang",
+  ARRIVED: "Tiba di Indonesia",
+  DISPATCHED: "Dikirim kurir",
+  DELIVERED: "Diterima",
+};
+
+/** From payment until the parcel is in Indonesia, then the Indonesian courier's leg. */
+export const ARRIVAL_DAYS = { min: 7, max: 14 } as const;
+export const COURIER_DAYS = { min: 1, max: 5 } as const;
+
+const DAY_MS = 86_400_000;
+const dayFmt = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "short",
+  timeZone: "Asia/Jakarta",
+});
+const monthOf = new Intl.DateTimeFormat("id-ID", { month: "short", timeZone: "Asia/Jakarta" });
+
+/** "15–22 Des", or "28 Des – 4 Jan" across a month end. */
+export function formatDateRange(from: Date, to: Date): string {
+  if (monthOf.format(from) === monthOf.format(to)) {
+    return `${dayFmt.format(from).split(" ")[0]}–${dayFmt.format(to)}`;
+  }
+  return `${dayFmt.format(from)} – ${dayFmt.format(to)}`;
+}
+
+export type OrderEstimate = {
+  /** Small caption above the headline, e.g. "Estimasi tiba di Indonesia". */
+  caption: string;
+  /** Headline: a date range, or a plain status once there is nothing left to estimate. */
+  headline: string;
+  /** Whole days since payment, while the parcel is still on its way to Indonesia. */
+  dayOfArrival: number | null;
+  /** True once the 14-day window has passed and the parcel is still not in Indonesia. */
+  late: boolean;
+};
+
+/** The customer-facing estimate for an order, from its payment date and recorded events. */
+export function orderEstimate(
+  order: {
+    status: ShopperOrderStatus;
+    paidAt: string | null;
+    events: readonly { status: string; at: string }[];
+  },
+  now: Date = new Date(),
+): OrderEstimate | null {
+  const at = (status: string) => order.events.find((e) => e.status === status)?.at ?? null;
+  if (order.status === "DELIVERED") {
+    const done = at("DELIVERED");
+    return {
+      caption: "Pesanan selesai",
+      headline: done ? `Diterima ${dayFmt.format(new Date(done))}` : "Diterima",
+      dayOfArrival: null,
+      late: false,
+    };
+  }
+  if (order.status === "ARRIVED" || order.status === "DISPATCHED") {
+    const arrived = at("ARRIVED") ?? order.paidAt;
+    if (!arrived) return null;
+    const t = new Date(arrived).getTime();
+    return order.status === "ARRIVED"
+      ? {
+          caption: "Tiba di Indonesia",
+          headline: "Segera dikirim kurir",
+          dayOfArrival: null,
+          late: false,
+        }
+      : {
+          caption: "Sedang diantar kurir",
+          headline: `Tiba ${formatDateRange(new Date(t + COURIER_DAYS.min * DAY_MS), new Date(t + COURIER_DAYS.max * DAY_MS))}`,
+          dayOfArrival: null,
+          late: false,
+        };
+  }
+  if (!order.paidAt || !["PAID", "PURCHASED", "SHIPPED"].includes(order.status)) return null;
+  const paid = new Date(order.paidAt).getTime();
+  const days = Math.max(0, Math.floor((now.getTime() - paid) / DAY_MS));
+  const late = now.getTime() > paid + ARRIVAL_DAYS.max * DAY_MS;
+  return {
+    caption: late ? "Lebih lama dari estimasi" : "Estimasi tiba di Indonesia",
+    headline: late
+      ? "Tim kami sedang memeriksa"
+      : formatDateRange(
+          new Date(paid + ARRIVAL_DAYS.min * DAY_MS),
+          new Date(paid + ARRIVAL_DAYS.max * DAY_MS),
+        ),
+    dayOfArrival: late ? null : days + 1,
+    late,
+  };
 }

@@ -108,3 +108,23 @@ export const adminShopperCatalog = createServerFn({ method: "POST" })
     const { adminShopperCatalogHandler } = await import("./personal-shopper.server");
     return adminShopperCatalogHandler({ data });
   });
+
+export const confirmShoppingDelivered = createServerFn({ method: "POST" })
+  .validator(async (data: unknown) => {
+    const { shoppingOrderIdInput } = await import("./personal-shopper.server");
+    return shoppingOrderIdInput(data);
+  })
+  .handler(async ({ data }) => {
+    const { confirmShoppingDeliveredHandler } = await import("./personal-shopper.server");
+    return confirmShoppingDeliveredHandler({ data });
+  });
+
+export const trackShoppingOrder = createServerFn({ method: "POST" })
+  .validator(async (data: unknown) => {
+    const { trackShoppingOrderInput } = await import("./personal-shopper.server");
+    return trackShoppingOrderInput(data);
+  })
+  .handler(async ({ data }) => {
+    const { trackShoppingOrderHandler } = await import("./personal-shopper.server");
+    return trackShoppingOrderHandler({ data });
+  });

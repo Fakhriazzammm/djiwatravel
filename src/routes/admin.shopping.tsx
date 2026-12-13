@@ -237,8 +237,14 @@ function OrderCard({
   refresh: () => Promise<unknown>;
 }) {
   const [busy, setBusy] = useState(false);
-  const [courier, setCourier] = useState(order.courier ?? "");
-  const [tracking, setTracking] = useState(order.trackingNumber ?? "");
+  // Japan leg is filled at PURCHASED -> SHIPPED, the Indonesian courier at ARRIVED -> DISPATCHED.
+  const dispatching = order.status === "ARRIVED";
+  const [courier, setCourier] = useState(
+    (dispatching ? order.domesticCourier : order.courier) ?? "",
+  );
+  const [tracking, setTracking] = useState(
+    (dispatching ? order.domesticTracking : order.trackingNumber) ?? "",
+  );
   const [note, setNote] = useState(order.adminNote ?? "");
   const next = ADMIN_NEXT[order.status];
   const items = order.items as OrderLine[];
@@ -255,7 +261,7 @@ function OrderCard({
           orderId: order.id,
           action,
           ...extra,
-          ...(action === "advance" && next === "SHIPPED"
+          ...(action === "advance" && (next === "SHIPPED" || next === "DISPATCHED")
             ? { courier: courier.trim(), trackingNumber: tracking.trim() }
             : {}),
         },
@@ -383,17 +389,19 @@ function OrderCard({
         </p>
       )}
 
-      {order.status === "PURCHASED" && (
+      {(order.status === "PURCHASED" || order.status === "ARRIVED") && (
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
           <input
             className={input}
-            placeholder="Kurir (opsional)"
+            placeholder={dispatching ? "Kurir (JNE, J&T, SiCepat…)" : "Kurir (opsional)"}
             value={courier}
             onChange={(e) => setCourier(e.target.value)}
           />
           <input
             className={input}
-            placeholder="Nomor resi (wajib untuk kirim)"
+            placeholder={
+              dispatching ? "Nomor resi kurir (wajib)" : "Nomor resi (wajib untuk kirim)"
+            }
             value={tracking}
             onChange={(e) => setTracking(e.target.value)}
           />
@@ -403,7 +411,11 @@ function OrderCard({
         {next && (
           <button
             type="button"
-            disabled={busy || (next === "SHIPPED" && !tracking.trim())}
+            disabled={
+              busy ||
+              (next === "SHIPPED" && !tracking.trim()) ||
+              (next === "DISPATCHED" && (!tracking.trim() || !courier.trim()))
+            }
             onClick={() => void act("advance")}
             className={btnPrimary}
           >
