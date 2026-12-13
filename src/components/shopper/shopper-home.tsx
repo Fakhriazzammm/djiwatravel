@@ -3,7 +3,7 @@ import { useChatUnread } from "@/hooks/use-chat-unread";
 import { ShopperAbout } from "./shopper-about";
 import { ShopperDiscovery } from "./shopper-discovery";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
 import {
@@ -131,6 +131,7 @@ export function ShopperHome({
   const cartInfo = countryByCode(cartCountry)!;
   const cartRate = config.rates[cartInfo.currency] ?? 0;
   const cartMoney = { symbol: cartInfo.symbol, rate: cartRate, currency: cartInfo.currency };
+  const navigate = useNavigate();
   const theme = brandTheme(initialBrand);
   const accent = accentStyle(theme);
   const brands = SHOPPER_BRANDS.filter((b) => b.country === country);
@@ -339,7 +340,9 @@ export function ShopperHome({
                   onClick={() => {
                     if (action === "request") return setRequestBrand(b.name);
                     if (action === "soon") return void toast(`${b.name} segera hadir`);
-                    update({ ...filters, brand: b.id, category: "all" });
+                    if (b.country !== "JP")
+                      return update({ ...filters, brand: b.id, category: "all" });
+                    void navigate({ to: "/titip-belanja/$brand", params: { brand: b.id } });
                   }}
                 />
               );
