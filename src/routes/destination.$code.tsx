@@ -316,6 +316,9 @@ function PlanRow({
         <span className="min-w-0 flex-1">
           <span className="block break-words text-[13.5px] font-semibold leading-snug">
             {showCoverage ? packageCoverageLabel(pkg) : isDailyQuota(pkg) ? "Harian" : "Total"}
+            <span className="ml-1.5 align-[1px]">
+              <StockPill pkg={pkg} />
+            </span>
             {tag === "best_seller" && (
               <span className="ml-1.5 rounded-full bg-brand-red px-1.5 py-0.5 align-[1px] text-[9.5px] font-bold text-white">
                 Terlaris
@@ -327,8 +330,7 @@ function PlanRow({
               </span>
             )}
           </span>
-          <span className="mt-0.5 flex items-center gap-1.5 truncate text-[11.5px] text-muted-foreground">
-            <StockPill pkg={pkg} />
+          <span className="mt-0.5 block truncate text-[11.5px] text-muted-foreground">
             {pkg.durationDays} hari
             {isDailyQuota(pkg) ? " · tiap hari" : ""}
             {note ? ` · ${note}` : ""}
