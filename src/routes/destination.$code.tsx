@@ -252,6 +252,25 @@ function Chip({
   );
 }
 
+/** Buyable now: in stock, or open for pre-order (paid in full, delivered within a day). */
+const isBuyable = (pkg: ViewPackage) => pkg.sellable || pkg.preorderAvailable;
+
+function StockPill({ pkg }: { pkg: ViewPackage }) {
+  if (pkg.sellable)
+    return (
+      <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+        Ready
+      </span>
+    );
+  if (pkg.preorderAvailable)
+    return (
+      <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+        Dikirim 24 jam
+      </span>
+    );
+  return null;
+}
+
 type PackageTag = "best_seller" | "best_deal" | "cheapest" | undefined;
 
 /** One package: big quota left, kind and validity in the middle, price and price per day right. */
@@ -308,7 +327,8 @@ function PlanRow({
               </span>
             )}
           </span>
-          <span className="mt-0.5 block truncate text-[11.5px] text-muted-foreground">
+          <span className="mt-0.5 flex items-center gap-1.5 truncate text-[11.5px] text-muted-foreground">
+            <StockPill pkg={pkg} />
             {pkg.durationDays} hari
             {isDailyQuota(pkg) ? " · tiap hari" : ""}
             {note ? ` · ${note}` : ""}
@@ -460,11 +480,11 @@ function Destination() {
     [packages, availability, stockPending],
   );
   const countryPool = byAvailability.filter((pkg) => isRegionalDestination || !isMultiCountry(pkg));
-  const livePool = countryPool.filter((pkg) => pkg.sellable || stockPending);
-  const offPool = countryPool.filter((pkg) => !pkg.sellable && !stockPending);
+  const livePool = countryPool.filter((pkg) => isBuyable(pkg) || stockPending);
+  const offPool = countryPool.filter((pkg) => !isBuyable(pkg) && !stockPending);
   const regionalPool = isRegionalDestination
     ? []
-    : byAvailability.filter((pkg) => isMultiCountry(pkg) && (pkg.sellable || stockPending));
+    : byAvailability.filter((pkg) => isMultiCountry(pkg) && (isBuyable(pkg) || stockPending));
 
   const maxDays = sliderMaxDays(livePool);
   const seller = picks.find((pick) => pick.tag === "best_seller") ?? picks[0];
@@ -517,12 +537,12 @@ function Destination() {
 
   const rowDays = daySlider ? days : (match.fit[0]?.durationDays ?? days);
   const selectable = [...match.fit, ...match.longer, ...regionalList].filter(
-    (pkg) => pkg.sellable || stockPending,
+    (pkg) => isBuyable(pkg) || stockPending,
   );
   const selected =
     selectable.find((pkg) => pkg.packageCode === selectedCode) ??
-    match.fit.find((pkg) => pkg.sellable) ??
-    match.longer.find((pkg) => pkg.sellable);
+    match.fit.find(isBuyable) ??
+    match.longer.find(isBuyable);
   const pickTag = new Map(picks.map((pick) => [pick.pkg.packageCode, pick.tag] as const));
   const tagOf = (pkg: ViewPackage): PackageTag => {
     const tag = pickTag.get(pkg.packageCode);
@@ -865,30 +885,37 @@ function Destination() {
         <StickyCta>
           <div className="flex items-center gap-3 pb-2">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[11.5px] text-muted-foreground">
-                {shortData(selected)} ·{" "}
-                {isDailyQuota(selected)
-                  ? "harian"
-                  : packageIsUnlimited(selected)
-                    ? "unlimited"
-                    : "total"}{" "}
-                · {selected.durationDays} hari ·{" "}
+              <p className="flex items-center gap-1.5 truncate text-[11.5px] text-muted-foreground">
+                <StockPill pkg={selected} />
+                <span className="truncate">
+                  {shortData(selected)} ·{" "}
+                  {isDailyQuota(selected)
+                    ? "harian"
+                    : packageIsUnlimited(selected)
+                      ? "unlimited"
+                      : "total"}{" "}
+                  · {selected.durationDays} hari
+                </span>
+              </p>
+              <p className="flex items-baseline gap-2">
+                <span className="text-[17px] font-bold tracking-tight">
+                  {rupiah(selected.priceIdr)}
+                </span>
                 <Link
                   to="/plan/$id"
                   params={{ id: selected.packageCode }}
-                  className="font-semibold text-brand-red"
+                  className="text-[12px] font-semibold text-brand-red"
                 >
                   Detail
                 </Link>
               </p>
-              <p className="text-[15px] font-bold">{rupiah(selected.priceIdr)}</p>
             </div>
             <Link
               to="/checkout/$id"
               params={{ id: selected.packageCode }}
-              className="tap inline-flex min-h-10 min-w-20 shrink-0 items-center justify-center rounded-xl bg-brand-red px-4 text-[14px] font-bold text-white transition hover:brightness-95 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red focus-visible:ring-offset-2"
+              className="tap inline-flex min-h-11 min-w-24 shrink-0 items-center justify-center rounded-xl bg-brand-red px-5 text-[14px] font-bold text-white transition hover:brightness-95 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red focus-visible:ring-offset-2"
             >
-              Beli
+              {selected.sellable ? "Beli" : "Pre-order"}
             </Link>
           </div>
         </StickyCta>
