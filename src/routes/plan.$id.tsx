@@ -27,7 +27,8 @@ export const Route = createFileRoute("/plan/$id")({
     const url = `${SEO_BASE_URL}/plan/${id}`;
     const planName = packageDestinationLabel(plan) ?? plan.name;
     const title = `eSIM ${planName} ${packageDataLabel(plan)}, ${plan.durationDays} Hari | Djiwa Travel`;
-    const description = `${packageDataLabel(plan)}, ${plan.durationDays} hari, untuk ${packageCoverageLabel(plan)}.${plan.sellable && priceCurrent ? ` Harga ${rupiah(plan.priceIdr)} saat ditampilkan.` : ""} eSIM Djiwa Travel.`;
+    const coverage = packageCoverageLabel(plan);
+    const description = `eSIM ${planName}: ${packageDataLabel(plan)} selama ${plan.durationDays} hari${coverage !== planName ? `, cakupan ${coverage}` : ""}.${plan.sellable && priceCurrent ? ` Harga ${rupiah(plan.priceIdr)}.` : ""} Tanpa SIM fisik, pasang lewat checkout Djiwa Travel.`;
     return {
       meta: [
         { title },

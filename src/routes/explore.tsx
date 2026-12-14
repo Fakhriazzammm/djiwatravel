@@ -33,15 +33,15 @@ export const Route = createFileRoute("/explore")({
   },
   head: () => ({
     meta: [
-      { title: "Explore — Djiwa Travel" },
+      { title: "Jelajahi Destinasi & Layanan Perjalanan | Djiwa Travel" },
       {
         name: "description",
-        content: "Temukan destinasi dan kebutuhan perjalanan internasionalmu.",
+        content: "Pilih eSIM per negara, tiket pesawat, titip belanja, dan kirim barang dari Djiwa Travel untuk traveler Indonesia.",
       },
-      { property: "og:title", content: "Explore — Djiwa Travel" },
+      { property: "og:title", content: "Jelajahi Destinasi & Layanan Perjalanan | Djiwa Travel" },
       {
         property: "og:description",
-        content: "Temukan destinasi dan kebutuhan perjalanan internasionalmu.",
+        content: "Pilih eSIM per negara, tiket pesawat, titip belanja, dan kirim barang dari Djiwa Travel untuk traveler Indonesia.",
       },
       { property: "og:url", content: "https://djiwatravel.com/explore" },
     ],
