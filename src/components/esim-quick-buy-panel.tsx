@@ -34,6 +34,7 @@ type State =
       code: string;
       picks: QuickPackagePick[];
       preorderPicks: ViewPackage[];
+      morePicks: ViewPackage[];
       stockPending: boolean;
       total: number;
       fromPriceIdr: number | null;
@@ -72,6 +73,7 @@ export function EsimQuickBuyPanel({
           code,
           picks: data.picks,
           preorderPicks: data.preorderPicks ?? [],
+          morePicks: data.morePicks ?? [],
           stockPending: data.stockPending,
           total: data.total,
           fromPriceIdr: data.fromPriceIdr,
@@ -186,9 +188,9 @@ export function EsimQuickBuyPanel({
               })}
             </div>
           )}
-          {state.preorderPicks.length > 0 && (
-            <div className="mt-2 space-y-1.5" role="radiogroup" aria-label="Paket pre-order">
-              {state.preorderPicks.map((pkg) => (
+          {[...state.preorderPicks, ...state.morePicks].length > 0 && (
+            <div className="mt-2 space-y-1.5" role="radiogroup" aria-label="Pilihan lain">
+              {[...state.preorderPicks, ...state.morePicks].map((pkg) => (
                 <button
                   key={pkg.packageCode}
                   type="button"

@@ -81,6 +81,39 @@ export function pickQuickPackages(
   return picks;
 }
 
+const DURATION_BUCKETS = [3, 7, 15, 30, 60] as const;
+const GB = 1024 ** 3;
+
+/**
+ * A short spread of other options (one per trip length: up to 3, 7, 15, 30 and 60 days) so the
+ * quick sheet is more than two cards. Each bucket takes the cheapest package that still gives a
+ * useful allowance (1 GB or unlimited), falling back to the cheapest. In stock first; pre-order
+ * packages fill a bucket only when nothing in it is in stock. Because it reads the destination's
+ * own catalogue, every country gets its own set.
+ */
+export function pickMorePackages(
+  packages: readonly ViewPackage[],
+  exclude: ReadonlySet<string>,
+): ViewPackage[] {
+  const open = packages.filter(
+    (pkg) => (pkg.sellable || pkg.preorderAvailable) && !exclude.has(pkg.packageCode),
+  );
+  const out: ViewPackage[] = [];
+  let previous = 0;
+  for (const max of DURATION_BUCKETS) {
+    const bucket = open.filter((pkg) => pkg.durationDays > previous && pkg.durationDays <= max);
+    previous = max;
+    const stocked = bucket.filter((pkg) => pkg.sellable);
+    const pool = stocked.length > 0 ? stocked : bucket;
+    const useful = pool.filter((pkg) => pkg.volumeBytes >= GB || pkg.volumeBytes <= 0);
+    const best = [...(useful.length > 0 ? useful : pool)].sort(
+      (a, b) => a.priceIdr - b.priceIdr,
+    )[0];
+    if (best) out.push(best);
+  }
+  return out;
+}
+
 /**
  * Destination-page "Pilihan tercepat": the Home picks (Terlaris, Best Deal, honouring Admin pins)
  * plus an automatic "Hemat" (cheapest sellable package that is not already a pick). Shown in

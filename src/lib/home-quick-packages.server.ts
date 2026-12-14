@@ -3,6 +3,7 @@ import { getDestinationPackagesHandler } from "./destination-packages.server";
 import { readHomeEsimConfig } from "./home-esim-config.server";
 import {
   countryScopedPackages,
+  pickMorePackages,
   pickQuickPackages,
   type PackageSales,
 } from "./home-quick-packages";
@@ -46,15 +47,28 @@ export async function getHomeQuickPackagesHandler(code: string) {
   // Country picks use single-country packages (see countryScopedPackages).
   const scoped = countryScopedPackages(data.packages, destCode, data.destination.region);
   const preorderPicks: ViewPackage[] = scoped
-    .filter((pkg) => !pkg.sellable && pkg.preorderAvailable &&
-      [pin.bestDealPackageCode, pin.bestSellerPackageCode].includes(pkg.packageCode))
+    .filter(
+      (pkg) =>
+        !pkg.sellable &&
+        pkg.preorderAvailable &&
+        [pin.bestDealPackageCode, pin.bestSellerPackageCode].includes(pkg.packageCode),
+    )
     .slice(0, 2);
   const fromPriceIdr = scoped
     .filter((pkg) => pkg.sellable)
-    .reduce<number | null>((min, pkg) => (min === null || pkg.priceIdr < min ? pkg.priceIdr : min), null);
+    .reduce<number | null>(
+      (min, pkg) => (min === null || pkg.priceIdr < min ? pkg.priceIdr : min),
+      null,
+    );
+  const picks = pickQuickPackages(scoped, sales, pin);
+  const taken = new Set([
+    ...picks.map((pick) => pick.pkg.packageCode),
+    ...preorderPicks.map((p) => p.packageCode),
+  ]);
   return {
     destination: data.destination,
-    picks: pickQuickPackages(scoped, sales, pin),
+    picks,
+    morePicks: pickMorePackages(scoped, taken),
     preorderPicks,
     total: scoped.filter((pkg) => pkg.sellable || pkg.preorderAvailable).length,
     fromPriceIdr,
