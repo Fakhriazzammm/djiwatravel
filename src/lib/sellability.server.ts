@@ -3,12 +3,14 @@ import {
   affordableCeilingUsd,
   checkoutSellabilityDecision,
   partitionSellability,
+  requiredUnits,
   sellabilityMode,
   type BalanceSnapshot,
   type SellabilityMode,
   type SellablePackage,
 } from "./sellability";
 import { classifyOrderFulfillment } from "./esim-preorder";
+import { reportProviderShortage } from "./provider-shortage-alert.server";
 
 /**
  * Server side of balance-aware sellability: one cached balance read shared by every catalogue page,
@@ -42,7 +44,9 @@ async function readProviderBalance(): Promise<number> {
   }
 }
 
-export async function getBalanceSnapshot(options: { forceRefresh?: boolean } = {}): Promise<BalanceSnapshot> {
+export async function getBalanceSnapshot(
+  options: { forceRefresh?: boolean } = {},
+): Promise<BalanceSnapshot> {
   const now = Date.now();
   if (!options.forceRefresh && lastKnown && now - lastKnown.at < CACHE_TTL_MS) {
     return { balanceUnits: lastKnown.units, capturedAtMs: lastKnown.at, source: "cache" };
@@ -123,6 +127,21 @@ export async function getSellabilityState<T extends SellablePackage>(
   };
 }
 
+/** Tells Admin (alert row + email) that a customer wanted something the supplier wallet cannot cover. */
+async function alertShortage(pkg: SellablePackage, snapshot: BalanceSnapshot) {
+  const unknown = snapshot.balanceUnits === null || !Number.isFinite(snapshot.balanceUnits);
+  await reportProviderShortage({
+    kind: "esim",
+    ref: pkg.packageCode,
+    label: `Paket eSIM ${pkg.packageCode}`,
+    reason: unknown ? "balance_unknown" : "unaffordable",
+    requiredUnits: Number.isFinite(pkg.providerPriceUnits)
+      ? requiredUnits(pkg.providerPriceUnits)
+      : null,
+    balanceUnits: unknown ? null : snapshot.balanceUnits,
+  });
+}
+
 /**
  * The authoritative check, run right before an order is created. A customer must never pay for a
  * package whose provider price we cannot cover.
@@ -132,6 +151,8 @@ export async function assertPackageSellableForOrder(pkg: SellablePackage): Promi
   // Never create an order when the provider balance is unknown, regardless of display mode.
   const snapshot = await getBalanceSnapshot();
   const decision = checkoutSellabilityDecision(pkg, snapshot);
+  if (!decision.ok && decision.reason !== "provider_cost_invalid")
+    await alertShortage(pkg, snapshot);
   if (!decision.ok && decision.reason === "balance_unknown") {
     throw new Error("Checkout sementara tidak tersedia karena saldo provider belum terverifikasi.");
   }
@@ -148,12 +169,13 @@ export async function assertPackageSellableForOrder(pkg: SellablePackage): Promi
 /** Rechecks the provider balance for checkout; preorder is granted only for a known shortage. */
 export async function resolveOrderFulfillment(
   pkg: SellablePackage,
-  requestedPreorder: boolean,
+  _requestedPreorder?: boolean,
 ): Promise<"instant" | "preorder"> {
   const snapshot = await getBalanceSnapshot();
   const verdict = checkoutSellabilityDecision(pkg, snapshot);
+  if (!verdict.ok && verdict.reason !== "provider_cost_invalid") await alertShortage(pkg, snapshot);
   const decision = classifyOrderFulfillment({
-    requestedPreorder,
+    requestedPreorder: true, // a known shortage always becomes a pre-order; never a dead end
     sellable: verdict.ok,
     balanceKnown: snapshot.balanceUnits !== null && Number.isFinite(snapshot.balanceUnits),
     packageValid: verdict.ok || verdict.reason !== "provider_cost_invalid",

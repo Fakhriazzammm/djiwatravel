@@ -19,7 +19,12 @@ import { MAX_BATCH_PACKAGES } from "@/lib/price-rules";
 import { getActivePriceRules } from "@/lib/price-rules.server";
 import { RESELLER_CONFIG } from "@/lib/reseller-config";
 import { getResellerCatalog } from "@/lib/reseller-catalog-cache";
-import { affordableCeilingUsd } from "@/lib/sellability";
+import { affordableCeilingUsd, sellabilityMode } from "@/lib/sellability";
+import {
+  listOpenShortageAlerts,
+  resolveCoveredShortageAlerts,
+  type OpenShortageAlert,
+} from "@/lib/provider-shortage-alert.server";
 import { getBalanceSnapshot } from "@/lib/sellability.server";
 
 /**
@@ -61,6 +66,7 @@ export type AdminCatalogPayload = {
   ruleSummary: AdminCatalogRuleSummary;
   rules: AdminCatalogRuleView[];
   balance: AdminCatalogBalanceView;
+  shortageAlerts: OpenShortageAlert[];
   meta: {
     source: "provider" | "cache";
     syncedAt: string | null;
@@ -112,6 +118,8 @@ export const readAdminCatalogPageHandler = async ({
     getActivePriceRules(),
     getBalanceSnapshot(),
   ]);
+  await resolveCoveredShortageAlerts(snapshot.balanceUnits).catch(() => undefined);
+  const shortageAlerts = await listOpenShortageAlerts().catch(() => []);
 
   const rows = buildAdminCatalogRows(catalog.packages, {
     rules,
@@ -141,6 +149,7 @@ export const readAdminCatalogPageHandler = async ({
       effectiveFrom: rule.effectiveFrom,
       batchId: rule.batchId ?? null,
     })),
+    shortageAlerts,
     balance: {
       state: snapshot.balanceUnits === null ? "unavailable" : "ok",
       usd,
@@ -150,12 +159,7 @@ export const readAdminCatalogPageHandler = async ({
       capturedAt:
         snapshot.capturedAtMs === null ? null : new Date(snapshot.capturedAtMs).toISOString(),
       sellableCeilingUsd: affordableCeilingUsd(snapshot),
-      sellabilityMode:
-        process.env["TRAVEL_SELLABILITY_MODE"] === "on"
-          ? "on"
-          : process.env["TRAVEL_SELLABILITY_MODE"] === "shadow"
-            ? "shadow"
-            : "off",
+      sellabilityMode: sellabilityMode(),
     },
     meta: {
       source: catalog.source,

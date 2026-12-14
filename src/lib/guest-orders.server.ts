@@ -140,6 +140,8 @@ export const createGuestOrderDraftHandler = async ({
   // Authoritative gate: the catalogue badge can be seconds stale, so re-check the balance here,
   // before an order row or an invoice exists.
   const fulfillmentMode = await resolveOrderFulfillment(pkg, data.preorderRequested);
+  if (fulfillmentMode === "preorder" && data.paymentMethod !== "qris")
+    throw new Error("Pre-order wajib dibayar penuh lewat QRIS.");
   const price = pkg.sellingPrice;
   const id = randomUUID();
   const publicOrderCode = randomBytes(12).toString("hex").toUpperCase();

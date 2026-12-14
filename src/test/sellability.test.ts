@@ -29,10 +29,10 @@ const pkg = (packageCode: string, providerPriceUnits: number) => ({
 const REAL_BALANCE = 193_000; // US$19.30
 
 describe("sellability mode", () => {
-  it("defaults to off so deploying the code changes nothing", () => {
-    expect(sellabilityMode(undefined)).toBe("off");
-    expect(sellabilityMode("")).toBe("off");
-    expect(sellabilityMode("nonsense")).toBe("off");
+  it("defaults to on so an unreadable setting never sells beyond the supplier balance", () => {
+    expect(sellabilityMode(undefined)).toBe("on");
+    expect(sellabilityMode("")).toBe("on");
+    expect(sellabilityMode("nonsense")).toBe("on");
   });
 
   it("accepts shadow and on, case-insensitively", () => {

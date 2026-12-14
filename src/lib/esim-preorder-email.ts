@@ -19,7 +19,7 @@ export function preorderEmailCopy(state: PreorderEmailState) {
       subject: "Pre-order eSIM diterima — Djiwa Travel",
       title: "Pre-order kamu sudah dibayar",
       message:
-        "Kami sedang menunggu saldo eSIM Access yang cukup. Kami akan mencoba membeli paket secara otomatis dan mengabari kamu saat eSIM siap.",
+        "Pembayaran kamu sudah kami terima. eSIM sedang kami siapkan dan akan dikirim otomatis ke aplikasi, notifikasi, dan email ini begitu siap, paling lambat 3 hari.",
     },
     processing: {
       subject: "Paket eSIM sedang dibeli — Djiwa Travel",

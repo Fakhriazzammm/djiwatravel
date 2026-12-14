@@ -23,7 +23,7 @@ export function sellabilityMode(
   raw: string | undefined = process.env["TRAVEL_SELLABILITY_MODE"],
 ): SellabilityMode {
   const value = (raw ?? "").trim().toLowerCase();
-  return value === "on" || value === "shadow" ? value : "off";
+  return value === "off" || value === "shadow" ? value : "on";
 }
 
 export type BalanceSnapshot = {

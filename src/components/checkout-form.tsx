@@ -57,6 +57,16 @@ export type CheckoutFormData = Awaited<ReturnType<typeof loadCheckout>>;
  * The checkout form shared by the full page (`/checkout/$id`) and the Home bottom sheet, so the
  * payment rules (member-only, profile gate, wallet balance, redirect) cannot diverge.
  */
+/** Server messages written for customers; anything else (DB, provider internals) stays generic. */
+const SAFE_ORDER_ERRORS = [
+  "sedang diproses",
+  "tidak ditemukan atau sudah tidak tersedia",
+  "Checkout sementara tidak tersedia",
+  "Harga paket belum dapat diverifikasi",
+  "sedang habis",
+  "Lengkapi profil member",
+];
+
 export function CheckoutForm({
   pkg,
   djiwaPayEnabled,
@@ -66,7 +76,7 @@ export function CheckoutForm({
   const nav = useNavigate();
   const [email, setEmail] = useState("");
   const [wa, setWa] = useState("");
-  const [method, setMethod] = useState<NewCheckoutPaymentMethod>("qris");
+  const [chosenMethod, setMethod] = useState<NewCheckoutPaymentMethod>("qris");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [paymentProgress, setPaymentProgress] = useState<PaymentProgressStage>("idle");
@@ -127,6 +137,8 @@ export function CheckoutForm({
   });
   // Members need their verified profile; guests can check out with the contact details above.
   const packageCheckoutReady = pkg.sellable || pkg.preorderAvailable;
+  const preorder = !pkg.sellable && pkg.preorderAvailable;
+  const method: NewCheckoutPaymentMethod = preorder ? "qris" : chosenMethod;
   const canPay =
     valid &&
     (!user || memberProfileReady) &&
@@ -167,8 +179,9 @@ export function CheckoutForm({
       nav({ to: "/order/$id", params: { id: o.id } });
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
+      console.error("[checkout] createOrder failed", error);
       setError(
-        message.includes("sedang diproses")
+        SAFE_ORDER_ERRORS.some((known) => message.includes(known))
           ? message
           : "Pesanan belum dapat disimpan. Coba kembali beberapa saat lagi.",
       );
@@ -287,38 +300,40 @@ export function CheckoutForm({
 
       <h2 className={`${label} mt-4`}>Pembayaran</h2>
       <div className={group}>
-        {methods.map(({ id, label: name, desc, icon: I }) => (
-          <button
-            key={id}
-            onClick={() => setMethod(id)}
-            aria-pressed={method === id}
-            className="flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          >
-            <I className="size-6 shrink-0 text-primary" strokeWidth={1.6} />
-            <div className="min-w-0 flex-1">
-              <p className="font-medium">{name}</p>
-              <p className="text-xs text-muted-foreground">{desc}</p>
-              {id === "djiwa_pay" && walletAvailability === "available" && (
-                <p
-                  className={`mt-0.5 text-xs font-semibold ${walletBalance !== undefined && walletBalance !== null && walletBalance < price ? "text-destructive" : "text-foreground"}`}
-                >
-                  {walletBalance === undefined
-                    ? "Memuat saldo…"
-                    : walletBalance === null
-                      ? "Saldo belum dapat dimuat"
-                      : `Saldo kamu: ${rupiah(walletBalance)}`}
-                </p>
-              )}
-            </div>
-            <span
-              className={`flex size-5 shrink-0 items-center justify-center rounded-full border-2 ${method === id ? "border-brand-red bg-brand-red" : ""}`}
+        {methods
+          .filter(({ id }) => !preorder || id === "qris")
+          .map(({ id, label: name, desc, icon: I }) => (
+            <button
+              key={id}
+              onClick={() => setMethod(id)}
+              aria-pressed={method === id}
+              className="flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
-              {method === id && (
-                <Check className="size-3 text-primary-foreground" strokeWidth={3} />
-              )}
-            </span>
-          </button>
-        ))}
+              <I className="size-6 shrink-0 text-primary" strokeWidth={1.6} />
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">{name}</p>
+                <p className="text-xs text-muted-foreground">{desc}</p>
+                {id === "djiwa_pay" && walletAvailability === "available" && (
+                  <p
+                    className={`mt-0.5 text-xs font-semibold ${walletBalance !== undefined && walletBalance !== null && walletBalance < price ? "text-destructive" : "text-foreground"}`}
+                  >
+                    {walletBalance === undefined
+                      ? "Memuat saldo…"
+                      : walletBalance === null
+                        ? "Saldo belum dapat dimuat"
+                        : `Saldo kamu: ${rupiah(walletBalance)}`}
+                  </p>
+                )}
+              </div>
+              <span
+                className={`flex size-5 shrink-0 items-center justify-center rounded-full border-2 ${method === id ? "border-brand-red bg-brand-red" : ""}`}
+              >
+                {method === id && (
+                  <Check className="size-3 text-primary-foreground" strokeWidth={3} />
+                )}
+              </span>
+            </button>
+          ))}
       </div>
       <p className="mt-2 px-1 text-xs text-muted-foreground">
         Pembayaran kamu aman dan dilindungi ketentuan perlindungan konsumen di Indonesia.
@@ -366,8 +381,8 @@ export function CheckoutForm({
       <Footer sheet={sheet}>
         {!pkg.sellable && pkg.preorderAvailable && (
           <p className="pb-2 text-center text-xs font-semibold text-brand-red">
-            Pre-order dibayar sekarang. eSIM dibeli otomatis setelah saldo provider cukup; jika
-            belum terpenuhi dalam 3 hari, pesanan masuk antrean admin untuk ditinjau.
+            Stok sedang kami siapkan, jadi ini pre-order dengan pembayaran penuh lewat QRIS. eSIM
+            dikirim otomatis ke aplikasi, notifikasi, dan email kamu begitu siap (maks. 3 hari).
           </p>
         )}
         {!pkg.sellable && !pkg.preorderAvailable && (

@@ -96,7 +96,7 @@ function AdminCatalogPage() {
   const data = Route.useLoaderData();
   const search = Route.useSearch();
   const router = useRouter();
-  const { slice, kpi, balance, meta, ruleSummary } = data;
+  const { slice, kpi, balance, meta, ruleSummary, shortageAlerts } = data;
 
   const [qDraft, setQDraft] = useState(search.q);
   const searchPlaceholder = useTypingPlaceholder({
@@ -515,6 +515,24 @@ function AdminCatalogPage() {
             </span>
           )}
         </div>
+
+        {shortageAlerts.length > 0 && (
+          <div role="alert" className="rounded-2xl bg-[#fff0ef] p-3 text-sm text-destructive">
+            <p className="font-semibold">
+              Saldo eSIM Access kurang: {shortageAlerts.length} permintaan pelanggan tertahan
+            </p>
+            <ul className="mt-1 list-disc pl-4 text-[12px]">
+              {shortageAlerts.slice(0, 5).map((alert) => (
+                <li key={alert.id}>
+                  {alert.label} · {alert.hits}x · terakhir {formatAdminDateTime(alert.lastSeenAt)}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1 text-[12px]">
+              Top up saldo di eSIM Access; alert tertutup otomatis saat saldo cukup.
+            </p>
+          </div>
+        )}
 
         {notice && (
           <div
