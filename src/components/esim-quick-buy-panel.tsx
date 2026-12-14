@@ -7,11 +7,23 @@ import { packageDataLabel } from "@/lib/package-copy";
 import { pricePerDay } from "@/lib/package-picker";
 import type { ViewPackage } from "@/lib/package-view";
 
+function StockPill({ pkg }: { pkg: ViewPackage }) {
+  return pkg.sellable ? (
+    <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+      Ready
+    </span>
+  ) : (
+    <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+      Dikirim 24 jam
+    </span>
+  );
+}
+
 const rupiah = (value: number) => `Rp${value.toLocaleString("id-ID")}`;
 
 const TAG: Record<QuickPackageTag, { label: string; className: string }> = {
-  best_seller: { label: "🔥 Terlaris", className: "bg-[#FFF1D6] text-[#A86400]" },
-  best_deal: { label: "💰 Best Deal", className: "bg-[#E3F6EA] text-[#1B7A3D]" },
+  best_seller: { label: "Terlaris", className: "text-[#A86400]" },
+  best_deal: { label: "Best Deal", className: "text-[#1B7A3D]" },
 };
 
 type State =
@@ -87,7 +99,7 @@ export function EsimQuickBuyPanel({
       data-testid="esim-quick-buy-panel"
       role="region"
       aria-label={`Paket eSIM ${destination.nameId}`}
-      className="mt-3 border-t border-border/60 pt-3"
+      className="mt-3"
     >
       {state.kind === "loading" && (
         <div aria-busy="true" aria-label="Memuat paket" className="flex gap-2">
@@ -154,24 +166,20 @@ export function EsimQuickBuyPanel({
                         : "border-border/60 bg-secondary/60"
                     }`}
                   >
-                    <span
-                      className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-extrabold ${tag.className}`}
-                    >
-                      {tag.label}
+                    <span className="flex items-center justify-between gap-1">
+                      <span className={`text-[11px] font-extrabold ${tag.className}`}>
+                        {tag.label}
+                      </span>
+                      <StockPill pkg={pick.pkg} />
                     </span>
-                    <span className="mt-1 block truncate text-[15px] font-extrabold leading-tight tracking-[-0.02em]">
+                    <span className="mt-1.5 block truncate text-[22px] font-extrabold leading-none tracking-[-0.03em]">
                       {packageDataLabel(pick.pkg).replace(/ data$/, "")}
-                      <span className="text-[12px] font-medium text-muted-foreground">
-                        {" "}
-                        · {pick.pkg.durationDays} hari
-                      </span>
                     </span>
-                    <span className="block text-[14px] font-extrabold tabular-nums leading-tight">
+                    <span className="mt-1 block text-[12px] text-muted-foreground">
+                      {pick.pkg.durationDays} hari
+                    </span>
+                    <span className="mt-1.5 block text-[15px] font-extrabold tabular-nums leading-tight">
                       {rupiah(pick.pkg.priceIdr)}
-                      <span className="text-[10.5px] font-medium text-muted-foreground">
-                        {" "}
-                        {rupiah(Math.round(pricePerDay(pick.pkg)))}/hr
-                      </span>
                     </span>
                   </button>
                 );
@@ -190,8 +198,8 @@ export function EsimQuickBuyPanel({
                   className={`tap flex min-h-10 w-full items-center justify-between gap-2 rounded-xl border px-3 text-left text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${pkg.packageCode === selected ? "border-brand-red bg-brand-red-soft/40" : "border-border/60 bg-secondary/60"}`}
                 >
                   <span className="min-w-0 truncate font-semibold">
-                    <span className="mr-1.5 rounded-full bg-brand-red-soft px-2 py-0.5 text-[10px] font-bold text-brand-red">
-                      Pre-order
+                    <span className="mr-1.5">
+                      <StockPill pkg={pkg} />
                     </span>
                     {packageDataLabel(pkg)} · {pkg.durationDays} hari
                   </span>
@@ -205,7 +213,7 @@ export function EsimQuickBuyPanel({
             disabled={!chosen}
             aria-haspopup="dialog"
             onClick={() => chosen && onBuy(chosen.packageCode)}
-            className="tap mt-2 flex min-h-10 w-full items-center justify-between rounded-full bg-brand-red px-4 text-[14px] font-bold text-white disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="tap mt-3 flex min-h-12 w-full items-center justify-between rounded-2xl bg-brand-red px-4 text-[14px] font-bold text-white disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <span>
               {chosen?.preorderAvailable && !chosen.sellable ? "Lanjut pre-order" : "Beli sekarang"}
@@ -217,7 +225,7 @@ export function EsimQuickBuyPanel({
             params={{ code: destination.code.toLowerCase() }}
             search={{ availability: "all" }}
             aria-label={`Lihat semua paket eSIM ${destination.nameId}: harga dan kuota`}
-            className="tap mt-1.5 flex min-h-10 w-full items-center justify-between rounded-2xl bg-secondary px-3.5 text-[13px] font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="tap mt-1 flex min-h-11 w-full items-center justify-between px-1 text-[13px] font-semibold text-brand-red focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span>
               {(state.total ?? 0) > 0
@@ -230,7 +238,7 @@ export function EsimQuickBuyPanel({
                 </span>
               )}
             </span>
-            <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
+            <ChevronRight className="size-4" aria-hidden="true" />
           </Link>
         </>
       )}
