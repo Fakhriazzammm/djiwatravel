@@ -50,7 +50,8 @@ export function locationCodesLabel(locationCodes: readonly string[] | null | und
   return names.join(", ") || "Regional";
 }
 function trimPrefix(name: string) {
-  return name.replace(/\s+\d+(?:\.\d+)?\s*(?:GB|MB|KB)\s+\d+\s*Days?\s*$/i, "").trim();
+  // Provider names append quota/policy noise ("1GB/Day FUP1Mbps", "1 GB 7 Days"); drop it all.
+  return name.replace(/\s+\d+(?:\.\d+)?\s*(?:GB|MB|KB)\b.*$/i, "").trim();
 }
 export function packageDataLabel(
   pkg: Pick<ResellerCatalogPackage, "name" | "volumeBytes" | "unlimited">,
@@ -84,6 +85,9 @@ export function packageDestinationLabel(
   pkg: Pick<ResellerCatalogPackage, "name" | "locationCodes">,
 ) {
   const prefix = trimPrefix(pkg.name);
+  const [onlyCode] = pkg.locationCodes.length === 1 ? pkg.locationCodes : [];
+  const single = onlyCode ? localizedCountryName(onlyCode, "") : "";
+  if (single) return single;
   const localizedPrefix = codeNames[prefix] ?? prefix;
   if (localizedPrefix && !/^global\d*$/i.test(localizedPrefix)) return localizedPrefix;
   const names = pkg.locationCodes.map((code) => localizedCountryName(code)).filter(Boolean);

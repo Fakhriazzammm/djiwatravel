@@ -26,7 +26,7 @@ export const Route = createFileRoute("/plan/$id")({
     const id = encodeURIComponent(plan.packageCode);
     const url = `${SEO_BASE_URL}/plan/${id}`;
     const planName = packageDestinationLabel(plan) ?? plan.name;
-    const title = `${planName} — eSIM ${destination.nameId} | Djiwa Travel`;
+    const title = `eSIM ${planName} ${packageDataLabel(plan)}, ${plan.durationDays} Hari | Djiwa Travel`;
     const description = `${packageDataLabel(plan)}, ${plan.durationDays} hari, untuk ${packageCoverageLabel(plan)}.${plan.sellable && priceCurrent ? ` Harga ${rupiah(plan.priceIdr)} saat ditampilkan.` : ""} eSIM Djiwa Travel.`;
     return {
       meta: [

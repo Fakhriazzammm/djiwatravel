@@ -94,7 +94,8 @@ const BASE_URL = "https://djiwatravel.com";
 
 export const Route = createFileRoute("/destination/$code")({
   validateSearch: z.object({
-    availability: z.enum(["all", "available", "sold-out"]).default("all"),
+    // Optional (not .default) so the router never rewrites /destination/xx to ?availability=all.
+    availability: z.enum(["all", "available", "sold-out"]).optional(),
   }),
   // Same reseller read as Explore: keep the result warm so opening a country from the
   // destination list or the home cards does not pay for it twice.
@@ -458,7 +459,7 @@ function Destination() {
     priceCurrent,
     syncedAt,
   } = Route.useLoaderData();
-  const { availability } = Route.useSearch();
+  const availability = Route.useSearch().availability ?? "all";
   const isRegionalDestination = destination.region === "Regional";
   const [quota, setQuota] = useState<QuotaFilter>("all");
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -568,7 +569,7 @@ function Destination() {
     void router.navigate({
       to: "/destination/$code",
       params: { code: destination.code },
-      search: { availability: next },
+      search: { availability: next === "all" ? undefined : next },
     } as never);
   };
   const cheapest = packages
