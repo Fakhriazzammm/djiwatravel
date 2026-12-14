@@ -888,12 +888,12 @@ function Destination() {
               <p className="flex items-center gap-1.5 truncate text-[11.5px] text-muted-foreground">
                 <StockPill pkg={selected} />
                 <span className="truncate">
-                  {shortData(selected)} ·{" "}
-                  {isDailyQuota(selected)
-                    ? "harian"
-                    : packageIsUnlimited(selected)
-                      ? "unlimited"
-                      : "total"}{" "}
+                  {shortData(selected)}
+                  {packageIsUnlimited(selected)
+                    ? ""
+                    : isDailyQuota(selected)
+                      ? " · harian"
+                      : " · total"}{" "}
                   · {selected.durationDays} hari
                 </span>
               </p>
