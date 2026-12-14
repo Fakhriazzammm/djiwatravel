@@ -1,3 +1,4 @@
+import { CommunityCta } from "@/components/shopper/community-cta";
 import { ShopperNav } from "@/components/shopper/shopper-nav";
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
@@ -321,6 +322,7 @@ function ShopperOrder() {
         <p className="text-muted-foreground">WhatsApp {order.whatsapp}</p>
         {order.note && <p className="mt-1">Catatan: {order.note}</p>}
       </div>
+      <CommunityCta className="mt-4" />
     </Page>
   );
 }

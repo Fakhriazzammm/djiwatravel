@@ -1,6 +1,7 @@
 import { JAPAN_SHOPPING } from "@/lib/japan-services-seo";
 import { useChatUnread } from "@/hooks/use-chat-unread";
 import { ShopperAbout } from "./shopper-about";
+import { CommunityCta } from "./community-cta";
 import { ShopperDiscovery } from "./shopper-discovery";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -343,6 +344,7 @@ export function ShopperHome({
           {!theme && (
             <ShopperDiscovery onProduct={setOpenProduct} onMarket={setOpenMarket} rate={rate} />
           )}
+          {!theme && <CommunityCta className="mt-4" />}
           {!theme && <ShopperAbout config={config} />}
 
           {/* Shelves: the top-level groups; garment types stay as sub-categories below */}

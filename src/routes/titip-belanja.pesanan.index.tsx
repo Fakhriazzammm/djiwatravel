@@ -1,3 +1,4 @@
+import { CommunityCta } from "@/components/shopper/community-cta";
 import { OrderTimelineMini } from "@/components/shopper/order-timeline";
 import { ShopperNav } from "@/components/shopper/shopper-nav";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -93,6 +94,7 @@ function ShopperOrders() {
           })}
         </ul>
       )}
+      <CommunityCta className="mt-4" />
     </Page>
   );
 }
