@@ -9,7 +9,12 @@ import { RESELLER_CONFIG } from "@/lib/reseller-config";
 import { fetchEsimAccessBalanceServer, type ProviderBalance } from "@/lib/esim-access";
 import { affordableCeilingUsd, sellabilityMode, type BalanceSnapshot } from "@/lib/sellability";
 
-import { ADMIN_ORDERS_PAGE_SIZE, ADMIN_ORDER_STATUSES } from "./admin-orders-query";
+import {
+  ADMIN_ORDERS_PAGE_SIZE,
+  ADMIN_ORDER_MODES,
+  ADMIN_ORDER_RANGES,
+  ADMIN_ORDER_STATUSES,
+} from "./admin-orders-query";
 
 const LIMIT = 50;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -107,7 +112,13 @@ export function toSafeAdminProviderWebhook(event: Row) {
   };
 }
 
-export type AdminOrdersQuery = { q?: string; status?: string; page?: number };
+export type AdminOrdersQuery = {
+  q?: string;
+  status?: string;
+  page?: number;
+  mode?: string;
+  range?: string;
+};
 
 export const normalizeAdminOrdersQuery = (input: AdminOrdersQuery = {}) => ({
   q: (input.q ?? "").trim().slice(0, 80),
@@ -115,7 +126,15 @@ export const normalizeAdminOrdersQuery = (input: AdminOrdersQuery = {}) => ({
     ? (input.status as string)
     : "ALL",
   page: Math.min(200, Math.max(0, Math.trunc(Number(input.page ?? 0)) || 0)),
+  mode: (ADMIN_ORDER_MODES as readonly string[]).includes(input.mode ?? "")
+    ? (input.mode as string)
+    : "ALL",
+  range: (ADMIN_ORDER_RANGES as readonly string[]).includes(input.range ?? "")
+    ? (input.range as string)
+    : "ALL",
 });
+
+const RANGE_INTERVAL: Record<string, string> = { TODAY: "1 day", "7D": "7 days", "30D": "30 days" };
 
 export const getAdminOrdersHandler = async (input: AdminOrdersQuery = {}) => {
   await requireAdmin();
@@ -123,11 +142,22 @@ export const getAdminOrdersHandler = async (input: AdminOrdersQuery = {}) => {
   const pattern = `%${query.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   const searchFilter = query.q
     ? sql`and (o.public_order_code ilike ${pattern} or o.payment_reference ilike ${pattern}
-               or coalesce(cp.email, a.email) ilike ${pattern})`
+               or coalesce(cp.email, a.email) ilike ${pattern}
+               or cp.display_name ilike ${pattern}
+               or regexp_replace(coalesce(cp.whatsapp, a.whatsapp, ''), '\\D', '', 'g') ilike ${pattern})`
     : sql``;
   const statusFilter = query.status === "ALL" ? sql`` : sql`and o.status = ${query.status}`;
+  const modeFilter = query.mode === "ALL" ? sql`` : sql`and o.fulfillment_mode = ${query.mode}`;
+  const rangeInterval = RANGE_INTERVAL[query.range];
+  const rangeFilter = rangeInterval
+    ? query.range === "TODAY"
+      ? sql`and o.created_at >= date_trunc('day', now())`
+      : sql`and o.created_at >= now() - ${rangeInterval}::interval`
+    : sql``;
   const result = await db.execute(sql`
     select o.id, o.public_order_code, o.status, o.currency_code, o.total_amount,
+           o.paid_at, o.fulfillment_mode, o.customer_auth_subject is not null as is_member,
+           cp.display_name as customer_name,
            o.payment_provider, coalesce(a.payment_method, pd.payment_method) as payment_method, o.payment_reference, o.created_at, o.updated_at,
            p.status as provisioning_status,
            coalesce(cp.email, a.email) as customer_email,
@@ -142,7 +172,7 @@ export const getAdminOrdersHandler = async (input: AdminOrdersQuery = {}) => {
         select string_agg(coalesce(package_name_snapshot, 'Paket belum tersedia') || ' × ' || quantity::text, ', ' order by id) as item_summary
           from public.customer_order_items where order_id = o.id
       ) items on true
-     where true ${searchFilter} ${statusFilter}
+     where true ${searchFilter} ${statusFilter} ${modeFilter} ${rangeFilter}
      order by o.created_at desc
      limit ${ADMIN_ORDERS_PAGE_SIZE} offset ${query.page * ADMIN_ORDERS_PAGE_SIZE}
   `);
@@ -157,9 +187,47 @@ export const getAdminOrdersHandler = async (input: AdminOrdersQuery = {}) => {
     createdAt: text(row, "created_at")!,
     updatedAt: text(row, "updated_at")!,
     customer: toAdminCustomer(text(row, "customer_email"), text(row, "customer_whatsapp")),
+    customerName: text(row, "customer_name")?.slice(0, 60) ?? null,
+    isMember: row["is_member"] === true,
+    fulfillmentMode: text(row, "fulfillment_mode"),
+    paidAt: text(row, "paid_at"),
     itemSummary: text(row, "item_summary"),
     provisioningStatus: text(row, "provisioning_status"),
   }));
+};
+
+/** Headline counts for the Orders page; money is IDR-only and counts paid, non-refunded orders. */
+export const getAdminOrdersSummaryHandler = async () => {
+  await requireAdmin();
+  const result = await db.execute(sql`
+    select count(*) as total,
+           count(*) filter (where created_at >= date_trunc('day', now())) as today,
+           count(*) filter (where status = 'PAYMENT_PENDING') as pending,
+           count(*) filter (where status in ('PROVISIONING', 'PAYMENT_CONFIRMED')) as processing,
+           count(*) filter (where status = 'PROVISIONING_FAILED') as failed,
+           count(*) filter (where status in ('READY', 'INSTALLED')) as delivered,
+           count(*) filter (where fulfillment_mode = 'preorder'
+                              and status not in ('EXPIRED', 'CANCELLED', 'REFUNDED')) as preorder,
+           coalesce(sum(total_amount) filter (
+             where paid_at is not null and currency_code = 'IDR'
+               and status not in ('CANCELLED', 'REFUNDED')), 0) as revenue,
+           coalesce(sum(total_amount) filter (
+             where paid_at >= date_trunc('day', now()) and currency_code = 'IDR'
+               and status not in ('CANCELLED', 'REFUNDED')), 0) as revenue_today
+      from public.customer_orders
+  `);
+  const row = (result.rows[0] ?? {}) as Row;
+  return {
+    total: number(row, "total"),
+    today: number(row, "today"),
+    pending: number(row, "pending"),
+    processing: number(row, "processing"),
+    failed: number(row, "failed"),
+    delivered: number(row, "delivered"),
+    preorder: number(row, "preorder"),
+    revenue: number(row, "revenue"),
+    revenueToday: number(row, "revenue_today"),
+  };
 };
 
 export const getAdminOrders = createServerFn({ method: "GET" }).handler(() =>

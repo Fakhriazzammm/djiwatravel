@@ -23,7 +23,9 @@ describe("admin action audit trail", () => {
   it("writes refund and support audit rows inside the same transaction", () => {
     for (const file of ["lib/admin-refunds.server.ts", "lib/admin-support.server.ts"]) {
       const source = read(file);
-      expect(source).toMatch(/recordAdminAction\([\s\S]*?client,\s*\);\s*await client\.query\("commit"\)/);
+      expect(source).toMatch(
+        /recordAdminAction\([\s\S]*?client,\s*\);\s*await client\.query\("commit"\)/,
+      );
     }
   });
 
@@ -35,17 +37,35 @@ describe("admin action audit trail", () => {
   });
 
   it("sends the real refund request id to the decision action", () => {
-    expect(read("lib/admin-read-model.server.ts")).not.toContain('id: maskReference(text(row, "id"))');
+    expect(read("lib/admin-read-model.server.ts")).not.toContain(
+      'id: maskReference(text(row, "id"))',
+    );
   });
 });
 
 describe("admin orders query", () => {
   it("normalizes search, status and page", () => {
-    expect(normalizeAdminOrdersQuery()).toEqual({ q: "", status: "ALL", page: 0 });
+    expect(normalizeAdminOrdersQuery()).toEqual({
+      q: "",
+      status: "ALL",
+      page: 0,
+      mode: "ALL",
+      range: "ALL",
+    });
     expect(normalizeAdminOrdersQuery({ q: "  ABC  ", status: "READY", page: 3 })).toEqual({
       q: "ABC",
       status: "READY",
       page: 3,
+      mode: "ALL",
+      range: "ALL",
+    });
+    expect(normalizeAdminOrdersQuery({ mode: "preorder", range: "7D" })).toMatchObject({
+      mode: "preorder",
+      range: "7D",
+    });
+    expect(normalizeAdminOrdersQuery({ mode: "x", range: "1Y" })).toMatchObject({
+      mode: "ALL",
+      range: "ALL",
     });
     expect(normalizeAdminOrdersQuery({ status: "DROP TABLE", page: -5 })).toMatchObject({
       status: "ALL",

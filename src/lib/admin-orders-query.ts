@@ -13,3 +13,5 @@ export const ADMIN_ORDER_STATUSES = [
   "CANCELLED",
   "REFUNDED",
 ] as const;
+export const ADMIN_ORDER_MODES = ["ALL", "instant", "preorder"] as const;
+export const ADMIN_ORDER_RANGES = ["ALL", "TODAY", "7D", "30D"] as const;
