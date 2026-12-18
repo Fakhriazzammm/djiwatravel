@@ -389,7 +389,7 @@ function AdminCatalogPage() {
 
         {/* Toolbar */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <label className="flex min-h-11 flex-1 items-center gap-2 rounded-xl border border-border bg-surface px-3 shadow-sm">
+          <label className="flex min-h-10 min-w-0 flex-1 basis-32 items-center gap-2 rounded-xl border border-border bg-surface px-3 shadow-sm sm:min-h-11">
             <Search className="size-4 text-muted-foreground" />
             <input
               value={qDraft}
@@ -436,8 +436,8 @@ function AdminCatalogPage() {
             onClick={() => setFiltersOpen(true)}
             className="flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-[13px] font-semibold shadow-sm sm:hidden"
           >
-            <SlidersHorizontal className="size-4" />
-            Filter
+            <SlidersHorizontal className="size-4" aria-hidden />
+            <span className="sr-only">Filter</span>
             {(search.status !== "all" || search.pageSize !== 50) && (
               <span className="size-1.5 rounded-full bg-brand-red" />
             )}
@@ -530,7 +530,10 @@ function AdminCatalogPage() {
         </div>
 
         {shortageAlerts.length > 0 && (
-          <div role="alert" className="rounded-2xl bg-[#fff0ef] p-3 text-sm text-destructive">
+          <div
+            role="alert"
+            className="rounded-2xl bg-[#fff0ef] px-3 py-2 text-[13px] text-destructive sm:p-3 sm:text-sm"
+          >
             <p className="font-semibold">
               Saldo {data.provider.label} kurang: {shortageAlerts.length} permintaan pelanggan
               tertahan
@@ -542,7 +545,7 @@ function AdminCatalogPage() {
                 </li>
               ))}
             </ul>
-            <p className="mt-1 text-[12px]">
+            <p className="mt-1 hidden text-[12px] sm:block">
               Top up saldo di {data.provider.label}; alert tertutup otomatis saat saldo cukup.
             </p>
           </div>
@@ -558,7 +561,7 @@ function AdminCatalogPage() {
         )}
 
         {/* Selection helpers */}
-        <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
+        <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-[12px] sm:flex-wrap sm:overflow-visible">
           {slice.filteredCount > 0 && (
             <button
               type="button"
@@ -828,7 +831,7 @@ function AdminCatalogPage() {
             {slice.rows.map((row) => (
               <div
                 key={row.packageCode}
-                className={`flex items-start gap-2 px-3 py-2 ${selected.has(row.packageCode) ? "bg-brand-red-soft" : ""}`}
+                className={`flex items-start gap-2 px-3 py-1.5 ${selected.has(row.packageCode) ? "bg-brand-red-soft" : ""}`}
               >
                 <input
                   type="checkbox"
