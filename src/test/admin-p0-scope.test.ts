@@ -16,7 +16,8 @@ describe("simplified admin P0 scope", () => {
     // additions on top of the P0 five; what this guards is that no legacy destination creeps
     // back into the sidebar.
     expect(adminNavigation.map(([label]) => label)).toEqual([
-      "Dashboard",
+      "Hari ini",
+      "Semua pesanan",
       "Customers",
       "Orders",
       "Payments",
@@ -43,7 +44,7 @@ describe("simplified admin P0 scope", () => {
     for (const route of legacyRoutes) {
       const source = read(`routes/admin.${route}.tsx`);
       expect(source).toContain("requireAdmin");
-      expect(source).toContain('to: "/admin/dashboard"');
+      expect(source).toContain('to: "/admin/today"');
       expect(source).not.toContain("admin-preview");
       expect(source).not.toMatch(/Fakh|Rin|And|RF-00|SUP-0|Rp 8,42|1\.248/);
     }
@@ -72,13 +73,13 @@ describe("simplified admin P0 scope", () => {
   });
 
   it("describes successful dashboard data as realtime database data", () => {
-    const source = read("routes/admin.dashboard.tsx");
-    expect(source).toContain("Orang, AI, dan penjualan, dihitung terpisah");
+    const source = read("routes/admin.traffic.tsx");
+    expect(source).toContain("Pengunjung, AI, dan penjualan, dihitung terpisah");
     expect(source).not.toContain("Read model operasional belum tersedia");
   });
 
   it("requires live customer and analytics workspaces next to the traffic dashboard", () => {
-    expect(read("routes/admin.dashboard.tsx")).toContain("getTrafficDashboard");
+    expect(read("routes/admin.traffic.tsx")).toContain("getTrafficDashboard");
     const analytics = read("routes/admin.analytics.tsx");
     expect(analytics).toContain("requireAdmin");
     expect(analytics).toContain("getAnalyticsInsights");
@@ -123,7 +124,7 @@ describe("simplified admin P0 scope", () => {
 
   it("uses the shared Better Auth Google flow for the admin entry", () => {
     const source = read("routes/admin.login.tsx");
-    expect(source).toContain("signInGoogle(`${window.location.origin}/admin/dashboard`)");
+    expect(source).toContain("signInGoogle(`${window.location.origin}/admin/today`)");
     expect(source).toContain("Lanjutkan dengan Google");
     expect(source).not.toMatch(/password|pin/i);
   });

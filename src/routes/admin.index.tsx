@@ -5,6 +5,6 @@ import { requireAdmin } from "@/lib/admin-guard";
 export const Route = createFileRoute("/admin/")({
   beforeLoad: async () => {
     await requireAdmin();
-    throw redirect({ to: "/admin/dashboard" });
+    throw redirect({ to: "/admin/today" });
   },
 });

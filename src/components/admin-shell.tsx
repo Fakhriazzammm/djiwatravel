@@ -1,18 +1,10 @@
-import {
-  BarChart3,
-  ChevronDown,
-  Gauge,
-  LogOut,
-  Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
-  X,
-} from "lucide-react";
-import { Link, useLocation } from "@tanstack/react-router";
+import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { adminNavigationGroups, isAdminNavigationActive } from "@/components/admin-navigation";
+import { adminSidebar, adminTabsFor, resolveSidebarEntry } from "@/components/admin-navigation";
 import { FixedLayer } from "@/components/motion-primitives";
 import { signOutBetterAuth } from "@/lib/better-auth-client";
+import { getAdminReadiness } from "@/lib/admin-readiness.fn";
 import { getAdminChatUnread } from "@/lib/shopper-chat.fn";
 
 /** Red count badge: number of customer chats waiting for the team. */
@@ -20,9 +12,8 @@ export function CountBadge({ n, label }: { n: number; label: string }) {
   if (n <= 0) return null;
   return (
     <span
-      role="status"
+      className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-brand-red px-1.5 text-[11px] font-semibold leading-5 text-white"
       aria-label={`${n} ${label}`}
-      className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-destructive px-1.5 text-[11px] font-bold leading-none text-white"
     >
       {n > 99 ? "99+" : n}
     </span>
@@ -182,31 +173,56 @@ export function AdminShell({
       setSigningOut(false);
     }
   }, [signingOut]);
+  const navigate = useNavigate();
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+  const [blockers, setBlockers] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    getAdminReadiness()
+      .then((items) => live && setBlockers(items.filter((i) => !i.ready && !i.external).length))
+      .catch(() => live && setBlockers(null));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const active = resolveSidebarEntry(location.pathname, location.hash);
+  const tabBar = adminTabsFor(location.pathname, location.hash);
+  const submitSearch = (event: React.FormEvent) => {
+    event.preventDefault();
+    void navigate({ to: "/admin/pesanan", search: { q: query.trim(), kind: "" } });
+  };
   return (
     <div className={`min-h-screen ${adminUi.canvas}`}>
-      {/* The page body is wrapped in an animating transition, so chrome that must hug the
-          viewport has to leave that subtree — otherwise `position: fixed` anchors to the
-          page box and the drawer/backdrop slide away with the content. */}
+      {/* Chrome that must hug the viewport lives outside the animating page subtree. */}
       <FixedLayer>
         <aside
           id="admin-mobile-drawer"
           aria-label="Navigasi admin"
-          className={`fixed inset-y-0 left-0 z-50 flex w-[264px] flex-col border-r border-border bg-surface overflow-y-auto p-3 pb-[max(16px,env(safe-area-inset-bottom))] transition-transform duration-200 motion-reduce:transition-none ${collapsed ? "lg:-translate-x-full" : "lg:translate-x-0"} ${open ? "translate-x-0" : "-translate-x-full"}`}
+          className={`fixed inset-y-0 left-0 z-50 flex w-[232px] flex-col overflow-y-auto border-r border-border bg-surface p-3 pb-[max(16px,env(safe-area-inset-bottom))] transition-transform duration-200 motion-reduce:transition-none ${collapsed ? "lg:-translate-x-full" : "lg:translate-x-0"} ${open ? "translate-x-0" : "-translate-x-full"}`}
         >
-          <div className="flex items-center justify-between px-2 py-2">
+          <div className="flex items-center justify-between px-2 pb-3 pt-1">
             <div className="flex items-center gap-2.5">
               <span
                 aria-hidden="true"
-                className="flex size-9 items-center justify-center rounded-xl bg-brand-red text-sm font-bold text-white"
+                className="flex size-[30px] items-center justify-center rounded-[9px] bg-brand-red text-sm font-bold text-white"
               >
                 D
               </span>
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-red">
-                  Djiwa Travel
-                </p>
-                <h2 className="text-[15px] font-semibold leading-tight">Admin console</h2>
-              </div>
+              <p className="text-[13px] font-bold leading-tight">
+                Djiwa Travel
+                <span className="block font-medium text-muted-foreground">Admin</span>
+              </p>
             </div>
             <button
               type="button"
@@ -217,92 +233,47 @@ export function AdminShell({
               <X className="mx-auto size-5" />
             </button>
           </div>
-          <nav className="mt-4 flex-1 space-y-0.5" aria-label="Menu admin">
-            <Link
-              to="/admin/dashboard"
-              onClick={closeMenu}
-              aria-current={
-                location.pathname === "/admin/dashboard" || location.pathname === "/admin"
-                  ? "page"
-                  : undefined
-              }
-              className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-brand-red ${location.pathname === "/admin/dashboard" || location.pathname === "/admin" ? "bg-brand-red/10 text-brand-red" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}
-            >
-              <Gauge className="size-4" aria-hidden="true" />
-              Dashboard
-            </Link>
-            <Link
-              to="/admin/analytics"
-              search={{ tab: "pengguna", range: "30h" }}
-              onClick={closeMenu}
-              aria-current={location.pathname === "/admin/analytics" ? "page" : undefined}
-              className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-brand-red ${location.pathname === "/admin/analytics" ? "bg-brand-red/10 text-brand-red" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}
-            >
-              <BarChart3 className="size-4" aria-hidden="true" />
-              Analitik
-            </Link>
-            <p className="px-3 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/80">
-              Kelola layanan
-            </p>
-            {adminNavigationGroups
-              .filter((group) => group.label !== "Ringkasan")
-              .map((group) => {
-                const groupActive = group.items.some(([, href]) =>
-                  isAdminNavigationActive(location.pathname, href, location.hash),
-                );
-                const GroupIcon = group.items[0][2];
-                return (
-                  <details
-                    key={`${group.label}-${groupActive}`}
-                    open={groupActive}
-                    className="group"
-                  >
-                    <summary
-                      className={`flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-xl px-3 text-[13px] font-medium outline-none transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-brand-red [&::-webkit-details-marker]:hidden ${groupActive ? "font-semibold text-foreground" : "text-muted-foreground"}`}
-                    >
-                      <GroupIcon className="size-4 shrink-0" strokeWidth={1.7} aria-hidden="true" />
-                      <span className="flex-1">{group.label}</span>
-                      {group.label === "Titip Belanja" && (
-                        <CountBadge n={chatWaiting} label="pesan menunggu" />
-                      )}
-                      <ChevronDown
-                        className="size-3.5 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"
-                        aria-hidden="true"
-                      />
-                    </summary>
-                    <div className="mb-2 ml-[22px] mt-0.5 space-y-0.5 border-l border-border pl-2">
-                      {group.items.map(([label, href, Icon]) => {
-                        const active = isAdminNavigationActive(
-                          location.pathname,
-                          href,
-                          location.hash,
-                        );
-                        const [path, hash] = href.split("#");
-                        return (
-                          <Link
-                            key={href}
-                            to={path as never}
-                            hash={hash ?? ""}
-                            onClick={closeMenu}
-                            aria-current={active ? "page" : undefined}
-                            className={`flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-brand-red ${active ? "bg-brand-red/10 font-semibold text-brand-red" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}
-                          >
-                            <Icon className="size-4 shrink-0" aria-hidden="true" />
-                            <span className="flex-1">{label}</span>
-                            {href === "/admin/shopping#requests" && (
-                              <CountBadge n={chatWaiting} label="pesan menunggu" />
-                            )}
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  </details>
-                );
-              })}
+          <nav className="flex-1" aria-label="Menu admin">
+            {adminSidebar.map((group) => (
+              <div key={group.label} className="mb-1">
+                <p className="px-2.5 pb-1 pt-3 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground/80">
+                  {group.label}
+                </p>
+                <div className="space-y-0.5">
+                  {group.items.map((entry) => {
+                    const isActive = active?.href === entry.href;
+                    const Icon = entry.icon;
+                    return (
+                      <Link
+                        key={entry.href}
+                        to={entry.href as never}
+                        onClick={closeMenu}
+                        aria-current={isActive ? "page" : undefined}
+                        className={`flex min-h-10 items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red ${isActive ? "bg-brand-red/10 text-brand-red" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}
+                      >
+                        <Icon className="size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                        <span className="flex-1">{entry.label}</span>
+                        {entry.href === "/admin/shopping" && (
+                          <CountBadge n={chatWaiting} label="pesan menunggu" />
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </nav>
           <div className="mt-4 rounded-xl bg-secondary px-3 py-2.5 text-[11px] text-muted-foreground">
-            <p className="font-semibold text-foreground">Mode operasional</p>
-            <p className="mt-0.5">Status integrasi tersedia di menu Sistem.</p>
+            <p className="font-semibold text-foreground">Admin</p>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              disabled={signingOut}
+              className="mt-1 inline-flex items-center gap-1.5 font-medium hover:text-foreground disabled:opacity-60"
+            >
+              <LogOut className="size-3.5" aria-hidden="true" />
+              {signingOut ? "Keluar…" : "Keluar"}
+            </button>
           </div>
         </aside>
         {open && (
@@ -315,10 +286,10 @@ export function AdminShell({
         )}
       </FixedLayer>
       <main
-        className={`transition-[padding] duration-200 motion-reduce:transition-none ${collapsed ? "lg:pl-0" : "lg:pl-[264px]"}`}
+        className={`transition-[padding] duration-200 motion-reduce:transition-none ${collapsed ? "lg:pl-0" : "lg:pl-[232px]"}`}
       >
-        <header className="sticky top-0 z-30 border-b border-border/70 bg-background/90 px-3 py-2 backdrop-blur-md sm:px-5">
-          <div className="mx-auto flex max-w-[1360px] items-center gap-3">
+        <header className="sticky top-0 z-30 border-b border-border/70 bg-background/90 px-3 py-2.5 backdrop-blur-md sm:px-6">
+          <div className="mx-auto flex max-w-[1360px] flex-wrap items-center gap-3">
             <button
               ref={menuTriggerRef}
               type="button"
@@ -332,12 +303,9 @@ export function AdminShell({
             </button>
             <button
               type="button"
-              className="hidden min-h-9 min-w-9 rounded-xl border border-border bg-surface p-2 text-muted-foreground hover:bg-secondary lg:inline-flex lg:items-center lg:justify-center"
-              aria-label={collapsed ? "Tampilkan sidebar" : "Sembunyikan sidebar"}
-              aria-expanded={!collapsed}
-              aria-controls="admin-mobile-drawer"
-              title={collapsed ? "Tampilkan sidebar" : "Sembunyikan sidebar"}
               onClick={toggleSidebar}
+              className="hidden min-h-9 min-w-9 rounded-xl border border-border bg-surface p-2 text-muted-foreground hover:bg-secondary lg:block"
+              aria-label={collapsed ? "Tampilkan sidebar" : "Sembunyikan sidebar"}
             >
               {collapsed ? (
                 <PanelLeftOpen className="size-4" />
@@ -345,44 +313,65 @@ export function AdminShell({
                 <PanelLeftClose className="size-4" />
               )}
             </button>
-            <div className="min-w-0">
-              <p className="hidden text-[11px] text-muted-foreground sm:block">
-                Admin /{" "}
-                {
-                  adminNavigationGroups.find((group) =>
-                    group.items.some(([, href]) =>
-                      isAdminNavigationActive(location.pathname, href, location.hash),
-                    ),
-                  )?.label
-                }{" "}
-                / {title}
-              </p>
-              <h1 className="truncate text-[17px] font-bold sm:text-xl">{title}</h1>
-            </div>
-            <div className="ml-auto flex items-center gap-2">
-              <span className="hidden rounded-full bg-[#fff4df] px-2.5 py-1 text-[11px] font-semibold text-[#9a6100] sm:inline-flex">
-                Readiness terbatas
-              </span>
-              <div className="size-9 rounded-full bg-primary text-center text-xs font-bold leading-9 text-primary-foreground">
-                AD
-              </div>
-              <button
-                type="button"
-                onClick={() => void handleLogout()}
-                disabled={signingOut}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-border bg-surface px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary disabled:cursor-wait disabled:opacity-60"
-                aria-label="Logout"
-              >
-                <LogOut className="size-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">{signingOut ? "Keluar…" : "Logout"}</span>
-              </button>
-            </div>
+            <h1 className="min-w-[140px] flex-1 truncate text-lg font-bold tracking-tight sm:text-[22px]">
+              {title}
+            </h1>
+            <form
+              onSubmit={submitSearch}
+              role="search"
+              className="flex h-10 w-full items-center gap-2 rounded-xl border border-border bg-surface px-3 text-[13px] text-muted-foreground sm:w-[300px]"
+            >
+              <Search className="size-4 shrink-0" aria-hidden="true" />
+              <input
+                ref={searchRef}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                aria-label="Cari order, pelanggan, kode"
+                placeholder="Cari order, pelanggan, kode…"
+                className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
+              />
+              <kbd className="hidden rounded-md border border-border px-1.5 text-[11px] sm:block">
+                ⌘K
+              </kbd>
+            </form>
+            <Link
+              to="/admin/settings"
+              className={`inline-flex h-9 items-center gap-2 rounded-full px-3 text-xs font-semibold ${blockers === 0 ? "bg-[#e8f8ed] text-success" : "bg-[#fff4df] text-[#9a6100]"}`}
+            >
+              <span
+                aria-hidden="true"
+                className={`size-[7px] rounded-full ${blockers === 0 ? "bg-success" : "bg-[#e5a000]"}`}
+              />
+              {blockers === null
+                ? "Cek sistem"
+                : blockers === 0
+                  ? "Semua sistem normal"
+                  : `${blockers} integrasi perlu dicek`}
+            </Link>
           </div>
+          {tabBar && (
+            <nav
+              aria-label={`Bagian ${tabBar.label}`}
+              className="mx-auto mt-2.5 flex max-w-[1360px] gap-1.5 overflow-x-auto pb-0.5"
+            >
+              {tabBar.tabs.map((tab) => {
+                const [path, hash] = tab.href.split("#");
+                return (
+                  <Link
+                    key={tab.href}
+                    to={path as never}
+                    hash={hash ?? ""}
+                    aria-current={tab.active ? "page" : undefined}
+                    className={`inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red ${tab.active ? "bg-foreground text-background" : "bg-secondary text-muted-foreground hover:text-foreground"}`}
+                  >
+                    {tab.label}
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
         </header>
-        <div
-          data-admin-content
-          className="mx-auto w-full max-w-[1360px] px-3 py-4 sm:px-5 sm:py-5 lg:px-6"
-        >
+        <div data-admin-content className="mx-auto w-full max-w-[1360px] px-3 py-4 sm:px-6 sm:py-5">
           {subtitle && <p className="sr-only">{subtitle}</p>}
           {children}
         </div>
@@ -550,15 +539,18 @@ export function SectionHeading({ title, detail }: { title: string; detail?: stri
 /** Which eSIM supplier fulfils an order, so admins know whose wallet and console to check. */
 export function ProviderPill({ provider }: { provider: string | null | undefined }) {
   if (!provider) return null;
-  const triposim = provider === "triposim";
+  const look =
+    provider === "triposim"
+      ? { label: "TripoSIM", cls: "bg-emerald-100 text-emerald-800" }
+      : provider === "iak"
+        ? { label: "IAK", cls: "bg-amber-100 text-amber-800" }
+        : { label: "eSIM Access", cls: "bg-sky-100 text-sky-800" };
   return (
     <span
-      title={triposim ? "Diproses lewat TripoSIM" : "Diproses lewat eSIM Access"}
-      className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-        triposim ? "bg-emerald-100 text-emerald-800" : "bg-sky-100 text-sky-800"
-      }`}
+      title={`Diproses lewat ${look.label}`}
+      className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${look.cls}`}
     >
-      {triposim ? "TripoSIM" : "eSIM Access"}
+      {look.label}
     </span>
   );
 }

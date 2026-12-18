@@ -19,7 +19,7 @@ function AdminLogin() {
     setLoading(true);
     setError(null);
     try {
-      await signInGoogle(`${window.location.origin}/admin/dashboard`);
+      await signInGoogle(`${window.location.origin}/admin/today`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Google Auth belum tersedia. Coba lagi.");
       setLoading(false);

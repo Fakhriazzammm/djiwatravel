@@ -6,6 +6,6 @@ export const Route = createFileRoute("/admin/overview")({
   head: () => ({ meta: [{ name: "robots", content: "noindex" }] }),
   beforeLoad: async () => {
     await requireAdmin();
-    throw redirect({ to: "/admin/dashboard" });
+    throw redirect({ to: "/admin/today" });
   },
 });

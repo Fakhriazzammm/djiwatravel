@@ -8,7 +8,8 @@ describe("admin UI contracts", () => {
     const hrefs = adminNavigation.map(([, href]) => href);
     expect(new Set(hrefs).size).toBe(hrefs.length);
     expect(hrefs).toEqual([
-      "/admin/dashboard",
+      "/admin/today",
+      "/admin/pesanan",
       "/admin/customers",
       "/admin/orders",
       "/admin/payments",
@@ -28,26 +29,17 @@ describe("admin UI contracts", () => {
     expect(isAdminNavigationActive("/admin/orders/abc", "/admin/orders")).toBe(true);
     expect(isAdminNavigationActive("/admin/settings", "/admin/orders")).toBe(false);
   });
-  it("preserves dashboard data contracts and mobile summary markers", () => {
-    const source = read("routes/admin.dashboard.tsx");
+  it("builds the Hari ini screen from the live read model", () => {
+    const source = read("routes/admin.today.tsx");
     for (const marker of [
-      "getAdminDashboard",
-      "period",
-      "data.counts.total",
-      "data.counts.paid",
-      "data.counts.paymentExceptions",
-      "data.counts.provisioningReady",
-      "data.counts.paidNotReady",
-      "data.counts.grossIdr",
-      "data.providerBalance",
-      "provider.sellableCeilingUsd",
-      "formatAdminDateTime(data.generatedAt)",
-      "formatAdminDateTime(data.updatedAt)",
+      "getAdminToday",
+      "data.services",
+      "data.tasks",
+      "data.health",
+      "data.revenue",
     ])
       expect(source).toContain(marker);
-    // The duplicate "Detail operasional" sheet was folded into an inline "Tren order" card.
-    expect(source).not.toContain("AdminDetailSheet");
-    expect(source).toContain("Tren order");
+    expect(read("routes/admin.dashboard.tsx")).toContain('to: "/admin/today"');
   });
   it("keeps live route loaders, privacy, and auth guards", () => {
     for (const [file, loader] of [
@@ -67,7 +59,7 @@ describe("admin UI contracts", () => {
     for (const name of ["overview"]) {
       const source = read(`routes/admin.${name}.tsx`);
       expect(source).toContain("requireAdmin");
-      expect(source).toContain('to: "/admin/dashboard"');
+      expect(source).toContain('to: "/admin/today"');
     }
   });
 });

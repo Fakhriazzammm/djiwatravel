@@ -46,6 +46,7 @@ import { Route as AdminNotificationsRouteImport } from './routes/admin.notificat
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
 import { Route as AdminOverviewRouteImport } from './routes/admin.overview'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
+import { Route as AdminPesananRouteImport } from './routes/admin.pesanan'
 import { Route as AdminPreordersRouteImport } from './routes/admin.preorders'
 import { Route as AdminPrivasiRouteImport } from './routes/admin.privasi'
 import { Route as AdminProvisioningRouteImport } from './routes/admin.provisioning'
@@ -56,6 +57,7 @@ import { Route as AdminShoppingRouteImport } from './routes/admin.shopping'
 import { Route as AdminSupportRouteImport } from './routes/admin.support'
 import { Route as AdminTeamRouteImport } from './routes/admin.team'
 import { Route as AdminTemplatesRouteImport } from './routes/admin.templates'
+import { Route as AdminTodayRouteImport } from './routes/admin.today'
 import { Route as AdminTrafficRouteImport } from './routes/admin.traffic'
 import { Route as ApiCustomerNotificationsRouteImport } from './routes/api.customer-notifications'
 import { Route as ApiCustomerProfileRouteImport } from './routes/api.customer-profile'
@@ -328,6 +330,11 @@ const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
   path: '/admin/payments',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminPesananRoute = AdminPesananRouteImport.update({
+  id: '/admin/pesanan',
+  path: '/admin/pesanan',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminPreordersRoute = AdminPreordersRouteImport.update({
   id: '/admin/preorders',
   path: '/admin/preorders',
@@ -376,6 +383,11 @@ const AdminTeamRoute = AdminTeamRouteImport.update({
 const AdminTemplatesRoute = AdminTemplatesRouteImport.update({
   id: '/admin/templates',
   path: '/admin/templates',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminTodayRoute = AdminTodayRouteImport.update({
+  id: '/admin/today',
+  path: '/admin/today',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminTrafficRoute = AdminTrafficRouteImport.update({
@@ -855,6 +867,7 @@ export interface FileRoutesByFullPath {
   '/admin/orders': typeof AdminOrdersRouteWithChildren
   '/admin/overview': typeof AdminOverviewRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/pesanan': typeof AdminPesananRoute
   '/admin/preorders': typeof AdminPreordersRoute
   '/admin/privasi': typeof AdminPrivasiRoute
   '/admin/provisioning': typeof AdminProvisioningRoute
@@ -865,6 +878,7 @@ export interface FileRoutesByFullPath {
   '/admin/support': typeof AdminSupportRoute
   '/admin/team': typeof AdminTeamRoute
   '/admin/templates': typeof AdminTemplatesRoute
+  '/admin/today': typeof AdminTodayRoute
   '/admin/traffic': typeof AdminTrafficRoute
   '/api/customer-notifications': typeof ApiCustomerNotificationsRoute
   '/api/customer-profile': typeof ApiCustomerProfileRoute
@@ -990,6 +1004,7 @@ export interface FileRoutesByTo {
   '/admin/orders': typeof AdminOrdersRouteWithChildren
   '/admin/overview': typeof AdminOverviewRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/pesanan': typeof AdminPesananRoute
   '/admin/preorders': typeof AdminPreordersRoute
   '/admin/privasi': typeof AdminPrivasiRoute
   '/admin/provisioning': typeof AdminProvisioningRoute
@@ -1000,6 +1015,7 @@ export interface FileRoutesByTo {
   '/admin/support': typeof AdminSupportRoute
   '/admin/team': typeof AdminTeamRoute
   '/admin/templates': typeof AdminTemplatesRoute
+  '/admin/today': typeof AdminTodayRoute
   '/admin/traffic': typeof AdminTrafficRoute
   '/api/customer-notifications': typeof ApiCustomerNotificationsRoute
   '/api/customer-profile': typeof ApiCustomerProfileRoute
@@ -1126,6 +1142,7 @@ export interface FileRoutesById {
   '/admin/orders': typeof AdminOrdersRouteWithChildren
   '/admin/overview': typeof AdminOverviewRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/pesanan': typeof AdminPesananRoute
   '/admin/preorders': typeof AdminPreordersRoute
   '/admin/privasi': typeof AdminPrivasiRoute
   '/admin/provisioning': typeof AdminProvisioningRoute
@@ -1136,6 +1153,7 @@ export interface FileRoutesById {
   '/admin/support': typeof AdminSupportRoute
   '/admin/team': typeof AdminTeamRoute
   '/admin/templates': typeof AdminTemplatesRoute
+  '/admin/today': typeof AdminTodayRoute
   '/admin/traffic': typeof AdminTrafficRoute
   '/api/customer-notifications': typeof ApiCustomerNotificationsRoute
   '/api/customer-profile': typeof ApiCustomerProfileRoute
@@ -1263,6 +1281,7 @@ export interface FileRouteTypes {
     | '/admin/orders'
     | '/admin/overview'
     | '/admin/payments'
+    | '/admin/pesanan'
     | '/admin/preorders'
     | '/admin/privasi'
     | '/admin/provisioning'
@@ -1273,6 +1292,7 @@ export interface FileRouteTypes {
     | '/admin/support'
     | '/admin/team'
     | '/admin/templates'
+    | '/admin/today'
     | '/admin/traffic'
     | '/api/customer-notifications'
     | '/api/customer-profile'
@@ -1398,6 +1418,7 @@ export interface FileRouteTypes {
     | '/admin/orders'
     | '/admin/overview'
     | '/admin/payments'
+    | '/admin/pesanan'
     | '/admin/preorders'
     | '/admin/privasi'
     | '/admin/provisioning'
@@ -1408,6 +1429,7 @@ export interface FileRouteTypes {
     | '/admin/support'
     | '/admin/team'
     | '/admin/templates'
+    | '/admin/today'
     | '/admin/traffic'
     | '/api/customer-notifications'
     | '/api/customer-profile'
@@ -1533,6 +1555,7 @@ export interface FileRouteTypes {
     | '/admin/orders'
     | '/admin/overview'
     | '/admin/payments'
+    | '/admin/pesanan'
     | '/admin/preorders'
     | '/admin/privasi'
     | '/admin/provisioning'
@@ -1543,6 +1566,7 @@ export interface FileRouteTypes {
     | '/admin/support'
     | '/admin/team'
     | '/admin/templates'
+    | '/admin/today'
     | '/admin/traffic'
     | '/api/customer-notifications'
     | '/api/customer-profile'
@@ -1669,6 +1693,7 @@ export interface RootRouteChildren {
   AdminOrdersRoute: typeof AdminOrdersRouteWithChildren
   AdminOverviewRoute: typeof AdminOverviewRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
+  AdminPesananRoute: typeof AdminPesananRoute
   AdminPreordersRoute: typeof AdminPreordersRoute
   AdminPrivasiRoute: typeof AdminPrivasiRoute
   AdminProvisioningRoute: typeof AdminProvisioningRoute
@@ -1679,6 +1704,7 @@ export interface RootRouteChildren {
   AdminSupportRoute: typeof AdminSupportRoute
   AdminTeamRoute: typeof AdminTeamRoute
   AdminTemplatesRoute: typeof AdminTemplatesRoute
+  AdminTodayRoute: typeof AdminTodayRoute
   AdminTrafficRoute: typeof AdminTrafficRoute
   ApiCustomerNotificationsRoute: typeof ApiCustomerNotificationsRoute
   ApiCustomerProfileRoute: typeof ApiCustomerProfileRoute
@@ -2021,6 +2047,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPaymentsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/pesanan': {
+      id: '/admin/pesanan'
+      path: '/admin/pesanan'
+      fullPath: '/admin/pesanan'
+      preLoaderRoute: typeof AdminPesananRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/preorders': {
       id: '/admin/preorders'
       path: '/admin/preorders'
@@ -2089,6 +2122,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/templates'
       fullPath: '/admin/templates'
       preLoaderRoute: typeof AdminTemplatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/today': {
+      id: '/admin/today'
+      path: '/admin/today'
+      fullPath: '/admin/today'
+      preLoaderRoute: typeof AdminTodayRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/traffic': {
@@ -2796,6 +2836,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminOrdersRoute: AdminOrdersRouteWithChildren,
   AdminOverviewRoute: AdminOverviewRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
+  AdminPesananRoute: AdminPesananRoute,
   AdminPreordersRoute: AdminPreordersRoute,
   AdminPrivasiRoute: AdminPrivasiRoute,
   AdminProvisioningRoute: AdminProvisioningRoute,
@@ -2806,6 +2847,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminSupportRoute: AdminSupportRoute,
   AdminTeamRoute: AdminTeamRoute,
   AdminTemplatesRoute: AdminTemplatesRoute,
+  AdminTodayRoute: AdminTodayRoute,
   AdminTrafficRoute: AdminTrafficRoute,
   ApiCustomerNotificationsRoute: ApiCustomerNotificationsRoute,
   ApiCustomerProfileRoute: ApiCustomerProfileRoute,
@@ -2889,3 +2931,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

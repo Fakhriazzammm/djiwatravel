@@ -6,6 +6,9 @@ import {
   Handshake,
   LayoutTemplate,
   Gauge,
+  BarChart3,
+  Globe2,
+  Package,
   LifeBuoy,
   Newspaper,
   ListChecks,
@@ -23,7 +26,8 @@ import {
 } from "lucide-react";
 
 export const adminNavigation = [
-  ["Dashboard", "/admin/dashboard", Gauge],
+  ["Hari ini", "/admin/today", Gauge],
+  ["Semua pesanan", "/admin/pesanan", Package],
   ["Customers", "/admin/customers", UsersRound],
   ["Orders", "/admin/orders", ListChecks],
   ["Payments", "/admin/payments", CreditCard],
@@ -42,13 +46,13 @@ export const adminNavigation = [
 ] as const;
 
 export const adminNavigationGroups = [
-  { label: "Ringkasan", items: [adminNavigation[0]] },
+  { label: "Ringkasan", items: [adminNavigation[0], adminNavigation[1]] },
   {
     label: "eSIM",
     items: [
       ["Pesanan eSIM", "/admin/orders", ListChecks],
       ["Katalog & Harga", "/admin/catalog", Tags],
-      adminNavigation[10],
+      adminNavigation[11],
       ["Aktivasi & Provisioning", "/admin/provisioning", ShieldCheck],
       ["Pengaturan eSIM", "/admin/settings#esim", Settings],
     ],
@@ -96,7 +100,7 @@ export const adminNavigationGroups = [
     items: [
       ["Pelanggan", "/admin/customers", UsersRound],
       ["Bantuan", "/admin/support", LifeBuoy],
-      adminNavigation[6],
+      adminNavigation[7],
     ],
   },
   {
@@ -109,14 +113,14 @@ export const adminNavigationGroups = [
   },
   {
     label: "Pemasaran",
-    items: [adminNavigation[8], ["SEO & Google", "/admin/settings#marketing", Tags]],
+    items: [adminNavigation[9], ["SEO & Google", "/admin/settings#marketing", Tags]],
   },
   {
     label: "Sistem",
     items: [
       ["Tim & Akses", "/admin/team", UserRound],
       ["Privasi", "/admin/privasi", ShieldCheck],
-      adminNavigation[13],
+      adminNavigation[14],
       ["PWA", "/admin/settings#pwa", Settings],
       ["Status Integrasi", "/admin/settings", Settings],
     ],
@@ -127,8 +131,114 @@ export function isAdminNavigationActive(pathname: string, href: string, hash = "
   const [path, anchor = ""] = href.split("#");
   return (
     (pathname === path ||
-      (path !== "/admin/dashboard" && pathname.startsWith(`${path}/`)) ||
-      (path === "/admin/dashboard" && pathname === "/admin")) &&
+      (path !== "/admin/today" && pathname.startsWith(`${path}/`)) ||
+      (path === "/admin/today" && pathname === "/admin")) &&
     hash.replace(/^#/, "") === anchor
   );
+}
+
+/**
+ * The sidebar is flat: three groups, one entry per service. `group` points at the matching
+ * adminNavigationGroups entry, whose items become that service's tab bar under the header.
+ */
+export type AdminSidebarEntry = {
+  label: string;
+  href: string;
+  icon: (typeof adminNavigation)[number][2];
+  group?: string;
+  /** Extra path prefixes that keep this entry highlighted (detail pages, legacy hubs). */
+  also?: readonly string[];
+};
+
+export const adminSidebar: readonly { label: string; items: readonly AdminSidebarEntry[] }[] = [
+  {
+    label: "Operasional",
+    items: [
+      { label: "Hari ini", href: "/admin/today", icon: Gauge, also: ["/admin"] },
+      { label: "Semua pesanan", href: "/admin/pesanan", icon: Package },
+      { label: "Analitik", href: "/admin/analytics", icon: BarChart3, also: ["/admin/traffic"] },
+      {
+        label: "Pelanggan & chat",
+        href: "/admin/customers",
+        icon: UsersRound,
+        group: "Pelanggan & Layanan",
+        also: ["/admin/customer", "/admin/support", "/admin/notifications"],
+      },
+    ],
+  },
+  {
+    label: "Layanan",
+    items: [
+      {
+        label: "eSIM",
+        href: "/admin/orders",
+        icon: ListChecks,
+        group: "eSIM",
+        also: ["/admin/catalog", "/admin/preorders", "/admin/provisioning"],
+      },
+      {
+        label: "Titip Belanja",
+        href: "/admin/shopping",
+        icon: ShoppingCart,
+        group: "Titip Belanja",
+      },
+      { label: "Kirim Barang", href: "/admin/shipping", icon: Truck, group: "Kirim Barang" },
+      { label: "Feeds", href: "/admin/feeds", icon: Newspaper, group: "Feeds" },
+      { label: "Fitur Travel", href: "/admin/templates", icon: Globe2, group: "Fitur Travel" },
+    ],
+  },
+  {
+    label: "Bisnis",
+    items: [
+      {
+        label: "Keuangan",
+        href: "/admin/payments",
+        icon: Wallet,
+        group: "Keuangan",
+        also: ["/admin/finance", "/admin/refunds"],
+      },
+      { label: "Pemasaran", href: "/admin/affiliates", icon: Handshake, group: "Pemasaran" },
+      {
+        label: "Sistem",
+        href: "/admin/settings",
+        icon: Settings,
+        group: "Sistem",
+        also: ["/admin/team", "/admin/privasi", "/admin/audit-log"],
+      },
+    ],
+  },
+];
+
+export function isSidebarEntryActive(entry: AdminSidebarEntry, pathname: string) {
+  const prefixes = [entry.href, ...(entry.also ?? [])];
+  if (entry.href === "/admin/today")
+    return pathname === "/admin" || pathname.startsWith("/admin/today");
+  return prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
+
+/** The sidebar entry owning this page; a matching tab (path + hash) wins over a bare path match. */
+export function resolveSidebarEntry(pathname: string, hash: string) {
+  const entries = adminSidebar.flatMap((g) => g.items);
+  const byTab = entries.find((e) => {
+    const group = adminNavigationGroups.find((g) => g.label === e.group);
+    return group?.items.some(
+      ([, href]) => href.includes("#") && isAdminNavigationActive(pathname, href, hash),
+    );
+  });
+  return byTab ?? entries.find((e) => isSidebarEntryActive(e, pathname));
+}
+
+/** Tab bar for the service the current page belongs to, taken from its navigation group. */
+export function adminTabsFor(pathname: string, hash: string) {
+  const entry = resolveSidebarEntry(pathname, hash);
+  const group = adminNavigationGroups.find((g) => g.label === entry?.group);
+  if (!entry || !group) return null;
+  return {
+    label: entry.label,
+    tabs: group.items.map(([label, href]) => ({
+      label,
+      href,
+      active: isAdminNavigationActive(pathname, href, hash),
+    })),
+  };
 }
