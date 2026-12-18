@@ -43,6 +43,57 @@ function htmlEscape(value: string) {
   });
 }
 
+/** Inserts one idempotent transactional email into the outbox; true when newly queued. */
+async function queueOrderEmail(input: {
+  orderId: string;
+  eventKey: string;
+  email: string;
+  state: PreorderEmailState;
+  publicOrderCode: string;
+  href: string;
+}) {
+  const email = buildPreorderEmail({
+    state: input.state,
+    publicOrderCode: input.publicOrderCode,
+    href: input.href,
+  });
+  const queued = await pool.query(
+    `insert into public.travel_email_outbox
+       (idempotency_key, order_id, recipient_email, subject, html_body, text_body)
+     values ($1, $2::uuid, $3, $4, $5, $6)
+     on conflict (idempotency_key) do nothing returning id`,
+    [input.eventKey, input.orderId, input.email.trim(), email.subject, email.html, email.text],
+  );
+  return queued.rowCount === 1;
+}
+
+/** Queues the "eSIM ready" email for an instant (non-preorder) order once provisioning completes. */
+export async function queueEsimReadyEmail(orderId: string) {
+  const result = await pool.query(
+    `select o.public_order_code, o.customer_auth_subject,
+            coalesce(access.email, payment.email, profile.email) as email
+       from public.customer_orders o
+       left join public.guest_order_access access on access.order_id = o.id
+       left join public.customer_order_payment_details payment on payment.order_id = o.id
+       left join public.customer_profiles profile on profile.auth_user_id = o.customer_auth_subject
+      where o.id = $1::uuid
+      limit 1`,
+    [orderId],
+  );
+  const order = result.rows[0] as
+    | { public_order_code?: string; customer_auth_subject?: string | null; email?: string | null }
+    | undefined;
+  if (!order?.email?.trim()) return false;
+  return queueOrderEmail({
+    orderId,
+    eventKey: `esim_ready_email:${orderId}`,
+    email: order.email,
+    state: "ready",
+    publicOrderCode: String(order.public_order_code ?? ""),
+    href: `${APP_ORIGIN}${order.customer_auth_subject ? `/my-esim/${orderId}` : "/order-status"}`,
+  });
+}
+
 /** Queues an idempotent email and in-app member notification for a preorder state transition. */
 export async function notifyPreorderOrder(orderId: string, state: PreorderEmailState) {
   const result = await pool.query(
@@ -68,19 +119,14 @@ export async function notifyPreorderOrder(orderId: string, state: PreorderEmailS
   const eventKey = `preorder:${state}:${orderId}`;
   let emailQueued = false;
   if (typeof order.email === "string" && order.email.trim()) {
-    const email = buildPreorderEmail({
+    emailQueued = await queueOrderEmail({
+      orderId,
+      eventKey,
+      email: order.email,
       state,
       publicOrderCode,
       href: `${APP_ORIGIN}${order.customer_auth_subject ? memberOrderHref : guestOrderHref}`,
     });
-    const queued = await pool.query(
-      `insert into public.travel_email_outbox
-         (idempotency_key, order_id, recipient_email, subject, html_body, text_body)
-       values ($1, $2::uuid, $3, $4, $5, $6)
-       on conflict (idempotency_key) do nothing returning id`,
-      [eventKey, orderId, order.email.trim(), email.subject, email.html, email.text],
-    );
-    emailQueued = queued.rowCount === 1;
   }
 
   let notificationQueued = false;

@@ -184,6 +184,14 @@ export async function refreshTravelOrderProvisioning(
       .then(({ notifyPreorderOrder }) => notifyPreorderOrder(orderId, "ready"))
       .catch(() => undefined);
   }
+  if (readyRow && readyRow.fulfillment_mode !== "preorder") {
+    // Idempotent per order and best effort: a mail failure must never undo provisioning.
+    void import("./preorder-notifications.server")
+      .then(({ queueEsimReadyEmail }) => queueEsimReadyEmail(orderId))
+      .catch((error) =>
+        console.warn("[travel] ready email skipped", error instanceof Error ? error.message : ""),
+      );
+  }
   // The activation window is provider truth, so keep it on every run — an order that is already
   // READY is skipped by the transition above and would otherwise never learn its expiry.
   if (expiresAtIso) {
