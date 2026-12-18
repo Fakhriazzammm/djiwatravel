@@ -17,6 +17,7 @@ import {
 } from "@/lib/admin-display";
 import { AdminPageState, AdminShell, SectionHeading, StatusPill } from "@/components/admin-shell";
 import { AdminEsimSharePanel } from "@/components/admin-esim-share-panel";
+import { AdminEsimQrPanel } from "@/components/admin-esim-qr-panel";
 
 export const Route = createFileRoute("/admin/orders/$id")({
   beforeLoad: () => requireAdmin(),
@@ -226,6 +227,7 @@ function AdminOrderDetail() {
           )}
         </article>
       </div>
+      <AdminEsimQrPanel orderId={id} />
       <AdminEsimSharePanel orderId={id} initial={share} />
       <section className="mt-4 rounded-2xl border border-border bg-surface p-5">
         <SectionHeading title="Order items" detail="Snapshot harga dan paket dari order." />

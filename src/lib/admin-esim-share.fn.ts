@@ -46,3 +46,13 @@ export const revokeAdminEsimShare = createServerFn({ method: "POST" })
     const { revokeAdminEsimShareHandler } = await import("./esim-share.server");
     return revokeAdminEsimShareHandler({ data });
   });
+
+export const revealAdminEsimQr = createServerFn({ method: "POST" })
+  .validator(async (data: unknown) => {
+    const { adminEsimQrInput } = await import("./admin-esim-qr.server");
+    return adminEsimQrInput(data);
+  })
+  .handler(async ({ data }) => {
+    const { revealAdminEsimQrHandler } = await import("./admin-esim-qr.server");
+    return revealAdminEsimQrHandler({ data });
+  });
