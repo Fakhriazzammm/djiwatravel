@@ -13,7 +13,13 @@ import {
   spend,
   timeline,
 } from "@/lib/admin-customer-insight";
-import { AdminShell, AdminSurface, SectionHeading, StatusPill } from "@/components/admin-shell";
+import {
+  AdminShell,
+  AdminStatStrip,
+  AdminSurface,
+  SectionHeading,
+  StatusPill,
+} from "@/components/admin-shell";
 import { requireAdmin } from "@/lib/admin-guard";
 import { getAdminCustomerDetail } from "@/lib/admin-customers.fn";
 import { formatAdminDateTime } from "@/lib/admin-display";
@@ -139,16 +145,6 @@ function ScoreRing({ score }: { score: number }) {
         </text>
       </svg>
       <span className={MONO}>skor aktivasi</span>
-    </div>
-  );
-}
-
-function Kpi({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
-  return (
-    <div className="px-3 py-2.5 transition-colors hover:bg-secondary/40">
-      <p className={MONO}>{label}</p>
-      <p className="text-lg font-semibold tabular-nums leading-tight">{children}</p>
-      {hint && <p className="truncate text-[11px] text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -319,27 +315,40 @@ function AdminCustomerDetail() {
           </AdminSurface>
         </Reveal>
 
-        <Reveal className="grid grid-cols-2 divide-border border border-border bg-card sm:grid-cols-4 sm:divide-x [&>div]:border-b [&>div]:border-border sm:[&>div]:border-b-0">
-          <Kpi label="Total belanja" hint={`${money$.paidOrders} transaksi dibayar`}>
-            {compact(money$.total)}
-          </Kpi>
-          <Kpi label="Rata-rata transaksi" hint="dari yang dibayar">
-            {aov ? compact(aov) : "—"}
-          </Kpi>
-          <Kpi
-            label="Fitur dicoba"
-            hint={
-              features
-                .filter((f) => f.count > 0)
-                .map((f) => f.label)
-                .join(", ") || "belum ada"
-            }
-          >
-            <CountUp value={triedCount} /> / {features.length}
-          </Kpi>
-          <Kpi label="Total aktivitas" hint="semua jenis">
-            <CountUp value={events.length} />
-          </Kpi>
+        <Reveal>
+          <AdminStatStrip
+            columns={4}
+            items={[
+              {
+                label: "Total belanja",
+                value: compact(money$.total),
+                detail: `${money$.paidOrders} transaksi dibayar`,
+              },
+              {
+                label: "Rata-rata transaksi",
+                value: aov ? compact(aov) : "—",
+                detail: "dari yang dibayar",
+              },
+              {
+                label: "Fitur dicoba",
+                value: (
+                  <>
+                    <CountUp value={triedCount} /> / {features.length}
+                  </>
+                ),
+                detail:
+                  features
+                    .filter((f) => f.count > 0)
+                    .map((f) => f.label)
+                    .join(", ") || "belum ada",
+              },
+              {
+                label: "Total aktivitas",
+                value: <CountUp value={events.length} />,
+                detail: "semua jenis",
+              },
+            ]}
+          />
         </Reveal>
 
         <section aria-label="Kesehatan akun">
@@ -369,7 +378,7 @@ function AdminCustomerDetail() {
         <div
           role="tablist"
           aria-label="Bagian detail"
-          className="flex overflow-x-auto border border-border bg-card [scrollbar-width:none]"
+          className="flex gap-1 overflow-x-auto rounded-2xl border border-border/70 bg-surface p-1 [scrollbar-width:none]"
         >
           {DETAIL_TABS.map((t) => (
             <Link
@@ -380,7 +389,7 @@ function AdminCustomerDetail() {
               params={{ id: customer.id }}
               search={{ tab: t.id }}
               replace
-              className={`shrink-0 px-4 py-2.5 text-sm transition-colors ${tab === t.id ? "bg-foreground font-semibold text-background" : "hover:bg-secondary"}`}
+              className={`shrink-0 rounded-xl px-4 py-2 text-[13px] transition-colors ${tab === t.id ? "bg-foreground font-semibold text-background" : "hover:bg-secondary"}`}
             >
               {t.label}
             </Link>
@@ -441,7 +450,7 @@ function AdminCustomerDetail() {
                           <span>{label}</span>
                           <b className="tabular-nums">{idr(value as number)}</b>
                         </div>
-                        <div className="mt-1 h-1.5 bg-secondary">
+                        <div className="mt-1 h-1.5 rounded-full bg-secondary">
                           <GrowBar
                             percent={money$.total ? ((value as number) / money$.total) * 100 : 0}
                             className="h-1.5 bg-[#1d4ed8]"
@@ -506,7 +515,7 @@ function AdminCustomerDetail() {
                       <span>{f.label}</span>
                       <b className="tabular-nums">{f.count}</b>
                     </div>
-                    <div className="mt-1 h-1.5 bg-secondary">
+                    <div className="mt-1 h-1.5 rounded-full bg-secondary">
                       <GrowBar
                         percent={(f.count / maxFeature) * 100}
                         className="h-1.5 bg-[#7c3aed]"

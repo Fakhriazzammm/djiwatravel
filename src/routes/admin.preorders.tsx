@@ -3,6 +3,7 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import {
   AdminShell,
+  AdminStatStrip,
   AdminSurface,
   ProviderPill,
   SectionHeading,
@@ -10,7 +11,11 @@ import {
 } from "@/components/admin-shell";
 import { requireAdmin } from "@/lib/admin-guard";
 import { formatAdminDateTime, humanizeAdminStatus } from "@/lib/admin-display";
-import { readAdminPreorders, runAdminPreorderAction, startAdminWalletTopUp } from "@/lib/admin-preorders.fn";
+import {
+  readAdminPreorders,
+  runAdminPreorderAction,
+  startAdminWalletTopUp,
+} from "@/lib/admin-preorders.fn";
 
 export const Route = createFileRoute("/admin/preorders")({
   beforeLoad: () => requireAdmin(),
@@ -41,7 +46,10 @@ function AdminPreorders() {
     try {
       const { checkoutUrl } = await startAdminWalletTopUp({ data: { amountUsd } });
       window.open(checkoutUrl, "_blank", "noopener,noreferrer");
-      setNotice({ error: false, text: "Checkout pembayaran dibuka. Saldo bertambah setelah bayar." });
+      setNotice({
+        error: false,
+        text: "Checkout pembayaran dibuka. Saldo bertambah setelah bayar.",
+      });
     } catch (error) {
       setNotice({
         error: true,
@@ -95,7 +103,7 @@ function AdminPreorders() {
       subtitle="Pesanan berbayar yang menunggu saldo provider atau tindak lanjut Admin."
     >
       <div className="space-y-3">
-        <AdminSurface className="p-3">
+        <AdminSurface className="p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <SectionHeading
               title={`Saldo ${data.providerLabel}`}
@@ -134,44 +142,38 @@ function AdminPreorders() {
               </button>
             </div>
           ) : null}
-          <div className="mt-3 grid gap-2 sm:grid-cols-3">
-            <div className="rounded-xl bg-secondary p-3">
-              <p className="text-[11px] text-muted-foreground">Saldo tersedia</p>
-              <p className="mt-1 text-base font-semibold">{usd(data.balance.units)}</p>
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                {data.balance.capturedAt
+          <AdminStatStrip
+            className="mt-3"
+            items={[
+              {
+                label: "Saldo tersedia",
+                value: usd(data.balance.units),
+                detail: data.balance.capturedAt
                   ? formatAdminDateTime(data.balance.capturedAt)
-                  : "Pembacaan gagal"}
-              </p>
-            </div>
-            <div className="rounded-xl bg-secondary p-3">
-              <p className="text-[11px] text-muted-foreground">Kebutuhan antrean otomatis</p>
-              <p className="mt-1 text-base font-semibold">
-                {usd(data.queueSummary.providerCostUnits)}
-              </p>
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                Kekurangan untuk seluruh antrean: {usd(data.queueSummary.shortfallUnits)}
-              </p>
-            </div>
-            <div className="rounded-xl bg-secondary p-3">
-              <p className="text-[11px] text-muted-foreground">Antrean aktif / review Admin</p>
-              <p className="mt-1 text-base font-semibold">
-                {data.queueSummary.count} / {data.queueSummary.reviewCount}
-              </p>
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                Provider refresh: {data.balance.source} · Email{" "}
-                {data.email.configured ? "terhubung" : "belum dikonfigurasi"} ·{" "}
-                {data.email.undeliveredCount} menunggu.
-              </p>
-              {data.email.configured && (
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  {data.email.webhookConfigured
-                    ? `Email 30 hari: ${data.email.delivery["delivered"] ?? 0} sampai · ${data.email.delivery["bounced"] ?? 0} bounce · ${data.email.delivery["complained"] ?? 0} spam · ${data.email.delivery["unknown"] ?? 0} belum ada kabar`
-                    : "Pelacakan hasil kirim (bounce, spam) belum aktif: pasang HELIPOD_EMAIL_WEBHOOK_SECRET."}
-                </p>
-              )}
-            </div>
-          </div>
+                  : "Pembacaan gagal",
+                tone: data.balance.known ? "neutral" : "danger",
+              },
+              {
+                label: "Kebutuhan antrean otomatis",
+                value: usd(data.queueSummary.providerCostUnits),
+                detail: `Kekurangan untuk seluruh antrean: ${usd(data.queueSummary.shortfallUnits)}`,
+                tone: data.queueSummary.shortfallUnits ? "warn" : "neutral",
+              },
+              {
+                label: "Antrean aktif / review Admin",
+                value: `${data.queueSummary.count} / ${data.queueSummary.reviewCount}`,
+                detail: `Provider refresh: ${data.balance.source} · Email ${data.email.configured ? "terhubung" : "belum dikonfigurasi"} · ${data.email.undeliveredCount} menunggu.`,
+                tone: data.queueSummary.reviewCount ? "warn" : "neutral",
+              },
+            ]}
+          />
+          {data.email.configured && (
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              {data.email.webhookConfigured
+                ? `Email 30 hari: ${data.email.delivery["delivered"] ?? 0} sampai · ${data.email.delivery["bounced"] ?? 0} bounce · ${data.email.delivery["complained"] ?? 0} spam · ${data.email.delivery["unknown"] ?? 0} belum ada kabar`
+                : "Pelacakan hasil kirim (bounce, spam) belum aktif: pasang HELIPOD_EMAIL_WEBHOOK_SECRET."}
+            </p>
+          )}
         </AdminSurface>
 
         {!data.email.configured && (
@@ -197,7 +199,7 @@ function AdminPreorders() {
           </p>
         )}
 
-        <AdminSurface className="p-3">
+        <AdminSurface className="p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <SectionHeading
               title="Pesanan menunggu"
@@ -223,7 +225,10 @@ function AdminPreorders() {
                 const action = row.providerOrderNo ? "check_provider" : "buy";
                 const isBusy = busy === row.id;
                 return (
-                  <article key={row.id} className="rounded-xl bg-secondary p-3">
+                  <article
+                    key={row.id}
+                    className="rounded-xl border border-border/70 bg-surface p-3"
+                  >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
                         <Link

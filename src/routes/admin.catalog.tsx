@@ -18,7 +18,13 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { z } from "zod";
 
-import { AdminShell, AdminSurface, SectionHeading, StatusPill } from "@/components/admin-shell";
+import {
+  AdminShell,
+  AdminStatStrip,
+  AdminSurface,
+  SectionHeading,
+  StatusPill,
+} from "@/components/admin-shell";
 import { AdminPendingScreen } from "@/components/admin-loading";
 import { FixedLayer } from "@/components/motion-primitives";
 import { useTypingPlaceholder } from "@/hooks/use-typing-placeholder";
@@ -335,60 +341,54 @@ function AdminCatalogPage() {
   return (
     <AdminShell title="Katalog & Pricing" subtitle="Monitor katalog provider, saldo, dan profit">
       <div className={`space-y-2 ${editorOpen ? "pb-32" : ""}`}>
-        {/* KPI strip — one screen, no cards maze */}
-        <AdminSurface className="p-2.5">
-          <div className="-mx-1 flex snap-x gap-1.5 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-y-2 sm:divide-border sm:px-0 sm:pb-0 lg:grid-cols-5 lg:divide-x">
-            <Kpi
-              label="Saldo provider"
-              value={usd(balance.usd)}
-              detail={balance.idrReference === null ? "belum terbaca" : idr(balance.idrReference)}
-              tone={
+        <AdminStatStrip
+          columns={5}
+          items={[
+            {
+              label: "Saldo provider",
+              value: usd(balance.usd),
+              detail: balance.idrReference === null ? "belum terbaca" : idr(balance.idrReference),
+              tone:
                 balance.state === "ok"
                   ? balance.usd !== null && balance.usd < 5
                     ? "warn"
                     : "good"
-                  : "warn"
-              }
-            />
-            <Kpi
-              label="Plafon per paket"
-              value={
+                  : "warn",
+            },
+            {
+              label: "Plafon per paket",
+              value:
                 balance.sellableCeilingUsd === null
                   ? "—"
-                  : `US$${balance.sellableCeilingUsd.toFixed(2)}`
-              }
-              detail={
+                  : `US$${balance.sellableCeilingUsd.toFixed(2)}`,
+              detail:
                 balance.sellableCeilingUsd === null
                   ? "saldo belum terbaca"
-                  : idr(balance.sellableCeilingUsd * balance.fxRateIdr)
-              }
-            />
-            <Kpi
-              label="Paket"
-              value={String(kpi.totalPackages)}
-              detail={`${kpi.filteredPackages} setelah filter`}
-            />
-            <Kpi
-              label="Melebihi saldo"
-              value={String(kpi.unaffordableCount)}
-              detail={
+                  : idr(balance.sellableCeilingUsd * balance.fxRateIdr),
+            },
+            {
+              label: "Paket",
+              value: String(kpi.totalPackages),
+              detail: `${kpi.filteredPackages} setelah filter`,
+            },
+            {
+              label: "Melebihi saldo",
+              value: String(kpi.unaffordableCount),
+              detail:
                 kpi.unknownBalanceCount > 0
                   ? `${kpi.unknownBalanceCount} belum pasti`
-                  : "verdict saldo aktif"
-              }
-              tone={kpi.unaffordableCount > 0 ? "warn" : "good"}
-            />
-            <Kpi
-              label="Profit aktif"
-              value={`${ruleSummary.globalPercent ?? data.defaults.markupPercent}%`}
-              detail={
-                ruleSummary.globalFixedIdr
-                  ? `+ ${idr(ruleSummary.globalFixedIdr)} · ${ruleSummary.countryCount} negara · ${ruleSummary.packageCount} paket`
-                  : `${ruleSummary.countryCount} negara · ${ruleSummary.packageCount} paket`
-              }
-            />
-          </div>
-        </AdminSurface>
+                  : "verdict saldo aktif",
+              tone: kpi.unaffordableCount > 0 ? "warn" : "good",
+            },
+            {
+              label: "Profit aktif",
+              value: `${ruleSummary.globalPercent ?? data.defaults.markupPercent}%`,
+              detail: ruleSummary.globalFixedIdr
+                ? `+ ${idr(ruleSummary.globalFixedIdr)} · ${ruleSummary.countryCount} negara · ${ruleSummary.packageCount} paket`
+                : `${ruleSummary.countryCount} negara · ${ruleSummary.packageCount} paket`,
+            },
+          ]}
+        />
 
         {/* Toolbar */}
         <div className="flex flex-wrap items-center gap-1.5">
@@ -420,7 +420,7 @@ function AdminCatalogPage() {
           <button
             type="button"
             onClick={() => navigate({ q: qDraft, page: 1 })}
-            className="hidden hidden min-h-11 rounded-xl border border-border bg-surface px-3 text-[13px] font-semibold shadow-sm sm:block"
+            className="hidden min-h-11 rounded-xl border border-border bg-surface px-3 text-[13px] font-semibold shadow-sm sm:block"
           >
             Cari
           </button>
@@ -1323,30 +1323,6 @@ function AdminCatalogPage() {
         </FixedLayer>
       )}
     </AdminShell>
-  );
-}
-
-function Kpi({
-  label,
-  value,
-  detail,
-  tone = "neutral",
-}: {
-  label: string;
-  value: string;
-  detail?: string;
-  tone?: "neutral" | "good" | "warn";
-}) {
-  return (
-    <div className="shrink-0 snap-start px-2 py-0.5 sm:min-w-0 sm:px-2.5 sm:py-1">
-      <p className="text-[11px] text-muted-foreground">{label}</p>
-      <p
-        className={`text-base font-semibold tabular-nums tracking-tight ${tone === "warn" ? "text-[#9a6100]" : tone === "good" ? "text-success" : ""}`}
-      >
-        {value}
-      </p>
-      {detail && <p className="truncate text-[11px] text-muted-foreground">{detail}</p>}
-    </div>
   );
 }
 

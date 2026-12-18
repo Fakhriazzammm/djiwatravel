@@ -2,7 +2,7 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
-import { AdminShell } from "@/components/admin-shell";
+import { AdminShell, AdminSurface } from "@/components/admin-shell";
 import {
   AlertsStrip,
   DestinationsPanel,
@@ -48,14 +48,17 @@ function AdminAnalytics() {
       subtitle="Pengguna, funnel, pendapatan, dan destinasi dari data yang sudah ada"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <nav className="inline-flex flex-wrap border border-border" aria-label="Bagian analitik">
+        <nav
+          className="flex flex-wrap gap-1 rounded-xl border border-border/70 bg-surface p-1"
+          aria-label="Bagian analitik"
+        >
           {INSIGHT_TABS.map((t) => (
             <Link
               key={t}
               to="/admin/analytics"
               search={{ tab: t, range, from, to }}
               aria-current={t === tab ? "page" : undefined}
-              className={`min-h-9 px-3 py-2 text-[12px] font-semibold ${t === tab ? "bg-foreground text-background" : "hover:bg-secondary"}`}
+              className={`min-h-9 rounded-lg px-3 py-2 text-xs font-semibold ${t === tab ? "bg-brand-red-soft text-brand-red" : "text-muted-foreground hover:bg-secondary"}`}
             >
               {INSIGHT_TAB_LABEL[t]}
             </Link>
@@ -75,24 +78,26 @@ function AdminAnalytics() {
                 setRefreshing(false);
               }
             }}
-            className="inline-flex min-h-9 min-w-9 items-center justify-center border border-border hover:bg-secondary disabled:opacity-60"
+            className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border border-border bg-surface text-muted-foreground hover:bg-secondary disabled:opacity-60"
           >
             <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
           </button>
         </div>
       </div>
-      <p className="mb-3 text-[10.5px] text-muted-foreground">
-        {data.window.label} (
-        {data.window.fromDay === data.window.toDay
-          ? data.window.fromDay
-          : `${data.window.fromDay} s/d ${data.window.toDay}`}
-        ) dibandingkan dengan periode sebelumnya yang sama panjang. Diperbarui{" "}
-        {new Date(data.updatedAt).toLocaleTimeString("id-ID", {
-          hour: "2-digit",
-          minute: "2-digit",
-        })}{" "}
-        WIB.
-      </p>
+      <AdminSurface className="mb-3 px-4 py-2.5">
+        <p className="text-xs text-muted-foreground">
+          {data.window.label} (
+          {data.window.fromDay === data.window.toDay
+            ? data.window.fromDay
+            : `${data.window.fromDay} s/d ${data.window.toDay}`}
+          ) dibandingkan dengan periode sebelumnya yang sama panjang. Diperbarui{" "}
+          {new Date(data.updatedAt).toLocaleTimeString("id-ID", {
+            hour: "2-digit",
+            minute: "2-digit",
+          })}{" "}
+          WIB.
+        </p>
+      </AdminSurface>
       <AlertsStrip alerts={data.alerts} />
       {tab === "pengguna" && <UsersPanel result={data.users} />}
       {tab === "funnel" && <FunnelPanel result={data.funnel} />}
