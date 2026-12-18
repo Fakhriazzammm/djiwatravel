@@ -612,7 +612,7 @@ function AdminCatalogPage() {
         </div>
 
         {/* Desktop table (one screen: only this body scrolls) */}
-        <AdminSurface className="hidden overflow-hidden p-0 md:block">
+        <AdminSurface className="hidden overflow-hidden p-0 lg:block">
           <div className="max-h-[calc(100vh-19rem)] overflow-auto">
             <table className="w-full border-collapse text-[12.5px]">
               <thead className="sticky top-0 z-10 bg-secondary text-left text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -826,7 +826,7 @@ function AdminCatalogPage() {
         </AdminSurface>
 
         {/* Mobile list: price and profit are editable in place, the rest of the row opens the sheet */}
-        <div className="md:hidden">
+        <div className="lg:hidden">
           <AdminSurface className="max-h-[calc(100dvh-13rem)] divide-y divide-border overflow-auto p-0">
             {slice.rows.map((row) => (
               <div
