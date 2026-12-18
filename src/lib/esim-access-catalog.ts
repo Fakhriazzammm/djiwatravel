@@ -31,7 +31,7 @@ type EsimAccessPackageQuery = {
 };
 
 export type ResellerCatalogPackage = {
-  provider: "esimaccess" | "triposim";
+  provider: "esimaccess" | "triposim" | "iak";
   packageCode: string;
   slug: string;
   name: string;

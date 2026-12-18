@@ -4,6 +4,7 @@ import { db, pool } from "@/db/client.server";
 import { orderEsimAccessProfilesServer } from "./esim-access";
 import { fetchProviderPriceUnits, providerForPackageCode } from "./esim-provider";
 import { TRIPO_UNITS_PER_CENT, placeTripoOrder } from "./triposim";
+import { placeIakOrder } from "./iak";
 import { getBalanceSnapshot } from "./sellability.server";
 
 type OrderItem = {
@@ -45,6 +46,18 @@ async function orderViaTriposim(
     success: true,
     obj: { orderNo: order.id, status: String(order.status ?? "completed") },
   };
+}
+
+/** Places the IAK order (via Djiwa Tentram) and answers in the provider-response shape the worker reads. */
+async function orderViaIak(
+  transactionId: string,
+  item: { packageCode: string },
+): Promise<ProviderResponse> {
+  const order = await placeIakOrder({ productCode: item.packageCode, transactionId });
+  if (order.status === "failed") {
+    return { success: false, errorCode: "IAK_FAILED", errorMsg: order.message || "IAK order failed" };
+  }
+  return { success: true, obj: { orderNo: order.refId, status: order.status.toUpperCase() } };
 }
 
 function providerResult(response: ProviderResponse) {
@@ -189,7 +202,8 @@ async function provisionSettledTravelOrderUnlocked(
   if (items.some((item) => providerForPackageCode(item.provider_package_code) !== provider)) {
     throw new Error("order_mixed_providers");
   }
-  if (provider === "triposim" && items.length !== 1) throw new Error("triposim_single_item_only");
+  if (provider !== "esimaccess" && items.length !== 1) throw new Error("single_item_provider_only");
+  if (provider === "iak" && Number(items[0]!.quantity) !== 1) throw new Error("iak_single_quantity_only");
   const livePrices = await fetchProviderPriceUnits(items.map((item) => item.provider_package_code));
   const packageInfoList = items.map((item) => {
     const snapshot = item.package_snapshot ?? {};
@@ -255,7 +269,9 @@ async function provisionSettledTravelOrderUnlocked(
     const response = (
       provider === "triposim"
         ? await orderViaTriposim(transactionId, packageInfoList[0]!)
-        : await orderEsimAccessProfilesServer({ transactionId, packageInfoList })
+        : provider === "iak"
+          ? await orderViaIak(transactionId, packageInfoList[0]!)
+          : await orderEsimAccessProfilesServer({ transactionId, packageInfoList })
     ) as ProviderResponse;
     // The provider answers with `errorCode: null` on success, so only an explicit non-zero code
     // (or success: false) is a real failure. Reading `null` as an error discarded orders that the
@@ -277,7 +293,7 @@ async function provisionSettledTravelOrderUnlocked(
     await db.execute(
       sql`update public.esim_provisioning_orders set provider_order_no = ${mapped.providerOrderNo}, provider_status = ${mapped.providerStatus}, last_provider_response = ${JSON.stringify(response)}::jsonb, lease_owner = null, lease_expires_at = null, updated_at = now() where order_id = ${orderId}::uuid and lease_owner = ${leaseOwner}`,
     );
-    if (provider === "triposim") {
+    if (provider === "triposim" || provider === "iak") {
       // TripoSIM answers with the eSIM already issued: store it now so the customer sees it at once.
       // A failure here is not fatal; the scheduled sync reads the same order again.
       await import("./esim-provisioning-refresh.server")

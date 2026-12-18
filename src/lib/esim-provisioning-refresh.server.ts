@@ -2,7 +2,8 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db/client.server";
 import { queryEsimAccessProfilesServer } from "./esim-access";
 import { fetchTripoOrder } from "./triposim";
-import { tripoEsimToProfileRecord } from "./esim-provider";
+import { fetchIakOrder } from "./iak";
+import { iakOrderToProfileRecord, tripoEsimToProfileRecord } from "./esim-provider";
 import { protectProviderProfile } from "./esim-profile-protection";
 import { mapProviderStatus } from "./esim-access-webhooks";
 
@@ -71,7 +72,10 @@ export async function refreshTravelOrderProvisioning(
   );
   const provisioning = provisioningRows.rows[0] as
     { id?: string; provider?: string | null; provider_order_no?: string | null } | undefined;
-  const provider = provisioning?.provider === "triposim" ? "triposim" : "esimaccess";
+  const provider =
+    provisioning?.provider === "triposim" || provisioning?.provider === "iak"
+      ? provisioning.provider
+      : "esimaccess";
   const provisioningOrderId = String(provisioning?.id ?? "");
   const providerOrderNo = String(provisioning?.provider_order_no ?? "");
   if (!provisioningOrderId || !providerOrderNo)
@@ -84,10 +88,27 @@ export async function refreshTravelOrderProvisioning(
   if (alreadyInstallable && !options.force) return { status: "READY", installable: true };
 
   // TripoSIM issues the eSIM synchronously, so its order already carries the profile and usage.
-  const records =
-    provider === "triposim"
-      ? ((await fetchTripoOrder(providerOrderNo)).esims ?? []).map(tripoEsimToProfileRecord)
-      : firstProviderRecordList(await queryEsimAccessProfilesServer({ orderNo: providerOrderNo }));
+  let records: ProviderRecord[];
+  if (provider === "iak") {
+    const order = await fetchIakOrder(providerOrderNo);
+    if (order.status === "failed" && !order.notFound) {
+      // IAK refused or refunded the order: let the normal failure path (and a retry, which gets a
+      // fresh ref_id) take over instead of polling a dead order forever.
+      await db.execute(
+        sql`update public.esim_provisioning_orders set status = 'FAILED', provider_status = 'FAILED', last_provisioning_error = ${`iak_order_failed:${order.message}`.slice(0, 500)}, updated_at = now() where id = ${provisioningOrderId}::uuid and status <> 'READY'`,
+      );
+      await db.execute(
+        sql`update public.customer_orders set status = 'PROVISIONING_FAILED', updated_at = now() where id = ${orderId}::uuid and status = 'PROVISIONING'`,
+      );
+      return { status: "FAILED", installable: alreadyInstallable };
+    }
+    const record = iakOrderToProfileRecord(order);
+    records = record ? [record] : [];
+  } else if (provider === "triposim") {
+    records = ((await fetchTripoOrder(providerOrderNo)).esims ?? []).map(tripoEsimToProfileRecord);
+  } else {
+    records = firstProviderRecordList(await queryEsimAccessProfilesServer({ orderNo: providerOrderNo }));
+  }
   if (records.length === 0)
     return { status: alreadyInstallable ? "READY" : "PENDING", installable: alreadyInstallable };
 

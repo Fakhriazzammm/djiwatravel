@@ -26,7 +26,7 @@ export type AdminPreorderRow = {
   preorderStatus: string;
   packageCode: string;
   packageName: string;
-  provider: "esimaccess" | "triposim";
+  provider: "esimaccess" | "triposim" | "iak";
   quantity: number;
   amountIdr: number;
   paidAt: string | null;

@@ -15,6 +15,14 @@ import {
   type TripoEsim,
   type TripoPackage,
 } from "./triposim";
+import {
+  fetchIakBalance,
+  fetchIakPackage,
+  fetchIakPackages,
+  isIakPackageCode,
+  iakUnitsFromIdr,
+  type IakOrder,
+} from "./iak";
 
 /**
  * Provider boundary. `ESIM_PROVIDER` only chooses what the catalogue lists for NEW sales; every
@@ -22,21 +30,24 @@ import {
  * the order (TripoSIM ids are UUIDs, eSIM Access codes never are). Old eSIMs, old preorders and
  * old retail URLs therefore keep working after the switch.
  */
-export type EsimProviderName = "esimaccess" | "triposim";
+export type EsimProviderName = "esimaccess" | "triposim" | "iak";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function activeEsimProvider(): EsimProviderName {
-  return process.env["ESIM_PROVIDER"]?.trim().toLowerCase() === "triposim" ? "triposim" : "esimaccess";
+  const configured = process.env["ESIM_PROVIDER"]?.trim().toLowerCase();
+  return configured === "triposim" || configured === "iak" ? configured : "esimaccess";
 }
 
 export function providerForPackageCode(packageCode: string): EsimProviderName {
+  if (isIakPackageCode(packageCode)) return "iak";
   return UUID_RE.test(packageCode.trim()) ? "triposim" : "esimaccess";
 }
 
 export const PROVIDER_LABEL: Record<EsimProviderName, string> = {
   esimaccess: "eSIM Access",
   triposim: "TripoSIM",
+  iak: "IAK",
 };
 
 const BYTES_PER_MB = 1024 * 1024;
@@ -129,6 +140,13 @@ async function loadTripoPackageList(query: {
 export const queryProviderPackages = createServerFn({ method: "POST" })
   .validator(esimAccessQuerySchema)
   .handler(async ({ data }) => {
+    const owner = data.packageCode !== undefined ? providerForPackageCode(data.packageCode) : null;
+    if (owner === "iak" || (owner === null && activeEsimProvider() === "iak")) {
+      const list = data.packageCode
+        ? [await fetchIakPackage(data.packageCode)].filter((pkg) => pkg !== null)
+        : await fetchIakPackages(data.locationCode ? { country: data.locationCode } : {});
+      return { obj: { packageList: list } };
+    }
     const wantsTripo =
       activeEsimProvider() === "triposim" ||
       (data.packageCode !== undefined && providerForPackageCode(data.packageCode) === "triposim");
@@ -145,6 +163,14 @@ export async function fetchProviderPriceUnits(
   const prices: Record<string, number> = {};
   const legacy = codes.filter((code) => providerForPackageCode(code) === "esimaccess");
   if (legacy.length > 0) Object.assign(prices, await fetchEsimAccessPackagePrices(legacy));
+  for (const code of codes.filter((value) => providerForPackageCode(value) === "iak")) {
+    try {
+      const pkg = await fetchIakPackage(code);
+      if (pkg && pkg.price > 0) prices[code] = pkg.price;
+    } catch {
+      // Keep the stored price when IAK's live price cannot be read.
+    }
+  }
   for (const code of codes.filter((value) => providerForPackageCode(value) === "triposim")) {
     try {
       const pkg = await fetchTripoPackage(code);
@@ -162,6 +188,17 @@ export async function fetchProviderBalance(
 ): Promise<ProviderBalance & { provider: EsimProviderName }> {
   if (provider === "esimaccess") {
     return { ...(await fetchEsimAccessBalanceServer()), provider };
+  }
+  if (provider === "iak") {
+    const { balanceIdr } = await fetchIakBalance();
+    return {
+      provider,
+      balanceUnits: iakUnitsFromIdr(balanceIdr),
+      usd: balanceIdr / RESELLER_CONFIG.usdToIdr,
+      idrReference: balanceIdr,
+      fxRateIdr: RESELLER_CONFIG.usdToIdr,
+      fetchedAt: new Date().toISOString(),
+    };
   }
   const { balanceCents } = await fetchTripoBalance();
   const usd = balanceCents / 100;
@@ -199,5 +236,21 @@ export function tripoEsimToProfileRecord(esim: TripoEsim): Record<string, unknow
     ...(esim.activated_at ? { activatedTime: esim.activated_at } : {}),
     ...(Number.isFinite(totalMb) && totalMb > 0 ? { totalVolume: toBytes(totalMb) } : {}),
     ...(Number.isFinite(usedMb) ? { orderUsage: toBytes(usedMb) } : {}),
+  };
+}
+
+/**
+ * An IAK order as a profile record. IAK returns only the LPA activation string (no ICCID and no
+ * usage), so the profile is keyed by a stable synthetic id and carries no usage figures.
+ */
+export function iakOrderToProfileRecord(order: IakOrder): Record<string, unknown> | null {
+  if (order.status !== "success" || !order.activationCode) return null;
+  const smdp = /^LPA:1\$([^$]+)\$/i.exec(order.activationCode)?.[1];
+  return {
+    iccid: `IAK-${order.refId}`,
+    qrCode: order.activationCode,
+    ac: order.activationCode,
+    ...(smdp ? { smdpAddress: smdp } : {}),
+    esimStatus: "GOT_RESOURCE",
   };
 }
