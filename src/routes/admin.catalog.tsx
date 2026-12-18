@@ -598,7 +598,7 @@ function AdminCatalogPage() {
         <AdminSurface className="hidden overflow-hidden p-0 md:block">
           <div className="max-h-[calc(100vh-19rem)] overflow-auto">
             <table className="w-full border-collapse text-[12.5px]">
-              <thead className="sticky top-0 z-10 bg-secondary text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+              <thead className="sticky top-0 z-10 bg-secondary text-left text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
                 <tr>
                   <th className="w-8 px-2 py-2" aria-label="Pilih" />
                   <SortHeader
@@ -695,7 +695,11 @@ function AdminCatalogPage() {
                 {slice.rows.map((row) => (
                   <tr
                     key={row.packageCode}
-                    className={selected.has(row.packageCode) ? "bg-brand-red-soft" : "bg-surface"}
+                    className={
+                      selected.has(row.packageCode)
+                        ? "bg-brand-red-soft"
+                        : "bg-surface transition-colors hover:bg-secondary/60"
+                    }
                   >
                     <td className="px-2 py-1.5">
                       <input

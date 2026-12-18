@@ -186,27 +186,27 @@ function AdminOrdersList() {
       <div className="space-y-2">
         {summary && (
           <div
-            className="grid grid-cols-2 gap-1.5 min-[460px]:grid-cols-4 lg:grid-cols-8"
+            className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border/70 bg-border/60 shadow-[0_1px_2px_rgba(16,24,40,0.04)] min-[460px]:grid-cols-4 lg:grid-cols-8"
             data-testid="admin-orders-summary"
           >
             {stats.map((stat) => {
               const active = stat.status !== undefined && search.status === stat.status;
               const body = (
                 <>
-                  <span className="block truncate text-[10px] text-muted-foreground">
+                  <span className="block truncate text-[11px] text-muted-foreground">
                     {stat.label}
                   </span>
-                  <b className="block truncate text-sm">{stat.value}</b>
+                  <b className="block truncate text-[15px] tabular-nums">{stat.value}</b>
                 </>
               );
-              const base = "min-w-0 rounded-xl border px-2.5 py-1.5 text-left";
+              const base = "min-w-0 px-3 py-2.5 text-left transition-colors";
               return stat.status ? (
                 <button
                   key={stat.label}
                   type="button"
                   aria-pressed={active}
                   onClick={() => go({ status: active ? "ALL" : stat.status!, page: 0 })}
-                  className={`${base} ${active ? "border-brand-red bg-brand-red-soft" : "bg-surface"}`}
+                  className={`${base} ${active ? "bg-brand-red-soft text-brand-red" : "bg-surface hover:bg-secondary"}`}
                 >
                   {body}
                 </button>

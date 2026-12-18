@@ -168,7 +168,10 @@ function AdminCustomers() {
     >
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <nav className="inline-flex border border-border" aria-label="Bagian pelanggan">
+          <nav
+            className="inline-flex rounded-xl border border-border bg-card p-0.5"
+            aria-label="Bagian pelanggan"
+          >
             {tabs.map(([id, label]) => (
               <Link
                 key={id}
@@ -194,7 +197,7 @@ function AdminCustomers() {
               aria-label="Muat ulang pelanggan"
               disabled={busy === "refresh"}
               onClick={refresh}
-              className="inline-flex min-h-9 items-center gap-1.5 border border-border px-2.5 font-mono text-[11.5px] hover:bg-secondary disabled:opacity-60"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-border px-2.5 font-mono text-[11.5px] hover:bg-secondary disabled:opacity-60"
             >
               <RefreshCw className={`size-3.5 ${busy === "refresh" ? "animate-spin" : ""}`} />
               <span className="hidden sm:inline">Muat ulang</span>
@@ -206,7 +209,7 @@ function AdminCustomers() {
 
         {list && (
           <>
-            <div className="grid grid-cols-2 border border-border bg-card sm:grid-cols-4 sm:divide-x sm:divide-border">
+            <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-border bg-card shadow-sm sm:grid-cols-4 sm:divide-x sm:divide-border">
               {[
                 [
                   "Total pelanggan",
@@ -242,7 +245,7 @@ function AdminCustomers() {
                 go({ q: draft.trim() });
               }}
             >
-              <label className="flex min-h-10 min-w-[200px] flex-1 items-center gap-2 border border-border bg-card px-3">
+              <label className="flex min-h-10 min-w-[200px] flex-1 items-center gap-2 rounded-xl border border-border bg-card px-3">
                 <Search className="size-3.5 text-muted-foreground" aria-hidden="true" />
                 <span className="sr-only">Cari pelanggan</span>
                 <input
@@ -256,7 +259,7 @@ function AdminCustomers() {
                 aria-label="Urutkan"
                 value={search.sort}
                 onChange={(event) => go({ sort: event.target.value as AdminCustomerSort })}
-                className="min-h-10 border border-border bg-card px-2 text-[13px]"
+                className="min-h-10 rounded-xl border border-border bg-card px-2 text-[13px]"
               >
                 {Object.entries(CUSTOMER_SORT_LABEL).map(([id, label]) => (
                   <option key={id} value={id}>
@@ -268,7 +271,7 @@ function AdminCustomers() {
                 aria-label="Kriteria"
                 value={search.criteria}
                 onChange={(event) => go({ criteria: event.target.value as AdminCustomerCriteria })}
-                className="min-h-10 border border-border bg-card px-2 text-[13px]"
+                className="min-h-10 rounded-xl border border-border bg-card px-2 text-[13px]"
               >
                 {Object.entries(CUSTOMER_CRITERIA_LABEL).map(([id, label]) => (
                   <option key={id} value={id}>
@@ -295,7 +298,7 @@ function AdminCustomers() {
             <div
               role="group"
               aria-label="Jenis pelanggan"
-              className="inline-flex max-w-full overflow-x-auto border border-border bg-card"
+              className="inline-flex max-w-full overflow-x-auto rounded-xl border border-border bg-card"
             >
               {CUSTOMER_KIND_FILTERS.map((id) => (
                 <button
@@ -310,7 +313,7 @@ function AdminCustomers() {
               ))}
             </div>
 
-            <section className="border border-border bg-card">
+            <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
               <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
                 <p className={MONO}>{list.total.toLocaleString("id-ID")} pelanggan</p>
                 <p className="text-[11px] text-muted-foreground">
@@ -332,7 +335,7 @@ function AdminCustomers() {
                   Belum ada pelanggan yang cocok.
                 </p>
               ) : (
-                <ul className="divide-y divide-border">
+                <ul className="divide-y divide-border [&>li:hover]:bg-secondary/40">
                   {list.rows.map((row) => (
                     <li key={row.ref}>
                       <Link
@@ -399,7 +402,7 @@ function AdminCustomers() {
                   type="button"
                   disabled={list.page <= 1}
                   onClick={() => go({ page: list.page - 1 })}
-                  className="min-h-9 border border-border px-3 text-[12px] disabled:opacity-40"
+                  className="min-h-9 rounded-xl border border-border px-3 text-[12px] disabled:opacity-40"
                 >
                   ← Sebelumnya
                 </button>
@@ -420,7 +423,7 @@ function AdminCustomers() {
                   type="button"
                   disabled={list.page >= list.pageCount}
                   onClick={() => go({ page: list.page + 1 })}
-                  className="min-h-9 border border-border px-3 text-[12px] disabled:opacity-40"
+                  className="min-h-9 rounded-xl border border-border px-3 text-[12px] disabled:opacity-40"
                 >
                   Berikutnya →
                 </button>

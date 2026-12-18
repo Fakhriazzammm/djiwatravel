@@ -31,7 +31,7 @@ export function CountBadge({ n, label }: { n: number; label: string }) {
 
 const adminUi = {
   canvas: "bg-background text-foreground",
-  surface: "rounded-2xl bg-surface",
+  surface: "rounded-2xl border border-border/70 bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.04)]",
   control: "min-h-11 rounded-xl text-[13px]",
   label: "text-[11px] font-medium text-muted-foreground",
   value: "tabular-nums text-base font-semibold tracking-tight",
@@ -59,9 +59,9 @@ export function AdminPageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-11 items-center justify-between gap-3">
+    <div className="flex min-h-11 items-center justify-between gap-3 pb-1">
       <div className="min-w-0">
-        <h1 className="truncate text-[20px] font-bold tracking-tight">{title}</h1>
+        <h1 className="truncate text-lg font-bold tracking-tight lg:text-[22px]">{title}</h1>
         {detail && <p className="mt-0.5 truncate text-xs text-muted-foreground">{detail}</p>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
@@ -191,14 +191,22 @@ export function AdminShell({
         <aside
           id="admin-mobile-drawer"
           aria-label="Navigasi admin"
-          className={`fixed inset-y-0 left-0 z-50 w-[272px] border-r border-border bg-surface overflow-y-auto p-3 pb-[max(16px,env(safe-area-inset-bottom))] transition-transform duration-200 motion-reduce:transition-none ${collapsed ? "lg:-translate-x-full" : "lg:translate-x-0"} ${open ? "translate-x-0" : "-translate-x-full"}`}
+          className={`fixed inset-y-0 left-0 z-50 flex w-[264px] flex-col border-r border-border bg-surface overflow-y-auto p-3 pb-[max(16px,env(safe-area-inset-bottom))] transition-transform duration-200 motion-reduce:transition-none ${collapsed ? "lg:-translate-x-full" : "lg:translate-x-0"} ${open ? "translate-x-0" : "-translate-x-full"}`}
         >
           <div className="flex items-center justify-between px-2 py-2">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-red">
-                Djiwa Travel
-              </p>
-              <h2 className="mt-0.5 text-[15px] font-semibold">Admin console</h2>
+            <div className="flex items-center gap-2.5">
+              <span
+                aria-hidden="true"
+                className="flex size-9 items-center justify-center rounded-xl bg-brand-red text-sm font-bold text-white"
+              >
+                D
+              </span>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-red">
+                  Djiwa Travel
+                </p>
+                <h2 className="text-[15px] font-semibold leading-tight">Admin console</h2>
+              </div>
             </div>
             <button
               type="button"
@@ -209,7 +217,7 @@ export function AdminShell({
               <X className="mx-auto size-5" />
             </button>
           </div>
-          <nav className="mt-5 space-y-1" aria-label="Menu admin">
+          <nav className="mt-4 flex-1 space-y-0.5" aria-label="Menu admin">
             <Link
               to="/admin/dashboard"
               onClick={closeMenu}
@@ -218,7 +226,7 @@ export function AdminShell({
                   ? "page"
                   : undefined
               }
-              className={`mb-3 flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] font-semibold focus-visible:ring-2 focus-visible:ring-brand-red ${location.pathname === "/admin/dashboard" || location.pathname === "/admin" ? "bg-secondary text-foreground" : "text-muted-foreground hover:bg-secondary"}`}
+              className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-brand-red ${location.pathname === "/admin/dashboard" || location.pathname === "/admin" ? "bg-brand-red/10 text-brand-red" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}
             >
               <Gauge className="size-4" aria-hidden="true" />
               Dashboard
@@ -228,12 +236,12 @@ export function AdminShell({
               search={{ tab: "pengguna", range: "30h" }}
               onClick={closeMenu}
               aria-current={location.pathname === "/admin/analytics" ? "page" : undefined}
-              className={`mb-3 flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] font-semibold focus-visible:ring-2 focus-visible:ring-brand-red ${location.pathname === "/admin/analytics" ? "bg-secondary text-foreground" : "text-muted-foreground hover:bg-secondary"}`}
+              className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-brand-red ${location.pathname === "/admin/analytics" ? "bg-brand-red/10 text-brand-red" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}
             >
               <BarChart3 className="size-4" aria-hidden="true" />
               Analitik
             </Link>
-            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <p className="px-3 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/80">
               Kelola layanan
             </p>
             {adminNavigationGroups
@@ -250,7 +258,7 @@ export function AdminShell({
                     className="group"
                   >
                     <summary
-                      className={`flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-xl px-3 text-[13px] font-medium outline-none transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-brand-red [&::-webkit-details-marker]:hidden ${groupActive ? "text-foreground" : "text-muted-foreground"}`}
+                      className={`flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-xl px-3 text-[13px] font-medium outline-none transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-brand-red [&::-webkit-details-marker]:hidden ${groupActive ? "font-semibold text-foreground" : "text-muted-foreground"}`}
                     >
                       <GroupIcon className="size-4 shrink-0" strokeWidth={1.7} aria-hidden="true" />
                       <span className="flex-1">{group.label}</span>
@@ -262,7 +270,7 @@ export function AdminShell({
                         aria-hidden="true"
                       />
                     </summary>
-                    <div className="mb-2 ml-5 mt-1 space-y-0.5 border-l border-border pl-2">
+                    <div className="mb-2 ml-[22px] mt-0.5 space-y-0.5 border-l border-border pl-2">
                       {group.items.map(([label, href, Icon]) => {
                         const active = isAdminNavigationActive(
                           location.pathname,
@@ -277,7 +285,7 @@ export function AdminShell({
                             hash={hash ?? ""}
                             onClick={closeMenu}
                             aria-current={active ? "page" : undefined}
-                            className={`flex min-h-11 items-center gap-2 rounded-xl px-3 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-brand-red ${active ? "bg-secondary text-foreground font-semibold" : "text-muted-foreground hover:bg-secondary"}`}
+                            className={`flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-brand-red ${active ? "bg-brand-red/10 font-semibold text-brand-red" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}
                           >
                             <Icon className="size-4 shrink-0" aria-hidden="true" />
                             <span className="flex-1">{label}</span>
@@ -292,9 +300,9 @@ export function AdminShell({
                 );
               })}
           </nav>
-          <div className="mt-5 border-t border-border px-3 pt-4 text-[11px] text-muted-foreground">
+          <div className="mt-4 rounded-xl bg-secondary px-3 py-2.5 text-[11px] text-muted-foreground">
             <p className="font-semibold text-foreground">Mode operasional</p>
-            <p className="mt-1">Status integrasi tersedia di menu Sistem.</p>
+            <p className="mt-0.5">Status integrasi tersedia di menu Sistem.</p>
           </div>
         </aside>
         {open && (
@@ -307,9 +315,9 @@ export function AdminShell({
         )}
       </FixedLayer>
       <main
-        className={`transition-[padding] duration-200 motion-reduce:transition-none ${collapsed ? "lg:pl-0" : "lg:pl-[272px]"}`}
+        className={`transition-[padding] duration-200 motion-reduce:transition-none ${collapsed ? "lg:pl-0" : "lg:pl-[264px]"}`}
       >
-        <header className="sticky top-0 z-30 border-b border-border bg-background/95 px-3 py-2 backdrop-blur sm:px-5 lg:py-3">
+        <header className="sticky top-0 z-30 border-b border-border/70 bg-background/90 px-3 py-2 backdrop-blur-md sm:px-5">
           <div className="mx-auto flex max-w-[1360px] items-center gap-3">
             <button
               ref={menuTriggerRef}
@@ -366,12 +374,15 @@ export function AdminShell({
                 aria-label="Logout"
               >
                 <LogOut className="size-3.5" aria-hidden="true" />
-                {signingOut ? "Keluar…" : "Logout"}
+                <span className="hidden sm:inline">{signingOut ? "Keluar…" : "Logout"}</span>
               </button>
             </div>
           </div>
         </header>
-        <div className="mx-auto w-full max-w-[1360px] px-3 py-3 sm:px-5 sm:py-4 lg:px-6">
+        <div
+          data-admin-content
+          className="mx-auto w-full max-w-[1360px] px-3 py-4 sm:px-5 sm:py-5 lg:px-6"
+        >
           {subtitle && <p className="sr-only">{subtitle}</p>}
           {children}
         </div>
@@ -410,7 +421,7 @@ export function AdminStatStrip({
   }[columns];
   return (
     <div
-      className={`-mx-1 flex snap-x gap-1.5 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:grid sm:gap-y-2 sm:divide-x sm:divide-y sm:divide-black/[0.06] sm:px-0 sm:pb-0 ${cols} ${className}`}
+      className={`-mx-1 flex snap-x gap-1.5 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:grid sm:gap-0 sm:divide-x sm:divide-border/60 sm:overflow-hidden sm:rounded-2xl sm:border sm:border-border/70 sm:bg-surface sm:p-0 sm:shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${cols} ${className}`}
     >
       {items.map((item) => {
         const content = (
@@ -434,7 +445,7 @@ export function AdminStatStrip({
             )}
           </>
         );
-        const base = "block shrink-0 snap-start px-2 py-0.5 sm:min-w-0 sm:px-2.5 sm:py-1.5";
+        const base = "block shrink-0 snap-start px-2 py-0.5 sm:min-w-0 sm:px-4 sm:py-3";
         return item.href ? (
           <Link
             key={item.label}
@@ -566,7 +577,9 @@ export function StatusPill({
     danger: "bg-[#fff0ef] text-destructive",
   };
   return (
-    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${classes[tone]}`}>
+    <span
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${classes[tone]}`}
+    >
       {children}
     </span>
   );

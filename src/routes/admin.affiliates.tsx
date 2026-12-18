@@ -237,7 +237,7 @@ function AdminAffiliates() {
         ) : (
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[820px] text-left text-sm">
-              <thead className="border-b text-xs text-muted-foreground">
+              <thead className="border-b bg-secondary/40 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="p-3">Affiliate</th>
                   <th className="p-3">Jumlah</th>
@@ -417,7 +417,7 @@ function AdminAffiliates() {
         ) : (
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-sm">
-              <thead className="border-b text-xs text-muted-foreground">
+              <thead className="border-b bg-secondary/40 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="p-3">Kode</th>
                   <th className="p-3">Klik</th>
@@ -531,7 +531,7 @@ function AdminAffiliates() {
         ) : (
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="border-b text-xs text-muted-foreground">
+              <thead className="border-b bg-secondary/40 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="p-3">Order</th>
                   <th className="p-3">Affiliate</th>
