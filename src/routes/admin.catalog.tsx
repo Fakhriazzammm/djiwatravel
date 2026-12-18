@@ -387,20 +387,22 @@ function AdminCatalogPage() {
             )}
           </label>
           {/* Rules live in a sheet so nobody scrolls to the end of a 3.184-row catalogue to read them. */}
-          <button
-            type="button"
-            onClick={() => {
-              setRulesOpen(true);
-              setHistory(null);
-            }}
-            className="flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-[13px] font-semibold shadow-sm"
-          >
-            <SlidersHorizontal className="size-4" />
-            Aturan
-            <span className="rounded-full bg-brand-red-soft px-1.5 text-[11px] font-bold text-brand-red">
-              {data.rules.length}
-            </span>
-          </button>
+          {data.rules.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setRulesOpen(true);
+                setHistory(null);
+              }}
+              className="flex min-h-10 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-[13px] font-semibold shadow-sm sm:min-h-11"
+            >
+              <SlidersHorizontal className="size-4" />
+              Profit khusus
+              <span className="rounded-full bg-brand-red-soft px-1.5 text-[11px] font-bold text-brand-red">
+                {data.rules.length}
+              </span>
+            </button>
+          )}
           {/* Cards (below 1280px) have no column headers, so sorting is one compact picker. */}
           <select
             aria-label="Urutkan"
@@ -903,8 +905,8 @@ function AdminCatalogPage() {
             <div className="relative z-10 max-h-[85dvh] w-full overflow-auto rounded-t-2xl border-t border-border bg-surface p-4 pb-[max(16px,env(safe-area-inset-bottom))] shadow-2xl lg:max-w-xl lg:rounded-2xl lg:border">
               <div className="flex items-center justify-between gap-2">
                 <SectionHeading
-                  title="Aturan harga aktif"
-                  detail="Package mengalahkan negara, negara mengalahkan global; persen dan nominal digabung."
+                  title="Profit khusus"
+                  detail="Pengecualian dari profit default. Paket lebih diutamakan dari negara, negara dari default."
                 />
                 <div className="flex shrink-0 items-center gap-1.5">
                   <button
