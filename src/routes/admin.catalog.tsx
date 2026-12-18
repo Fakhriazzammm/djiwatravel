@@ -327,7 +327,7 @@ function AdminCatalogPage() {
 
   return (
     <AdminShell title="Katalog & Pricing" subtitle="Monitor katalog provider, saldo, dan profit">
-      <div className={`space-y-2 ${editorOpen ? "pb-32" : ""}`}>
+      <div className={`space-y-2 ${editorOpen ? "pb-72" : ""}`}>
         <AdminStatStrip
           columns={3}
           items={[
@@ -889,7 +889,7 @@ function AdminCatalogPage() {
       {rulesOpen && (
         <FixedLayer>
           <div
-            className="fixed inset-0 z-50 flex items-end bg-black/25"
+            className="fixed inset-0 z-50 flex items-end bg-black/30 lg:items-center lg:justify-center lg:pl-[272px]"
             role="dialog"
             aria-modal="true"
             aria-label="Aturan harga"
@@ -900,7 +900,7 @@ function AdminCatalogPage() {
               className="absolute inset-0 h-full w-full cursor-default"
               onClick={() => setRulesOpen(false)}
             />
-            <div className="relative z-10 max-h-[78dvh] w-full overflow-auto rounded-t-2xl border-t border-border bg-surface p-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-2xl lg:left-[272px]">
+            <div className="relative z-10 max-h-[85dvh] w-full overflow-auto rounded-t-2xl border-t border-border bg-surface p-4 pb-[max(16px,env(safe-area-inset-bottom))] shadow-2xl lg:max-w-xl lg:rounded-2xl lg:border">
               <div className="flex items-center justify-between gap-2">
                 <SectionHeading
                   title="Aturan harga aktif"
@@ -993,140 +993,151 @@ function AdminCatalogPage() {
           </div>
         </FixedLayer>
       )}
-
-      {/* Editor: two compact rows (~100px) so the list stays visible while pricing */}
+      {/* Editor: a floating card, centred in the content area, never edge-to-edge */}
       {editorOpen && (
         <FixedLayer>
-          <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 px-2.5 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] backdrop-blur lg:left-[272px]">
-            <div className="mx-auto max-w-[1360px] space-y-1.5">
-              <div className="flex items-center gap-1.5 overflow-x-auto text-[12px]">
-                <span className="shrink-0 font-semibold">
-                  {editing ? editing.packageCode : `${selectionCount} dipilih`}
-                </span>
-                <label className="flex min-h-9 shrink-0 items-center gap-1 rounded-xl border border-border px-2">
-                  <Percent className="size-3.5 text-muted-foreground" />
-                  <input
-                    value={markupPercent}
-                    onChange={(event) => setMarkupPercent(event.target.value)}
-                    inputMode="decimal"
-                    placeholder="profit %"
-                    aria-label="Profit persen"
-                    className="w-16 bg-transparent text-[12px] outline-none"
-                  />
-                </label>
-                <label className="flex min-h-9 shrink-0 items-center gap-1 rounded-xl border border-border px-2">
-                  <span className="text-muted-foreground">Rp</span>
-                  <MoneyInput
-                    value={markupFixed}
-                    onValueChange={setMarkupFixed}
-                    placeholder="1.000"
-                    aria-label="Profit nominal"
-                    className="w-20 bg-transparent text-[12px] outline-none"
-                  />
-                </label>
+          <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-2 pb-[max(8px,env(safe-area-inset-bottom))] lg:left-[272px]">
+            <div
+              role="region"
+              aria-label="Ubah profit"
+              className="pointer-events-auto w-full max-w-lg space-y-2.5 rounded-2xl border border-border bg-surface p-3 shadow-[0_8px_32px_rgba(0,0,0,0.18)]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="min-w-0 truncate text-[13px] font-semibold">
+                  {editing ? editing.packageCode : `${selectionCount} paket dipilih`}
+                </p>
                 <button
                   type="button"
-                  onClick={runPreview}
-                  disabled={!bulkReady}
-                  className="min-h-9 shrink-0 rounded-xl border border-border px-2.5 font-semibold disabled:opacity-40"
-                >
-                  Preview Δ
-                </button>
-                <button
-                  type="button"
-                  onClick={runApply}
-                  disabled={!bulkReady || !preview}
-                  className="min-h-9 shrink-0 rounded-xl bg-brand-red px-3 font-semibold text-white disabled:opacity-40"
-                >
-                  Terapkan
-                </button>
-                {preview && (
-                  <button
-                    type="button"
-                    onClick={() => setShowPreview((v) => !v)}
-                    aria-expanded={showPreview}
-                    className="flex min-h-9 shrink-0 items-center gap-1 rounded-xl border border-border px-2 font-semibold"
-                  >
-                    Detail{" "}
-                    {showPreview ? (
-                      <ChevronDown className="size-3.5" />
-                    ) : (
-                      <ChevronUp className="size-3.5" />
-                    )}
-                  </button>
-                )}
-                <button
-                  type="button"
+                  aria-label="Tutup"
                   onClick={() => {
                     setSelected(new Set());
                     setScopeAllFiltered(false);
                     setEditing(null);
                   }}
-                  className="ml-auto min-h-9 shrink-0 rounded-xl border border-border px-2.5 font-semibold"
+                  className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary"
                 >
-                  Tutup
+                  <X className="size-4" />
                 </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-[12px]">
+                <label className="space-y-1">
+                  <span className="text-muted-foreground">Profit %</span>
+                  <span className="flex min-h-10 items-center gap-1 rounded-xl border border-border px-2.5">
+                    <Percent className="size-3.5 text-muted-foreground" />
+                    <input
+                      value={markupPercent}
+                      onChange={(event) => setMarkupPercent(event.target.value)}
+                      inputMode="decimal"
+                      placeholder="25"
+                      aria-label="Profit persen"
+                      className="w-full min-w-0 bg-transparent text-[14px] outline-none"
+                    />
+                  </span>
+                </label>
+                <label className="space-y-1">
+                  <span className="text-muted-foreground">Tambahan Rp (opsional)</span>
+                  <span className="flex min-h-10 items-center gap-1 rounded-xl border border-border px-2.5">
+                    <span className="text-muted-foreground">Rp</span>
+                    <MoneyInput
+                      value={markupFixed}
+                      onValueChange={setMarkupFixed}
+                      placeholder="1.000"
+                      aria-label="Profit nominal"
+                      className="w-full min-w-0 bg-transparent text-[14px] outline-none"
+                    />
+                  </span>
+                </label>
               </div>
               <input
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
-                placeholder="alasan perubahan (wajib, untuk audit)"
+                placeholder="Alasan perubahan (wajib, untuk audit)"
                 aria-label="Alasan perubahan"
-                className="min-h-9 w-full rounded-xl border border-border px-2 text-[12px] outline-none"
+                className="min-h-10 w-full rounded-xl border border-border px-2.5 text-[13px] outline-none"
               />
               {(markupProblems.length > 0 || !reasonOk) && (
-                <p className="text-[11px] text-[#9a6100]">
+                <p className="text-[11.5px] text-[#9a6100]">
                   {[
                     ...markupProblems,
                     ...(reasonOk ? [] : ["Alasan minimal 4 karakter (wajib untuk audit)."]),
                   ].join(" ")}
                 </p>
               )}
-              {preview && showPreview && (
-                <div className="max-h-40 overflow-auto rounded-xl bg-secondary p-2 text-[11.5px]">
+              {preview && (
+                <div className="rounded-xl bg-secondary p-2 text-[12px]">
                   <p className="font-semibold">
                     {preview.summary.affected} paket · naik {preview.summary.increased} · turun{" "}
-                    {preview.summary.decreased} · tetap {preview.summary.unchanged} · margin total{" "}
-                    {idr(preview.summary.marginIdrDelta)} · margin rata-rata{" "}
+                    {preview.summary.decreased} · margin rata-rata{" "}
                     {preview.summary.averageAfterMarginPercent.toFixed(1)}%
-                    {preview.summary.becomesUnaffordable > 0
-                      ? ` · ${preview.summary.becomesUnaffordable} jadi melebihi saldo`
-                      : ""}
-                    {preview.summary.lossMaking > 0
-                      ? ` · ${preview.summary.lossMaking} rugi (diblokir)`
-                      : ""}{" "}
-                    · aturan: {preview.scopes.country} negara / {preview.scopes.package} paket
                   </p>
-                  <table className="mt-1 w-full border-collapse">
-                    <tbody>
-                      {preview.sample.map((row) => (
-                        <tr key={row.packageCode} className="border-t border-black/[0.05]">
-                          <td className="py-0.5">{row.packageCode}</td>
-                          <td className="py-0.5 text-right">
-                            {idr(row.beforePriceIdr)} → <b>{idr(row.afterPriceIdr)}</b>
-                          </td>
-                          <td className="py-0.5 text-right">
-                            {percent(row.beforeMarginPercent)} →{" "}
-                            <b>{percent(row.afterMarginPercent)}</b>
-                          </td>
-                          <td className="py-0.5 text-right">
-                            {row.lossMaking
-                              ? "rugi"
-                              : row.affordableAfter === false
-                                ? "melebihi saldo"
-                                : "ok"}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  {preview.sampled < preview.summary.affected && (
-                    <p className="mt-1 text-muted-foreground">
-                      Menampilkan {preview.sampled} contoh dari {preview.summary.affected} paket.
+                  {(preview.summary.becomesUnaffordable > 0 || preview.summary.lossMaking > 0) && (
+                    <p className="mt-0.5 font-semibold text-destructive">
+                      {preview.summary.becomesUnaffordable > 0
+                        ? `${preview.summary.becomesUnaffordable} jadi melebihi saldo. `
+                        : ""}
+                      {preview.summary.lossMaking > 0
+                        ? `${preview.summary.lossMaking} rugi (diblokir).`
+                        : ""}
                     </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowPreview((v) => !v)}
+                    aria-expanded={showPreview}
+                    className="mt-1 flex items-center gap-1 font-semibold text-muted-foreground"
+                  >
+                    Contoh paket{" "}
+                    {showPreview ? (
+                      <ChevronDown className="size-3.5" />
+                    ) : (
+                      <ChevronUp className="size-3.5" />
+                    )}
+                  </button>
+                  {showPreview && (
+                    <div className="mt-1 max-h-36 overflow-auto">
+                      <table className="w-full border-collapse text-[11.5px]">
+                        <tbody>
+                          {preview.sample.map((row) => (
+                            <tr key={row.packageCode} className="border-t border-black/[0.05]">
+                              <td className="py-0.5">{row.packageCode}</td>
+                              <td className="py-0.5 text-right">
+                                {idr(row.beforePriceIdr)} → <b>{idr(row.afterPriceIdr)}</b>
+                              </td>
+                              <td className="py-0.5 text-right">
+                                {percent(row.beforeMarginPercent)} →{" "}
+                                <b>{percent(row.afterMarginPercent)}</b>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      {preview.sampled < preview.summary.affected && (
+                        <p className="mt-1 text-muted-foreground">
+                          {preview.sampled} contoh dari {preview.summary.affected} paket.
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
               )}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={runPreview}
+                  disabled={!bulkReady}
+                  className="min-h-10 rounded-xl border border-border text-[13px] font-semibold disabled:opacity-40"
+                >
+                  Lihat dampak
+                </button>
+                <button
+                  type="button"
+                  onClick={runApply}
+                  disabled={!bulkReady || !preview}
+                  className="min-h-10 rounded-xl bg-brand-red text-[13px] font-semibold text-white disabled:opacity-40"
+                >
+                  Terapkan
+                </button>
+              </div>
             </div>
           </div>
         </FixedLayer>

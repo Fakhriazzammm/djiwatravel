@@ -476,7 +476,7 @@ export function AdminSheet({
   return (
     <FixedLayer>
       <div
-        className="fixed inset-0 z-50 flex items-end bg-black/25"
+        className="fixed inset-0 z-50 flex items-end bg-black/30 lg:items-center lg:justify-center lg:pl-[272px]"
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -487,7 +487,7 @@ export function AdminSheet({
           className="absolute inset-0 h-full w-full cursor-default"
           onClick={onClose}
         />
-        <div className="relative z-10 max-h-[78dvh] w-full overflow-auto rounded-t-2xl border-t border-border bg-surface p-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-2xl lg:left-[272px]">
+        <div className="relative z-10 max-h-[85dvh] w-full overflow-auto rounded-t-2xl border-t border-border bg-surface p-4 pb-[max(16px,env(safe-area-inset-bottom))] shadow-2xl lg:max-w-xl lg:rounded-2xl lg:border">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <h2 className="font-semibold">{title}</h2>
