@@ -1,4 +1,4 @@
-import { Download, RefreshCw, Search } from "lucide-react";
+import { Download, RefreshCw, Search, X } from "lucide-react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { requireAdmin } from "@/lib/admin-guard";
@@ -26,7 +26,7 @@ import {
   sharePct,
   type CustomerView,
 } from "@/lib/admin-customers-view";
-import { AdminShell } from "@/components/admin-shell";
+import { AdminShell, AdminSurface, StatusPill } from "@/components/admin-shell";
 import { CustomerGrowth } from "@/components/admin-customers-growth";
 import { formatAdminDateTime } from "@/lib/admin-display";
 import { toCsv } from "@/lib/analytics-insights";
@@ -107,6 +107,11 @@ function Pills({ row }: { row: AdminCustomerRow }) {
   );
 }
 
+const kindLabel = (row: AdminCustomerRow) =>
+  row.kind === "guest" ? "Tamu" : row.profileComplete ? "Member" : "Profil belum lengkap";
+const kindTone = (row: AdminCustomerRow) =>
+  row.kind === "guest" ? "neutral" : row.profileComplete ? "good" : "warn";
+
 function AdminCustomers() {
   const { list, growth } = Route.useLoaderData();
   const search = Route.useSearch();
@@ -114,6 +119,8 @@ function AdminCustomers() {
   const [draft, setDraft] = useState(search.q);
   const [busy, setBusy] = useState<"refresh" | "export" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const current = list?.rows.find((row) => row.id === selected) ?? null;
 
   const go = (next: Partial<typeof search>) =>
     void router.navigate({
@@ -169,7 +176,7 @@ function AdminCustomers() {
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <nav
-            className="inline-flex rounded-xl border border-border bg-card p-0.5"
+            className="inline-flex rounded-xl border border-border bg-surface p-0.5"
             aria-label="Bagian pelanggan"
           >
             {tabs.map(([id, label]) => (
@@ -178,7 +185,7 @@ function AdminCustomers() {
                 to="/admin/customers"
                 search={{ ...search, tab: id, page: 1 } as never}
                 aria-current={search.tab === id ? "page" : undefined}
-                className={`min-h-9 px-3 py-2 font-mono text-[11.5px] ${search.tab === id ? "bg-foreground text-background" : "hover:bg-secondary"}`}
+                className={`min-h-9 rounded-lg px-3 py-2 font-mono text-[11.5px] ${search.tab === id ? "bg-foreground text-background" : "hover:bg-secondary"}`}
               >
                 {label}
               </Link>
@@ -209,7 +216,7 @@ function AdminCustomers() {
 
         {list && (
           <>
-            <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-border bg-card shadow-sm sm:grid-cols-4 sm:divide-x sm:divide-border">
+            <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border/70 bg-border/60 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:grid-cols-4">
               {[
                 [
                   "Total pelanggan",
@@ -228,7 +235,7 @@ function AdminCustomers() {
                   `${sharePct(list.counts.noProfile, list.counts.member) ?? 0}% dari member`,
                 ],
               ].map(([label, value, hint]) => (
-                <div key={String(label)} className="px-3 py-2">
+                <div key={String(label)} className="bg-surface px-3 py-2">
                   <p className={MONO}>{label}</p>
                   <p className="text-base font-semibold tabular-nums">
                     {Number(value).toLocaleString("id-ID")}
@@ -238,67 +245,71 @@ function AdminCustomers() {
               ))}
             </div>
 
-            <form
-              className="flex flex-wrap gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                go({ q: draft.trim() });
-              }}
-            >
-              <label className="flex min-h-10 min-w-[200px] flex-1 items-center gap-2 rounded-xl border border-border bg-card px-3">
-                <Search className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                <span className="sr-only">Cari pelanggan</span>
-                <input
-                  value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
-                  className="min-w-0 flex-1 bg-transparent text-[13px] outline-none"
-                  placeholder="Cari nama, email, atau nomor WhatsApp…"
-                />
-              </label>
-              <select
-                aria-label="Urutkan"
-                value={search.sort}
-                onChange={(event) => go({ sort: event.target.value as AdminCustomerSort })}
-                className="min-h-10 rounded-xl border border-border bg-card px-2 text-[13px]"
+            <AdminSurface className="space-y-2 p-2.5">
+              <form
+                className="flex flex-wrap gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  go({ q: draft.trim() });
+                }}
               >
-                {Object.entries(CUSTOMER_SORT_LABEL).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Kriteria"
-                value={search.criteria}
-                onChange={(event) => go({ criteria: event.target.value as AdminCustomerCriteria })}
-                className="min-h-10 rounded-xl border border-border bg-card px-2 text-[13px]"
-              >
-                {Object.entries(CUSTOMER_CRITERIA_LABEL).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={exportCsv}
-                disabled={busy === "export" || list.total === 0}
-                className="inline-flex min-h-10 items-center gap-1.5 bg-foreground px-3 font-mono text-[11.5px] font-semibold text-background disabled:opacity-50"
-              >
-                <Download className="size-3.5" aria-hidden="true" />
-                {busy === "export" ? "Menyiapkan…" : "Ekspor CSV"}
-              </button>
-            </form>
-            {notice && (
-              <p role="status" className="text-[11px] text-muted-foreground">
-                {notice}
-              </p>
-            )}
+                <label className="flex min-h-10 min-w-[200px] flex-1 items-center gap-2 rounded-xl border border-border bg-surface px-3">
+                  <Search className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                  <span className="sr-only">Cari pelanggan</span>
+                  <input
+                    value={draft}
+                    onChange={(event) => setDraft(event.target.value)}
+                    className="min-w-0 flex-1 bg-transparent text-[13px] outline-none"
+                    placeholder="Cari nama, email, atau nomor WhatsApp…"
+                  />
+                </label>
+                <select
+                  aria-label="Urutkan"
+                  value={search.sort}
+                  onChange={(event) => go({ sort: event.target.value as AdminCustomerSort })}
+                  className="min-h-10 rounded-xl border border-border bg-surface px-2 text-[13px]"
+                >
+                  {Object.entries(CUSTOMER_SORT_LABEL).map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Kriteria"
+                  value={search.criteria}
+                  onChange={(event) =>
+                    go({ criteria: event.target.value as AdminCustomerCriteria })
+                  }
+                  className="min-h-10 rounded-xl border border-border bg-surface px-2 text-[13px]"
+                >
+                  {Object.entries(CUSTOMER_CRITERIA_LABEL).map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={exportCsv}
+                  disabled={busy === "export" || list.total === 0}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-foreground px-3 font-mono text-[11.5px] font-semibold text-background disabled:opacity-50"
+                >
+                  <Download className="size-3.5" aria-hidden="true" />
+                  {busy === "export" ? "Menyiapkan…" : "Ekspor CSV"}
+                </button>
+              </form>
+              {notice && (
+                <p role="status" className="text-[11px] text-muted-foreground">
+                  {notice}
+                </p>
+              )}
+            </AdminSurface>
 
             <div
               role="group"
               aria-label="Jenis pelanggan"
-              className="inline-flex max-w-full overflow-x-auto rounded-xl border border-border bg-card"
+              className="inline-flex max-w-full overflow-x-auto rounded-xl border border-border bg-surface p-0.5"
             >
               {CUSTOMER_KIND_FILTERS.map((id) => (
                 <button
@@ -306,129 +317,182 @@ function AdminCustomers() {
                   type="button"
                   aria-pressed={search.kind === id}
                   onClick={() => go({ kind: id })}
-                  className={`min-h-9 shrink-0 px-3 font-mono text-[11.5px] ${search.kind === id ? "bg-foreground text-background" : "hover:bg-secondary"}`}
+                  className={`min-h-9 shrink-0 rounded-lg px-3 font-mono text-[11.5px] ${search.kind === id ? "bg-foreground text-background" : "hover:bg-secondary"}`}
                 >
                   {KIND_LABEL[id]}
                 </button>
               ))}
             </div>
 
-            <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-              <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
-                <p className={MONO}>{list.total.toLocaleString("id-ID")} pelanggan</p>
-                <p className="text-[11px] text-muted-foreground">
-                  halaman {list.page}/{list.pageCount}
-                </p>
-              </div>
-              <div
-                className="hidden grid-cols-[minmax(0,2.4fr)_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-border px-3 py-1.5 md:grid"
-                aria-hidden="true"
-              >
-                {["Pelanggan", "Kelompok", "Order", "Fitur", "Belanja", "Aktif"].map((head, i) => (
-                  <span key={head} className={`${MONO} ${i >= 4 ? "text-right" : ""}`}>
-                    {head}
-                  </span>
-                ))}
-              </div>
-              {list.rows.length === 0 ? (
-                <p className="p-6 text-center text-[13px] text-muted-foreground">
-                  Belum ada pelanggan yang cocok.
-                </p>
-              ) : (
-                <ul className="divide-y divide-border [&>li:hover]:bg-secondary/40">
-                  {list.rows.map((row) => (
-                    <li key={row.ref}>
-                      <Link
-                        to="/admin/customer/$id"
-                        params={{ id: row.id }}
-                        className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 hover:bg-secondary/50 md:grid-cols-[minmax(0,2.4fr)_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)]"
-                      >
-                        <span className="flex min-w-0 items-center gap-2.5">
-                          <span
-                            className={`flex size-8 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${avatarTone(row.id)}`}
-                            aria-hidden="true"
-                          >
-                            {customerInitial(row)}
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block truncate text-[13px] font-semibold">
-                              {customerName(row)}
-                            </span>
-                            <span className="block truncate text-[11.5px] text-muted-foreground">
-                              {[row.email, row.whatsapp].filter(Boolean).join(" · ") ||
-                                "Email dan WhatsApp belum tersimpan"}
-                            </span>
-                          </span>
-                        </span>
-                        <span className="hidden text-[11.5px] md:block">
-                          <span
-                            className={`inline-block px-1.5 py-0.5 font-mono text-[10px] font-semibold ${row.kind === "guest" ? "bg-secondary" : row.profileComplete ? "bg-[#e8f8ed] text-success" : "bg-[#fff4df] text-[#9a6100]"}`}
-                          >
-                            {row.kind === "guest"
-                              ? "Tamu"
-                              : row.profileComplete
-                                ? "Member"
-                                : "Profil belum lengkap"}
-                          </span>
-                          <span className="mt-0.5 block text-muted-foreground">#{row.ref}</span>
-                        </span>
-                        <span className="hidden text-[12px] md:block">
-                          {row.orderCount} order
-                          <span className="block text-[11px] text-muted-foreground">
-                            {row.latestOrderAt
-                              ? formatAdminDateTime(row.latestOrderAt)
-                              : "belum pernah"}
-                          </span>
-                        </span>
-                        <span className="hidden text-[11px] md:block">
-                          <Pills row={row} />
-                        </span>
-                        <span className="text-right text-[12px] tabular-nums">
-                          {rupiahCompact(row.spendIdr)}
-                          <span className="block text-[11px] text-muted-foreground">
-                            {row.paidCount} bayar
-                          </span>
-                        </span>
-                        <span className="hidden text-right text-[11.5px] text-muted-foreground md:block">
-                          {formatAdminDateTime(row.lastActivityAt ?? row.firstSeenAt)}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
-                <button
-                  type="button"
-                  disabled={list.page <= 1}
-                  onClick={() => go({ page: list.page - 1 })}
-                  className="min-h-9 rounded-xl border border-border px-3 text-[12px] disabled:opacity-40"
-                >
-                  ← Sebelumnya
-                </button>
-                <div className="flex gap-1">
-                  {pageWindow(list.page, list.pageCount).map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      aria-current={n === list.page ? "page" : undefined}
-                      onClick={() => go({ page: n })}
-                      className={`size-9 text-[12px] tabular-nums ${n === list.page ? "bg-foreground text-background" : "hover:bg-secondary"}`}
-                    >
-                      {n}
-                    </button>
-                  ))}
+            <div className="flex items-start gap-3">
+              <AdminSurface className="min-w-0 flex-1 overflow-hidden">
+                <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
+                  <p className={MONO}>{list.total.toLocaleString("id-ID")} pelanggan</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    halaman {list.page}/{list.pageCount}
+                  </p>
                 </div>
-                <button
-                  type="button"
-                  disabled={list.page >= list.pageCount}
-                  onClick={() => go({ page: list.page + 1 })}
-                  className="min-h-9 rounded-xl border border-border px-3 text-[12px] disabled:opacity-40"
+                <div
+                  className="hidden grid-cols-[minmax(0,2.4fr)_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-border px-3 py-1.5 md:grid"
+                  aria-hidden="true"
                 >
-                  Berikutnya →
-                </button>
-              </div>
-            </section>
+                  {["Pelanggan", "Kelompok", "Order", "Fitur", "Belanja", "Aktif"].map(
+                    (head, i) => (
+                      <span key={head} className={`${MONO} ${i >= 4 ? "text-right" : ""}`}>
+                        {head}
+                      </span>
+                    ),
+                  )}
+                </div>
+                {list.rows.length === 0 ? (
+                  <p className="p-6 text-center text-[13px] text-muted-foreground">
+                    Belum ada pelanggan yang cocok.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-border [&>li:hover]:bg-secondary/40">
+                    {list.rows.map((row) => (
+                      <li key={row.ref}>
+                        <Link
+                          to="/admin/customer/$id"
+                          params={{ id: row.id }}
+                          onClick={(event) => {
+                            if (typeof window !== "undefined" && window.innerWidth >= 1280) {
+                              event.preventDefault();
+                              setSelected(row.id);
+                            }
+                          }}
+                          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 hover:bg-secondary/50 md:grid-cols-[minmax(0,2.4fr)_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)]"
+                        >
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <span
+                              className={`flex size-8 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${avatarTone(row.id)}`}
+                              aria-hidden="true"
+                            >
+                              {customerInitial(row)}
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block truncate text-[13px] font-semibold">
+                                {customerName(row)}
+                              </span>
+                              <span className="block truncate text-[11.5px] text-muted-foreground">
+                                {[row.email, row.whatsapp].filter(Boolean).join(" · ") ||
+                                  "Email dan WhatsApp belum tersimpan"}
+                              </span>
+                            </span>
+                          </span>
+                          <span className="hidden text-[11.5px] md:block">
+                            <StatusPill tone={kindTone(row)}>{kindLabel(row)}</StatusPill>
+                            <span className="mt-0.5 block text-muted-foreground">#{row.ref}</span>
+                          </span>
+                          <span className="hidden text-[12px] md:block">
+                            {row.orderCount} order
+                            <span className="block text-[11px] text-muted-foreground">
+                              {row.latestOrderAt
+                                ? formatAdminDateTime(row.latestOrderAt)
+                                : "belum pernah"}
+                            </span>
+                          </span>
+                          <span className="hidden text-[11px] md:block">
+                            <Pills row={row} />
+                          </span>
+                          <span className="text-right text-[12px] tabular-nums">
+                            {rupiahCompact(row.spendIdr)}
+                            <span className="block text-[11px] text-muted-foreground">
+                              {row.paidCount} bayar
+                            </span>
+                          </span>
+                          <span className="hidden text-right text-[11.5px] text-muted-foreground md:block">
+                            {formatAdminDateTime(row.lastActivityAt ?? row.firstSeenAt)}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
+                  <button
+                    type="button"
+                    disabled={list.page <= 1}
+                    onClick={() => go({ page: list.page - 1 })}
+                    className="min-h-9 rounded-xl border border-border px-3 text-[12px] disabled:opacity-40"
+                  >
+                    ← Sebelumnya
+                  </button>
+                  <div className="flex gap-1">
+                    {pageWindow(list.page, list.pageCount).map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        aria-current={n === list.page ? "page" : undefined}
+                        onClick={() => go({ page: n })}
+                        className={`size-9 rounded-lg text-[12px] tabular-nums ${n === list.page ? "bg-foreground text-background" : "hover:bg-secondary"}`}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={list.page >= list.pageCount}
+                    onClick={() => go({ page: list.page + 1 })}
+                    className="min-h-9 rounded-xl border border-border px-3 text-[12px] disabled:opacity-40"
+                  >
+                    Berikutnya →
+                  </button>
+                </div>
+              </AdminSurface>
+              {current && (
+                <AdminSurface
+                  as="aside"
+                  className="sticky top-28 hidden w-[340px] shrink-0 p-4 xl:block"
+                >
+                  <div className="flex items-start gap-2">
+                    <span
+                      className={`flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${avatarTone(current.id)}`}
+                      aria-hidden="true"
+                    >
+                      {customerInitial(current)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold">{customerName(current)}</p>
+                      <p className="text-xs text-muted-foreground">#{current.ref}</p>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Tutup ringkasan"
+                      onClick={() => setSelected(null)}
+                      className="rounded-lg bg-secondary p-1.5"
+                    >
+                      <X className="size-4" />
+                    </button>
+                  </div>
+                  <div className="mt-3 space-y-1.5 rounded-xl bg-secondary p-3 text-[13px]">
+                    <StatusPill tone={kindTone(current)}>{kindLabel(current)}</StatusPill>
+                    <p className="break-all text-xs text-muted-foreground">
+                      {[current.email, current.whatsapp].filter(Boolean).join(" · ") ||
+                        "Email dan WhatsApp belum tersimpan"}
+                    </p>
+                    <p>
+                      {current.orderCount} order · {current.paidCount} bayar
+                    </p>
+                    <b className="block">{rupiahCompact(current.spendIdr)}</b>
+                    <p className="text-xs text-muted-foreground">
+                      Aktif {formatAdminDateTime(current.lastActivityAt ?? current.firstSeenAt)}
+                    </p>
+                    <Pills row={current} />
+                  </div>
+                  <div className="mt-4">
+                    <Link
+                      to="/admin/customer/$id"
+                      params={{ id: current.id }}
+                      className="inline-flex h-9 items-center rounded-[10px] bg-foreground px-4 text-xs font-semibold text-background"
+                    >
+                      Detail pelanggan lengkap
+                    </Link>
+                  </div>
+                </AdminSurface>
+              )}
+            </div>
           </>
         )}
       </div>

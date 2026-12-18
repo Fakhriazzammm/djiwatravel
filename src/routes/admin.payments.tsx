@@ -1,4 +1,4 @@
-import { ArrowUpDown, CreditCard, Eye, EyeOff, RefreshCw, Search } from "lucide-react";
+import { ArrowUpDown, CreditCard, Eye, EyeOff, RefreshCw, Search, X } from "lucide-react";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
@@ -77,42 +77,46 @@ function AdminPayments() {
       : privateMode
         ? `${payment.currencyCode} ••••`
         : `${payment.currencyCode} ${payment.amount.toLocaleString("id-ID")}`;
-  const row = (payment: (typeof result.rows)[number]) => (
-    <>
-      <td className="py-2">
-        <StatusPill tone={payment.lastError ? "danger" : "warn"}>
-          {humanizeAdminStatus(payment.status)}
-        </StatusPill>
-        <span className="mt-1 block max-w-40 truncate text-[11px] text-destructive">
-          {payment.lastError ?? payment.eventType ?? "Reason unknown"}
-        </span>
-      </td>
-      <td>{projectAdminCustomer(payment.customer, privateMode).label}</td>
-      <td>
-        <Link to={payment.detailHref as never} className="font-semibold text-brand-red">
-          {projectAdminIdentifier(payment.displayIdentifier, privateMode)}
-        </Link>
-      </td>
-      <td className="max-w-44 truncate" title={projectAdminTitle(payment.itemSummary, privateMode)}>
-        {projectAdminPrivacy(payment.itemSummary ?? "Paket belum tersedia", privateMode)}
-      </td>
-      <td className="whitespace-nowrap">{displayAmount(payment)}</td>
-      <td className="whitespace-nowrap">
-        {formatAdminDateTime(payment.orderCreatedAt ?? payment.createdAt)}
-      </td>
-      <td className="whitespace-nowrap">{formatAdminDateTime(payment.updatedAt)}</td>
-      <td className="whitespace-nowrap">{ageFrom(payment.updatedAt)}</td>
-      <td className="max-w-32 truncate">
-        {projectAdminPrivacy(payment.paymentProviderLabel ?? "Metode belum tercatat", privateMode)}
-        {payment.paymentReference
-          ? ` · ${projectAdminPrivacy(payment.paymentReference, privateMode)}`
-          : ""}
-      </td>
-    </>
+
+  const [selected, setSelected] = useState<string | null>(null);
+  type PaymentRow = (typeof result.rows)[number];
+  const current = result.rows.find((payment) => payment.detailHref === selected) ?? null;
+  const failedOnPage = result.rows.filter((payment) => payment.lastError).length;
+  const reason = (payment: PaymentRow) =>
+    payment.lastError ?? payment.eventType ?? "Reason unknown";
+  const method = (payment: PaymentRow) =>
+    `${projectAdminPrivacy(payment.paymentProviderLabel ?? "Metode belum tercatat", privateMode)}${
+      payment.paymentReference
+        ? ` · ${projectAdminPrivacy(payment.paymentReference, privateMode)}`
+        : ""
+    }`;
+  const iconButton =
+    "min-h-10 min-w-10 rounded-xl border border-border bg-surface p-2 hover:bg-secondary";
+  const sortButton = (key: PaymentSortKey, label: string) => (
+    <button type="button" onClick={() => setSort(key)} className="inline-flex items-center gap-1">
+      {label} <ArrowUpDown className="size-3" />
+    </button>
   );
   return (
     <AdminShell title="Payments" subtitle="Monitor exception pembayaran dan status provisioning.">
       <div className="space-y-2">
+        <AdminStatStrip
+          columns={3}
+          items={[
+            { label: "Total exception", value: result.total },
+            {
+              label: "Ditampilkan",
+              value: result.rows.length,
+              detail: `Halaman ${result.page + 1}`,
+            },
+            {
+              label: "Dengan error",
+              value: failedOnPage,
+              tone: failedOnPage > 0 ? "danger" : "neutral",
+              detail: "di halaman ini",
+            },
+          ]}
+        />
         <AdminSurface className="p-2.5">
           <div className="flex gap-2" aria-live="polite">
             <label className="relative min-w-0 flex-1">
@@ -122,14 +126,14 @@ function AdminPayments() {
                 onChange={(event) => updateSearch({ q: event.target.value, page: 0 })}
                 placeholder={searchPlaceholder}
                 aria-label="Cari payment atau order"
-                className="min-h-11 w-full rounded-xl border border-border bg-secondary pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-h-10 w-full rounded-xl border border-border bg-secondary pl-9 pr-3 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </label>
             <select
               aria-label="Filter status pembayaran"
               value={search.status}
               onChange={(event) => updateSearch({ status: event.target.value, page: 0 })}
-              className="min-h-11 max-w-[132px] rounded-xl border border-border bg-surface px-2 text-xs"
+              className="min-h-10 max-w-[132px] rounded-xl border border-border bg-surface px-2 text-xs"
             >
               {statuses.map((value) => (
                 <option key={value} value={value}>
@@ -142,7 +146,7 @@ function AdminPayments() {
               onClick={() => setPrivateMode((value) => !value)}
               aria-label="Mode privasi"
               aria-pressed={privateMode}
-              className="min-h-11 min-w-11 rounded-xl border border-border bg-surface p-2"
+              className={iconButton}
             >
               {privateMode ? (
                 <EyeOff className="mx-auto size-4" />
@@ -155,131 +159,237 @@ function AdminPayments() {
               onClick={refresh}
               disabled={refreshing}
               aria-label="Refresh payments"
-              className="min-h-11 min-w-11 rounded-xl border border-border bg-surface p-2"
+              className={iconButton}
             >
               <RefreshCw className={`mx-auto size-4 ${refreshing ? "animate-spin" : ""}`} />
             </button>
           </div>
         </AdminSurface>
-        <AdminSurface className="p-3">
-          {result.rows.length === 0 ? (
-            <div className="rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground">
+        {result.rows.length === 0 ? (
+          <AdminSurface className="p-4">
+            <div className="flex items-center gap-3 text-sm text-muted-foreground">
+              <CreditCard className="size-5" />
               Tidak ada payment exception yang cocok.
             </div>
-          ) : (
-            <>
-              <div className="mb-2 flex items-center justify-between text-[11px] text-muted-foreground">
-                <span>Exception terbaru</span>
-                <span>
-                  {result.rows.length} dari {result.total}
-                </span>
-              </div>
-              <div className="space-y-1.5 lg:hidden">
-                {result.rows.map((payment) => (
-                  <div
-                    key={payment.detailHref}
-                    className="block w-full rounded-xl border border-border p-2.5 text-left text-xs"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate font-semibold">
-                        {projectAdminIdentifier(payment.displayIdentifier, privateMode)}
-                      </span>
-                      <StatusPill tone={payment.lastError ? "danger" : "warn"}>
-                        {humanizeAdminStatus(payment.status)}
-                      </StatusPill>
+          </AdminSurface>
+        ) : (
+          <>
+            <div className="flex items-start gap-3">
+              <AdminSurface className="hidden min-w-0 flex-1 p-3 lg:block">
+                <div className="mb-2 flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>Exception terbaru</span>
+                  <span>
+                    {result.rows.length} dari {result.total}
+                  </span>
+                </div>
+                <div className="overflow-auto">
+                  <table className="w-full min-w-[980px] text-left text-xs">
+                    <thead className="border-b text-muted-foreground">
+                      <tr>
+                        <th className="px-2.5 py-2 font-medium">
+                          {sortButton("status", "Status / reason")}
+                        </th>
+                        <th className="px-2.5 py-2 font-medium">Customer</th>
+                        <th className="px-2.5 py-2 font-medium">Order</th>
+                        <th className="px-2.5 py-2 font-medium">Paket</th>
+                        <th className="px-2.5 py-2 font-medium">
+                          {sortButton("amount", "Amount")}
+                        </th>
+                        <th className="px-2.5 py-2 font-medium">
+                          {sortButton("createdAt", "Created")}
+                        </th>
+                        <th className="px-2.5 py-2 font-medium">
+                          {sortButton("updatedAt", "Updated")}
+                        </th>
+                        <th className="px-2.5 py-2 font-medium">Age</th>
+                        <th className="px-2.5 py-2 font-medium">Metode / referensi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {result.rows.map((payment) => (
+                        <tr
+                          key={payment.detailHref}
+                          tabIndex={0}
+                          onClick={() => setSelected(payment.detailHref)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              setSelected(payment.detailHref);
+                            }
+                          }}
+                          className={`cursor-pointer outline-none hover:bg-secondary focus-visible:bg-secondary ${
+                            current?.detailHref === payment.detailHref ? "bg-secondary" : ""
+                          }`}
+                        >
+                          <td className="px-2.5 py-2">
+                            <StatusPill tone={payment.lastError ? "danger" : "warn"}>
+                              {humanizeAdminStatus(payment.status)}
+                            </StatusPill>
+                            <span className="mt-1 block max-w-40 truncate text-[11px] text-destructive">
+                              {reason(payment)}
+                            </span>
+                          </td>
+                          <td className="px-2.5 py-2">
+                            {projectAdminCustomer(payment.customer, privateMode).label}
+                          </td>
+                          <td className="px-2.5 py-2">
+                            <Link
+                              to={payment.detailHref as never}
+                              onClick={(event) => event.stopPropagation()}
+                              className="font-semibold text-brand-red"
+                            >
+                              {projectAdminIdentifier(payment.displayIdentifier, privateMode)}
+                            </Link>
+                          </td>
+                          <td
+                            className="max-w-44 truncate px-2.5 py-2"
+                            title={projectAdminTitle(payment.itemSummary, privateMode)}
+                          >
+                            {projectAdminPrivacy(
+                              payment.itemSummary ?? "Paket belum tersedia",
+                              privateMode,
+                            )}
+                          </td>
+                          <td className="whitespace-nowrap px-2.5 py-2 font-semibold">
+                            {displayAmount(payment)}
+                          </td>
+                          <td className="whitespace-nowrap px-2.5 py-2 text-muted-foreground">
+                            {formatAdminDateTime(payment.orderCreatedAt ?? payment.createdAt)}
+                          </td>
+                          <td className="whitespace-nowrap px-2.5 py-2 text-muted-foreground">
+                            {formatAdminDateTime(payment.updatedAt)}
+                          </td>
+                          <td className="whitespace-nowrap px-2.5 py-2 text-muted-foreground">
+                            {ageFrom(payment.updatedAt)}
+                          </td>
+                          <td className="max-w-40 truncate px-2.5 py-2">{method(payment)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </AdminSurface>
+              {current && (
+                <AdminSurface
+                  className="sticky top-28 hidden w-[340px] shrink-0 p-4 xl:block"
+                  as="aside"
+                >
+                  <div className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="break-all text-sm font-bold">
+                        {projectAdminIdentifier(current.displayIdentifier, privateMode)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Update {formatAdminDateTime(current.updatedAt)} ·{" "}
+                        {ageFrom(current.updatedAt)}
+                      </p>
                     </div>
-                    <div className="mt-1 grid grid-cols-2 gap-x-3 text-[11px] text-muted-foreground">
-                      <span className="truncate">
-                        {projectAdminCustomer(payment.customer, privateMode).label}
-                      </span>
-                      <span className="truncate text-right">{displayAmount(payment)}</span>
-                      <span className="truncate">
-                        {projectAdminPrivacy(payment.itemSummary ?? "Paket —", privateMode)}
-                      </span>
-                      <span className="truncate text-right">{ageFrom(payment.updatedAt)}</span>
-                    </div>
-                    <p className="mt-1 truncate text-[10px] text-destructive">
-                      {payment.lastError ?? payment.eventType ?? "Reason unknown"}
+                    <button
+                      type="button"
+                      aria-label="Tutup detail"
+                      onClick={() => setSelected(null)}
+                      className="rounded-lg bg-secondary p-1.5"
+                    >
+                      <X className="size-4" />
+                    </button>
+                  </div>
+                  <div className="mt-3 space-y-1.5 rounded-xl bg-secondary p-3 text-[13px]">
+                    <b className="block">
+                      {projectAdminPrivacy(
+                        current.itemSummary ?? "Paket belum tersedia",
+                        privateMode,
+                      )}
+                    </b>
+                    <span className="block">
+                      {displayAmount(current)} · {method(current)}
+                    </span>
+                    <StatusPill tone={current.lastError ? "danger" : "warn"}>
+                      {humanizeAdminStatus(current.status)}
+                    </StatusPill>
+                    <span className="block break-words text-xs text-destructive">
+                      {reason(current)}
+                    </span>
+                  </div>
+                  <div className="mt-3 text-[13px]">
+                    <p className="font-semibold">
+                      {projectAdminCustomer(current.customer, privateMode).label}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Order dibuat{" "}
+                      {formatAdminDateTime(current.orderCreatedAt ?? current.createdAt)}
                     </p>
                   </div>
-                ))}
-              </div>
-              <div className="hidden overflow-auto lg:block">
-                <table className="w-full min-w-[1250px] table-fixed text-left text-xs">
-                  <thead className="sticky top-0 bg-surface">
-                    <tr className="border-b text-muted-foreground">
-                      <th className="w-32 py-2">
-                        <button
-                          onClick={() => setSort("status")}
-                          className="inline-flex items-center gap-1"
-                        >
-                          Status / reason <ArrowUpDown className="size-3" />
-                        </button>
-                      </th>
-                      <th className="w-32">Customer</th>
-                      <th className="w-32">Order</th>
-                      <th className="w-44">Paket</th>
-                      <th className="w-28">
-                        <button
-                          onClick={() => setSort("amount")}
-                          className="inline-flex items-center gap-1"
-                        >
-                          Amount <ArrowUpDown className="size-3" />
-                        </button>
-                      </th>
-                      <th className="w-32">
-                        <button
-                          onClick={() => setSort("createdAt")}
-                          className="inline-flex items-center gap-1"
-                        >
-                          Created <ArrowUpDown className="size-3" />
-                        </button>
-                      </th>
-                      <th className="w-32">
-                        <button
-                          onClick={() => setSort("updatedAt")}
-                          className="inline-flex items-center gap-1"
-                        >
-                          Updated <ArrowUpDown className="size-3" />
-                        </button>
-                      </th>
-                      <th className="w-20">Age</th>
-                      <th>Metode / referensi</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {result.rows.map((payment) => (
-                      <tr key={payment.detailHref}>{row(payment)}</tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-          <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-            <span>
-              Halaman {result.page + 1} · {result.total} total
-            </span>
-            <div className="flex gap-1.5">
-              <button
-                type="button"
-                disabled={result.page === 0}
-                onClick={() => updateSearch({ page: result.page - 1 })}
-                className="min-h-9 rounded-lg border px-2.5 disabled:opacity-40"
-              >
-                ‹
-              </button>
-              <button
-                type="button"
-                disabled={!result.hasMore}
-                onClick={() => updateSearch({ page: result.page + 1 })}
-                className="min-h-9 rounded-lg border px-2.5 disabled:opacity-40"
-              >
-                ›
-              </button>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Link
+                      to={current.detailHref as never}
+                      className="inline-flex h-9 items-center rounded-[10px] bg-foreground px-4 text-xs font-semibold text-background"
+                    >
+                      Detail & aksi lengkap
+                    </Link>
+                  </div>
+                </AdminSurface>
+              )}
             </div>
+            <div className="lg:hidden">
+              <AdminSurface className="p-3">
+                <div className="space-y-1.5">
+                  {result.rows.map((payment) => (
+                    <Link
+                      key={payment.detailHref}
+                      to={payment.detailHref as never}
+                      className="block w-full rounded-xl bg-secondary p-2.5 text-left text-xs active:bg-secondary/70"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-semibold">
+                          {projectAdminIdentifier(payment.displayIdentifier, privateMode)}
+                        </span>
+                        <StatusPill tone={payment.lastError ? "danger" : "warn"}>
+                          {humanizeAdminStatus(payment.status)}
+                        </StatusPill>
+                      </div>
+                      <div className="mt-1 grid grid-cols-2 gap-x-3 text-[11px] text-muted-foreground">
+                        <span className="truncate">
+                          {projectAdminCustomer(payment.customer, privateMode).label}
+                        </span>
+                        <span className="truncate text-right">{displayAmount(payment)}</span>
+                        <span className="truncate">
+                          {projectAdminPrivacy(payment.itemSummary ?? "Paket —", privateMode)}
+                        </span>
+                        <span className="truncate text-right">{ageFrom(payment.updatedAt)}</span>
+                      </div>
+                      <p className="mt-1 truncate text-[10px] text-destructive">
+                        {reason(payment)}
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+              </AdminSurface>
+            </div>
+          </>
+        )}
+        <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+          <span>
+            Halaman {result.page + 1} · {result.total} total
+          </span>
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              disabled={result.page === 0}
+              onClick={() => updateSearch({ page: result.page - 1 })}
+              className="min-h-9 rounded-lg border px-2.5 disabled:opacity-40"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              disabled={!result.hasMore}
+              onClick={() => updateSearch({ page: result.page + 1 })}
+              className="min-h-9 rounded-lg border px-2.5 disabled:opacity-40"
+            >
+              ›
+            </button>
           </div>
-        </AdminSurface>
+        </div>
       </div>
     </AdminShell>
   );

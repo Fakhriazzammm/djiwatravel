@@ -1,4 +1,4 @@
-import { CircleAlert, Database, Server } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import { createFileRoute } from "@tanstack/react-router";
 import { requireAdmin } from "@/lib/admin-guard";
 import {
@@ -74,98 +74,31 @@ function AdminSettings() {
   const ready = counted.filter((x) => x.ready).length;
   return (
     <AdminShell title="Pengaturan" subtitle="Server readiness">
-      <section id="esim" className="scroll-mt-24">
-        <AdminHomeEsimPanel initial={homeEsim.config} version={homeEsim.version} railPool={rail} />
-      </section>
-      <section id="marketing" className="scroll-mt-24">
-        <AdminGeoPanel initial={geo.config} version={geo.version} />
-      </section>
-      <section id="pwa" className="scroll-mt-24">
-        <AdminPwaPanel initial={pwa.config} version={pwa.version} stats={pwa.stats} />
-      </section>
-      <AdminEsimSharingPanel initial={esimSharing.config} version={esimSharing.version} />
-      <section id="itinerary" className="scroll-mt-24">
-        <AdminItineraryMapPanel
-          initial={itineraryMap.config}
-          version={itineraryMap.version}
-          stats={itineraryMap.stats}
-          geocoder={itineraryMap.geocoder}
-        />
-      </section>
-      <section id="receipt" className="scroll-mt-24">
-        <AdminReceiptScanPanel
-          initial={receiptScan.config}
-          version={receiptScan.version}
-          stats={receiptScan.stats}
-          aiConfigured={receiptScan.aiConfigured}
-        />
-      </section>
-      <section id="places" className="scroll-mt-24">
-        <AdminPlaceIdeasPanel
-          initial={placeIdeas.config}
-          version={placeIdeas.version}
-          stats={placeIdeas.stats}
-          recent={placeIdeas.recent}
-          keys={placeIdeas.keys}
-        />
-      </section>
-      <section id="assistant" className="scroll-mt-24">
-        <AdminTripAssistantPanel
-          initial={tripAssistant.config}
-          version={tripAssistant.version}
-          stats={tripAssistant.stats}
-          recent={tripAssistant.recent}
-          keyConfigured={tripAssistant.keyConfigured}
-          reminderSent={tripAssistant.reminders.sent30d}
-        />
-        <div className="mt-3">
-          <AdminCityCosts />
-        </div>
-        <div className="mt-3">
-          <AdminTravoDocs />
-        </div>
-      </section>
-      <section id="guests" className="scroll-mt-24">
-        <AdminGuestTripsPanel
-          initial={guestTrips.config}
-          version={guestTrips.version}
-          stats={guestTrips.stats}
-        />
-      </section>
-      <section id="flights" className="scroll-mt-24">
-        <AdminFlightsPanel
-          initial={flights.config}
-          version={flights.version}
-          tokenConfigured={flights.tokenConfigured}
-          stats={flights.stats}
-        />
-      </section>
-      <AdminGooglePanel overview={google} />
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <SectionHeading
-            title="System readiness"
-            detail="Credential, secret, pricing, dan maintenance tetap di server."
-          />
-          <StatusPill tone={ready === counted.length ? "good" : "warn"}>
-            {ready}/{counted.length} ready
-          </StatusPill>
-        </div>
-        <AdminSurface className="p-2.5">
-          <AdminStatStrip
-            columns={3}
-            items={[
-              {
-                label: "Ready",
-                value: String(ready),
-                tone: ready === counted.length ? "good" : "warn",
-              },
-              { label: "Belum tersedia", value: String(counted.length - ready) },
-            ]}
-          />
-        </AdminSurface>
-        <AdminSurface className="p-3">
-          <div className="divide-y divide-border">
+      <div className="space-y-3">
+        <AdminSurface className="p-3" data-testid="admin-readiness-board">
+          <div className="flex items-center justify-between gap-2">
+            <SectionHeading
+              title="System readiness"
+              detail="Credential, secret, pricing, dan maintenance tetap di server."
+            />
+            <StatusPill tone={ready === counted.length ? "good" : "warn"}>
+              {ready}/{counted.length} ready
+            </StatusPill>
+          </div>
+          <div className="mt-2.5 rounded-xl border border-border/70 p-2">
+            <AdminStatStrip
+              columns={3}
+              items={[
+                {
+                  label: "Ready",
+                  value: String(ready),
+                  tone: ready === counted.length ? "good" : "warn",
+                },
+                { label: "Belum tersedia", value: String(counted.length - ready) },
+              ]}
+            />
+          </div>
+          <div className="mt-2 divide-y divide-border/70">
             {readiness.map((item) => (
               <ReadinessRow key={item.name} item={item} />
             ))}
@@ -175,6 +108,77 @@ function AdminSettings() {
             <p>Secret dan raw provider payload tidak pernah ditampilkan.</p>
           </div>
         </AdminSurface>
+        <section id="esim" className="scroll-mt-24">
+          <AdminHomeEsimPanel
+            initial={homeEsim.config}
+            version={homeEsim.version}
+            railPool={rail}
+          />
+        </section>
+        <section id="marketing" className="scroll-mt-24">
+          <AdminGeoPanel initial={geo.config} version={geo.version} />
+        </section>
+        <section id="pwa" className="scroll-mt-24">
+          <AdminPwaPanel initial={pwa.config} version={pwa.version} stats={pwa.stats} />
+        </section>
+        <AdminEsimSharingPanel initial={esimSharing.config} version={esimSharing.version} />
+        <section id="itinerary" className="scroll-mt-24">
+          <AdminItineraryMapPanel
+            initial={itineraryMap.config}
+            version={itineraryMap.version}
+            stats={itineraryMap.stats}
+            geocoder={itineraryMap.geocoder}
+          />
+        </section>
+        <section id="receipt" className="scroll-mt-24">
+          <AdminReceiptScanPanel
+            initial={receiptScan.config}
+            version={receiptScan.version}
+            stats={receiptScan.stats}
+            aiConfigured={receiptScan.aiConfigured}
+          />
+        </section>
+        <section id="places" className="scroll-mt-24">
+          <AdminPlaceIdeasPanel
+            initial={placeIdeas.config}
+            version={placeIdeas.version}
+            stats={placeIdeas.stats}
+            recent={placeIdeas.recent}
+            keys={placeIdeas.keys}
+          />
+        </section>
+        <section id="assistant" className="scroll-mt-24">
+          <AdminTripAssistantPanel
+            initial={tripAssistant.config}
+            version={tripAssistant.version}
+            stats={tripAssistant.stats}
+            recent={tripAssistant.recent}
+            keyConfigured={tripAssistant.keyConfigured}
+            reminderSent={tripAssistant.reminders.sent30d}
+          />
+          <div className="mt-3">
+            <AdminCityCosts />
+          </div>
+          <div className="mt-3">
+            <AdminTravoDocs />
+          </div>
+        </section>
+        <section id="guests" className="scroll-mt-24">
+          <AdminGuestTripsPanel
+            initial={guestTrips.config}
+            version={guestTrips.version}
+            stats={guestTrips.stats}
+          />
+        </section>
+        <section id="flights" className="scroll-mt-24">
+          <AdminFlightsPanel
+            initial={flights.config}
+            version={flights.version}
+            tokenConfigured={flights.tokenConfigured}
+            stats={flights.stats}
+          />
+        </section>
+        <AdminGooglePanel overview={google} />
       </div>
     </AdminShell>
   );
@@ -184,15 +188,10 @@ function ReadinessRow({
 }: {
   item: { name: string; ready: boolean; detail: string; external?: boolean };
 }) {
+  const dot = item.external ? "bg-muted-foreground/50" : item.ready ? "bg-success" : "bg-[#b87400]";
   return (
-    <div className="flex min-h-14 items-center gap-3 py-2">
-      <span className="rounded-xl bg-secondary p-2">
-        {item.ready ? (
-          <Database className="size-4 text-success" />
-        ) : (
-          <Server className="size-4 text-muted-foreground" />
-        )}
-      </span>
+    <div className="flex min-h-12 items-center gap-3 py-2">
+      <span className={`size-2.5 shrink-0 rounded-full ${dot}`} aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold">{item.name}</p>
         <p className="truncate text-xs text-muted-foreground">{item.detail}</p>

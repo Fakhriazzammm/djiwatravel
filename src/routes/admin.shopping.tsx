@@ -5,6 +5,7 @@ import { useLocation, createFileRoute, useRouter } from "@tanstack/react-router"
 import { AlertTriangle, ExternalLink, LoaderCircle, RefreshCw } from "lucide-react";
 import {
   AdminShell,
+  AdminStatStrip,
   AdminSurface,
   CountBadge,
   SectionHeading,
@@ -173,43 +174,160 @@ function Orders({
   refresh: () => Promise<unknown>;
 }) {
   const [filter, setFilter] = useState<"ALL" | ShopperOrderStatus>("ALL");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1280px)");
+    const sync = () => setWide(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
   const rows = useMemo(
     () => data.orders.filter((o) => filter === "ALL" || o.status === filter),
     [data.orders, filter],
   );
+  const selected = data.orders.find((o) => o.id === selectedId) ?? null;
+  const toggle = (id: string) => setSelectedId((cur) => (cur === id ? null : id));
+  const refundCount = data.orders.filter((o) => o.refundNeeded).length;
+  const openCount = data.orders.filter(
+    (o) => !["DELIVERED", "CANCELLED", "EXPIRED"].includes(o.status),
+  ).length;
+  const detail = (o: Order) => (
+    <OrderCard key={o.id} order={o} setNotice={setNotice} refresh={refresh} />
+  );
   return (
-    <AdminSurface className="p-3">
-      <SectionHeading
-        title="Pesanan"
-        detail="Yang sudah dibayar dan menunggu dibeli ada paling atas."
+    <div className="space-y-3">
+      <AdminStatStrip
+        columns={4}
+        items={[
+          {
+            label: "Perlu dibeli",
+            value: data.counts["PAID"] ?? 0,
+            tone: (data.counts["PAID"] ?? 0) > 0 ? "warn" : "neutral",
+          },
+          { label: "Pesanan berjalan", value: openCount },
+          {
+            label: "Perlu refund",
+            value: refundCount,
+            tone: refundCount > 0 ? "danger" : "neutral",
+          },
+          { label: "Total pesanan", value: data.orders.length },
+        ]}
       />
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        {(["ALL", ...Object.keys(ORDER_STATUS_LABEL)] as ("ALL" | ShopperOrderStatus)[]).map(
-          (s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setFilter(s)}
-              className={`min-h-8 rounded-full px-3 text-xs font-semibold ${filter === s ? "bg-brand-red text-white" : "bg-secondary"}`}
-            >
-              {s === "ALL" ? "Semua" : ORDER_STATUS_LABEL[s]}
-              {s !== "ALL" && data.counts[s] ? ` · ${data.counts[s]}` : ""}
-            </button>
-          ),
+      <div className="flex items-start gap-3">
+        <AdminSurface className="min-w-0 flex-1 p-3">
+          <SectionHeading
+            title="Pesanan"
+            detail="Yang sudah dibayar dan menunggu dibeli ada paling atas."
+          />
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {(["ALL", ...Object.keys(ORDER_STATUS_LABEL)] as ("ALL" | ShopperOrderStatus)[]).map(
+              (s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setFilter(s)}
+                  className={`min-h-8 rounded-full px-3 text-xs font-semibold ${filter === s ? "bg-brand-red text-white" : "bg-secondary"}`}
+                >
+                  {s === "ALL" ? "Semua" : ORDER_STATUS_LABEL[s]}
+                  {s !== "ALL" && data.counts[s] ? ` · ${data.counts[s]}` : ""}
+                </button>
+              ),
+            )}
+          </div>
+          {rows.length === 0 ? (
+            <div className="mt-4 rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+              Belum ada pesanan.
+            </div>
+          ) : (
+            <>
+              <div className="mt-3 hidden overflow-x-auto md:block">
+                <table className="w-full text-left text-xs">
+                  <thead className="text-[11px] text-muted-foreground">
+                    <tr className="border-b border-border/70">
+                      <th className="py-2 pr-3 font-medium">Kode</th>
+                      <th className="py-2 pr-3 font-medium">Penerima</th>
+                      <th className="py-2 pr-3 font-medium">Barang</th>
+                      <th className="py-2 pr-3 text-right font-medium">Total</th>
+                      <th className="py-2 pr-3 font-medium">Status</th>
+                      <th className="py-2 font-medium">Dibuat</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((o) => (
+                      <tr
+                        key={o.id}
+                        onClick={() => toggle(o.id)}
+                        className={`cursor-pointer border-b border-border/50 hover:bg-secondary/60 ${selectedId === o.id ? "bg-secondary" : ""}`}
+                      >
+                        <td className="py-2 pr-3 font-semibold text-brand-red">{o.code}</td>
+                        <td className="py-2 pr-3">{o.recipientName}</td>
+                        <td className="py-2 pr-3 tabular-nums">
+                          {(o.items as OrderLine[]).length} item
+                        </td>
+                        <td className="py-2 pr-3 text-right tabular-nums">
+                          {formatIdr(o.totalIdr)}
+                        </td>
+                        <td className="py-2 pr-3">
+                          <span className="inline-flex items-center gap-1.5">
+                            <StatusPill tone={tone(o.status)}>
+                              {ORDER_STATUS_LABEL[o.status]}
+                            </StatusPill>
+                            {o.refundNeeded && <StatusPill tone="danger">Perlu refund</StatusPill>}
+                          </span>
+                        </td>
+                        <td className="py-2 text-muted-foreground">
+                          {formatAdminDateTime(o.createdAt)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <ul className="mt-3 space-y-2 md:hidden">
+                {rows.map((o) => (
+                  <li key={o.id}>
+                    <button
+                      type="button"
+                      onClick={() => toggle(o.id)}
+                      className={`w-full rounded-xl border border-border/70 p-3 text-left ${selectedId === o.id ? "bg-secondary" : "bg-background"}`}
+                    >
+                      <span className="flex items-start justify-between gap-2">
+                        <span className="font-semibold text-brand-red">{o.code}</span>
+                        <StatusPill tone={tone(o.status)}>
+                          {ORDER_STATUS_LABEL[o.status]}
+                        </StatusPill>
+                      </span>
+                      <span className="mt-0.5 block text-xs">
+                        {o.recipientName} · {formatIdr(o.totalIdr)}
+                      </span>
+                      <span className="block text-[11px] text-muted-foreground">
+                        {formatAdminDateTime(o.createdAt)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {!wide && selected && rows.some((o) => o.id === selected.id) && (
+                <div className="mt-3">{detail(selected)}</div>
+              )}
+            </>
+          )}
+        </AdminSurface>
+        {wide && (
+          <AdminSurface as="aside" className="sticky top-28 w-[340px] shrink-0 p-3">
+            {selected ? (
+              detail(selected)
+            ) : (
+              <p className="p-4 text-center text-xs text-muted-foreground">
+                Pilih pesanan untuk melihat detail dan tindakan.
+              </p>
+            )}
+          </AdminSurface>
         )}
       </div>
-      {rows.length === 0 ? (
-        <div className="mt-4 rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-          Belum ada pesanan.
-        </div>
-      ) : (
-        <div className="mt-3 space-y-2">
-          {rows.map((o) => (
-            <OrderCard key={o.id} order={o} setNotice={setNotice} refresh={refresh} />
-          ))}
-        </div>
-      )}
-    </AdminSurface>
+    </div>
   );
 }
 
@@ -298,7 +416,7 @@ function OrderCard({
   }
 
   return (
-    <article className="rounded-xl bg-secondary p-3">
+    <article className="rounded-xl bg-secondary p-3 xl:bg-transparent xl:p-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-semibold text-brand-red">{order.code}</p>

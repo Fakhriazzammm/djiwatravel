@@ -8,7 +8,13 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/admin-guard";
 import { getTravelFinanceReport, submitTravelExpense } from "@/lib/admin-finance.fn";
 import { formatAdminDateTime } from "@/lib/admin-display";
-import { AdminShell, SectionHeading, StatusPill } from "@/components/admin-shell";
+import {
+  AdminShell,
+  AdminStatStrip,
+  AdminSurface,
+  SectionHeading,
+  StatusPill,
+} from "@/components/admin-shell";
 import {
   DEFAULT_REPORT_DAYS,
   MAX_REPORT_DAYS,
@@ -125,7 +131,7 @@ function AdminFinance() {
       title="Keuangan"
       subtitle="Buku Travel terpisah dari buku F&B — angka di sini hanya milik Travel."
     >
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div
           className="flex flex-wrap items-center gap-2"
           role="group"
@@ -174,7 +180,7 @@ function AdminFinance() {
       </div>
 
       {view.state !== "ok" ? (
-        <section className="mt-4 rounded-xl border border-[#f5d8b0] bg-[#fff8ef] p-4 text-sm text-[#8a5a00]">
+        <section className="mt-3 rounded-2xl border border-[#f5d8b0] bg-[#fff8ef] p-4 text-sm text-[#8a5a00]">
           Buku Travel tidak bisa dibaca sekarang ({view.error}). Order dan pembayaran pelanggan
           tidak terpengaruh; angka akan muncul lagi setelah layanan finance merespons.
         </section>
@@ -182,52 +188,42 @@ function AdminFinance() {
 
       {report ? (
         <>
-          <section
-            className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4"
-            aria-label="Ringkasan buku Travel"
-          >
-            {[
-              {
-                label: "Pemasukan",
-                value: report.totals.income,
-                detail: `${report.totals.incomeCount} transaksi`,
-              },
-              {
-                label: "Pengeluaran",
-                value: report.totals.expense,
-                detail: `${report.totals.expenseCount} transaksi`,
-              },
-              {
-                label: "Selisih bersih",
-                value: report.totals.net,
-                detail: `${report.days} hari terakhir`,
-              },
-            ].map((card) => (
-              <article key={card.label} className="rounded-xl border border-border bg-surface p-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                  {card.label}
-                </p>
-                <p className="mt-2 text-xl font-bold">{amount(card.value, privateMode)}</p>
-                <p className="mt-1 text-[11px] text-muted-foreground">{card.detail}</p>
-              </article>
-            ))}
-            <article className="rounded-xl border border-border bg-surface p-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                Total transaksi
-              </p>
-              <p className="mt-2 text-xl font-bold">
-                {privateMode ? "••••" : report.totals.incomeCount + report.totals.expenseCount}
-              </p>
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                {report.truncated
-                  ? "Melebihi batas tampilan — persempit periode"
-                  : "Seluruh baris periode ini"}
-              </p>
-            </article>
+          <section className="mt-3" aria-label="Ringkasan buku Travel">
+            <AdminStatStrip
+              columns={4}
+              items={[
+                {
+                  label: "Pemasukan",
+                  value: amount(report.totals.income, privateMode),
+                  detail: `${report.totals.incomeCount} transaksi`,
+                  tone: "good",
+                },
+                {
+                  label: "Pengeluaran",
+                  value: amount(report.totals.expense, privateMode),
+                  detail: `${report.totals.expenseCount} transaksi`,
+                  tone: "warn",
+                },
+                {
+                  label: "Selisih bersih",
+                  value: amount(report.totals.net, privateMode),
+                  detail: `${report.days} hari terakhir`,
+                },
+                {
+                  label: "Total transaksi",
+                  value: privateMode
+                    ? "••••"
+                    : report.totals.incomeCount + report.totals.expenseCount,
+                  detail: report.truncated
+                    ? "Melebihi batas tampilan — persempit periode"
+                    : "Seluruh baris periode ini",
+                },
+              ]}
+            />
           </section>
 
-          <section className="mt-4 grid gap-3 lg:grid-cols-[1.3fr_.9fr]">
-            <article className="rounded-xl border border-border bg-surface p-4">
+          <section className="mt-3 grid gap-3 lg:grid-cols-[1.3fr_.9fr]">
+            <AdminSurface as="article" className="p-3.5">
               <SectionHeading
                 title="Arus harian"
                 detail="Pemasukan dan pengeluaran per hari, WIB."
@@ -260,9 +256,9 @@ function AdminFinance() {
                   ))}
                 </ul>
               )}
-            </article>
+            </AdminSurface>
 
-            <article className="rounded-xl border border-border bg-surface p-4">
+            <AdminSurface as="article" className="p-3.5">
               <SectionHeading
                 title="Per kategori"
                 detail="Ke mana uang Travel pergi dan dari mana datangnya."
@@ -291,11 +287,11 @@ function AdminFinance() {
                   ))}
                 </ul>
               )}
-            </article>
+            </AdminSurface>
           </section>
 
-          <section className="mt-4">
-            <article className="rounded-xl border border-border bg-surface p-4">
+          <section className="mt-3">
+            <AdminSurface as="article" className="p-3.5">
               <SectionHeading
                 title="Transaksi terbaru"
                 detail="Baris dari buku Travel, terbaru lebih dulu."
@@ -303,37 +299,40 @@ function AdminFinance() {
               {report.recent.length === 0 ? (
                 <p className="mt-6 text-sm text-muted-foreground">Belum ada transaksi.</p>
               ) : (
-                <div className="mt-4 max-h-56 overflow-auto overscroll-contain">
+                <div className="mt-3 hidden max-h-96 overflow-x-auto overflow-y-auto overscroll-contain rounded-xl border border-border/70 md:block">
                   <table className="w-full min-w-[560px] text-sm">
                     <thead className="text-left text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
                       <tr>
-                        <th className="pb-2">Waktu (WIB)</th>
-                        <th className="pb-2">Jenis</th>
-                        <th className="pb-2">Kategori</th>
-                        <th className="pb-2">Keterangan</th>
-                        <th className="pb-2 text-right">Jumlah</th>
+                        <th className="px-3 py-2">Waktu (WIB)</th>
+                        <th className="px-3 py-2">Jenis</th>
+                        <th className="px-3 py-2">Kategori</th>
+                        <th className="px-3 py-2">Keterangan</th>
+                        <th className="px-3 py-2 text-right">Jumlah</th>
                       </tr>
                     </thead>
                     <tbody>
                       {report.recent.slice(0, 25).map((entry) => (
-                        <tr key={entry.sourceId} className="border-t border-border">
-                          <td className="py-2 text-xs text-muted-foreground">
+                        <tr
+                          key={entry.sourceId}
+                          className="border-t border-border/60 first:border-t-0"
+                        >
+                          <td className="px-3 py-2 text-xs text-muted-foreground">
                             {formatAdminDateTime(
                               entry.occurredAtMs > 0
                                 ? new Date(entry.occurredAtMs).toISOString()
                                 : null,
                             )}
                           </td>
-                          <td className="py-2">
+                          <td className="px-3 py-2">
                             <StatusPill tone={entry.txType === "income" ? "good" : "warn"}>
                               {entry.txType === "income" ? "Pemasukan" : "Pengeluaran"}
                             </StatusPill>
                           </td>
-                          <td className="py-2 text-xs">{entry.category ?? "—"}</td>
-                          <td className="py-2 text-xs text-muted-foreground">
+                          <td className="px-3 py-2 text-xs">{entry.category ?? "—"}</td>
+                          <td className="px-3 py-2 text-xs text-muted-foreground">
                             {entry.description ?? "—"}
                           </td>
-                          <td className="py-2 text-right font-semibold">
+                          <td className="px-3 py-2 text-right font-semibold">
                             {amount(entry.amount, privateMode)}
                           </td>
                         </tr>
@@ -342,13 +341,32 @@ function AdminFinance() {
                   </table>
                 </div>
               )}
-            </article>
+              {report.recent.length > 0 && (
+                <ul className="mt-3 space-y-2 md:hidden">
+                  {report.recent.slice(0, 25).map((entry) => (
+                    <li
+                      key={`m-${entry.sourceId}`}
+                      className="rounded-xl border border-border/70 p-2.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <StatusPill tone={entry.txType === "income" ? "good" : "warn"}>
+                          {entry.txType === "income" ? "Pemasukan" : "Pengeluaran"}
+                        </StatusPill>
+                        <span className="font-semibold">{amount(entry.amount, privateMode)}</span>
+                      </div>
+                      <p className="mt-1.5">{entry.category ?? "—"}</p>
+                      <p className="text-muted-foreground">{entry.description ?? "—"}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </AdminSurface>
           </section>
         </>
       ) : null}
 
-      <section className="mt-4">
-        <article className="rounded-xl border border-border bg-surface p-4">
+      <section className="mt-3">
+        <AdminSurface as="article" className="p-3.5">
           <SectionHeading
             title="Catat pengeluaran Travel"
             detail="Biaya provider, operasional, atau pengeluaran lain. Masuk ke buku Travel saja."
@@ -443,7 +461,7 @@ function AdminFinance() {
               {feedback.text}
             </p>
           ) : null}
-        </article>
+        </AdminSurface>
       </section>
     </AdminShell>
   );

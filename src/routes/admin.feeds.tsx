@@ -77,7 +77,10 @@ function AdminFeeds() {
             Pengaturan setelah aturan siap.
           </div>
         )}
-        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <dl
+          className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border/70 bg-border/60 shadow-[0_1px_2px_rgba(16,24,40,0.04)] min-[460px]:grid-cols-4 lg:grid-cols-7"
+          data-testid="admin-feeds-summary"
+        >
           {[
             ["Menunggu tinjauan", data.stats.pending],
             ["Laporan terbuka", data.stats.openReports],
@@ -87,13 +90,16 @@ function AdminFeeds() {
             ["Suka 7 hari", data.stats.likes7d],
             ["Akun diblokir", data.stats.bans],
           ].map(([label, value]) => (
-            <AdminSurface key={String(label)} className="p-3">
-              <dt className="text-[11px] font-medium text-muted-foreground">{label}</dt>
+            <div key={String(label)} className="min-w-0 bg-surface px-3 py-2.5">
+              <dt className="truncate text-[11px] font-medium text-muted-foreground">{label}</dt>
               <dd className="mt-0.5 text-lg font-semibold tabular-nums">{value}</dd>
-            </AdminSurface>
+            </div>
           ))}
         </dl>
-        <div className="flex gap-1 rounded-xl bg-secondary p-1" role="tablist">
+        <nav
+          className="flex gap-1 rounded-2xl border border-border/70 bg-surface p-1 xl:hidden"
+          role="tablist"
+        >
           {tabs.map(([id, label]) => (
             <button
               key={id}
@@ -101,12 +107,12 @@ function AdminFeeds() {
               role="tab"
               aria-selected={tab === id}
               onClick={() => setTab(id)}
-              className={`min-h-10 flex-1 rounded-lg text-xs font-semibold ${tab === id ? "bg-background shadow-sm" : "text-muted-foreground"}`}
+              className={`min-h-9 flex-1 rounded-xl text-xs font-semibold ${tab === id ? "bg-brand-red-soft text-brand-red" : "text-muted-foreground"}`}
             >
               {label}
             </button>
           ))}
-        </div>
+        </nav>
         {notice && (
           <p
             role={notice.error ? "alert" : "status"}
@@ -168,16 +174,71 @@ function PostList({
   setNotice: (n: Notice) => void;
   refresh: () => Promise<unknown>;
 }) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   if (posts.length === 0)
     return (
       <AdminSurface className="p-4 text-center text-sm text-muted-foreground">{empty}</AdminSurface>
     );
+  const current = posts.find((p) => p.id === selectedId) ?? posts[0];
   return (
-    <div className="space-y-2">
-      {posts.map((post) => (
-        <PostCard key={post.id} post={post} mode={mode} setNotice={setNotice} refresh={refresh} />
-      ))}
-    </div>
+    <>
+      <div className="space-y-2 xl:hidden">
+        {posts.map((post) => (
+          <PostCard key={post.id} post={post} mode={mode} setNotice={setNotice} refresh={refresh} />
+        ))}
+      </div>
+      <div className="hidden items-start gap-3 xl:flex">
+        <AdminSurface className="min-w-0 flex-1 p-2">
+          <ul className="divide-y divide-border/60">
+            {posts.map((post) => {
+              const active = post.id === current?.id;
+              return (
+                <li key={post.id}>
+                  <button
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSelectedId(post.id)}
+                    className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left text-xs transition-colors ${active ? "bg-brand-red-soft" : "hover:bg-secondary"}`}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <b className="text-[13px]">{post.authorName}</b>
+                        <StatusPill tone={statusTone(post.status)}>
+                          {FEED_STATUS_LABEL[post.status]}
+                        </StatusPill>
+                        <StatusPill>{FEED_KIND_LABEL[post.kind]}</StatusPill>
+                        {post.banned && <StatusPill tone="danger">Diblokir</StatusPill>}
+                      </span>
+                      <span className="mt-1 line-clamp-2 block break-words text-muted-foreground">
+                        {post.body}
+                      </span>
+                      <span className="mt-1 block text-[11px] text-muted-foreground">
+                        {post.likeCount} suka · {post.commentCount} komentar
+                        {post.reportCount ? ` · ${post.reportCount} laporan` : ""}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-[11px] text-muted-foreground">
+                      {formatAdminDateTime(post.createdAt)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </AdminSurface>
+        <div className="sticky top-28 max-h-[calc(100vh-8rem)] w-[380px] shrink-0 overflow-y-auto">
+          {current ? (
+            <PostCard
+              key={current.id}
+              post={current}
+              mode={mode}
+              setNotice={setNotice}
+              refresh={refresh}
+            />
+          ) : null}
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -241,7 +302,7 @@ function PostCard({
   }
 
   return (
-    <AdminSurface as="article" className="space-y-2 p-3">
+    <AdminSurface as="article" className="space-y-2.5 p-3.5">
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <b className="text-sm">{post.authorName}</b>
         <span className="text-muted-foreground">akun #{post.authorRef}</span>

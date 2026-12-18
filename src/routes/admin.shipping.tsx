@@ -7,6 +7,7 @@ import { StaffManager } from "@/components/shipping/staff-manager";
 import { PhotoReviewBadge } from "@/components/shipping/shipping-photos";
 import {
   AdminShell,
+  AdminStatStrip,
   AdminSurface,
   CountBadge,
   SectionHeading,
@@ -227,189 +228,206 @@ function Orders({
     if (selectedId) window.scrollTo({ top: 0 });
   }, [selectedId, rows]);
   return (
-    <AdminSurface className="p-3">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">
-          Pengiriman <span className="font-normal text-muted-foreground">· {rows.length}</span>
-        </h2>
-        <button
-          type="button"
-          aria-pressed={selecting}
-          onClick={() => {
-            setSelecting((v) => !v);
-            setPicked(new Set());
-          }}
-          className="tap min-h-9 rounded-lg px-3 text-xs font-semibold text-brand-red"
-        >
-          {selecting ? "Selesai memilih" : "Pilih untuk cetak"}
-        </button>
-      </div>
-      <input
-        type="search"
-        className={`${input} mt-2`}
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Cari kode, nama, atau kota"
-        aria-label="Cari pengiriman"
+    <div className="space-y-3">
+      <AdminStatStrip
+        columns={4}
+        items={[
+          { label: "Semua paket", value: data.orders.length },
+          {
+            label: "Perlu tindakan",
+            value: countOf(NEEDS_ACTION),
+            tone: countOf(NEEDS_ACTION) > 0 ? "warn" : "neutral",
+          },
+          { label: "Di jalur", value: countOf(GROUPS[3]?.statuses ?? []) },
+          { label: "Selesai", value: countOf(GROUPS[4]?.statuses ?? []), tone: "good" },
+        ]}
       />
-      <div
-        className="-mx-3 mt-2 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        role="tablist"
-        aria-label="Filter"
-      >
-        {GROUPS.map((g) => {
-          const n = countOf(g.statuses);
-          const on = group === g.id && exact === "ALL";
-          return (
-            <button
-              key={g.id}
-              type="button"
-              role="tab"
-              aria-selected={on}
-              onClick={() => {
-                setGroup(g.id);
-                setExact("ALL");
-              }}
-              className={`tap min-h-9 shrink-0 rounded-full px-3.5 text-xs font-semibold ${on ? "bg-brand-red text-white" : g.id === "ACTION" && n > 0 ? "bg-[#fff1d6] text-[#92400E]" : "bg-secondary"}`}
-            >
-              {g.label}
-              {g.id !== "ALL" || n > 0 ? ` · ${n}` : ""}
-            </button>
-          );
-        })}
-      </div>
-      <select
-        className={`${input} mt-2 min-h-9 text-xs`}
-        value={exact}
-        onChange={(e) => setExact(e.target.value as "ALL" | ShippingStatus)}
-        aria-label="Status tepat"
-      >
-        <option value="ALL">Semua status</option>
-        {(Object.keys(SHIPPING_STATUS_LABEL) as ShippingStatus[]).map((st) => (
-          <option key={st} value={st}>
-            {SHIPPING_STATUS_LABEL[st]}
-            {data.counts[st] ? ` (${data.counts[st]})` : ""}
-          </option>
-        ))}
-      </select>
-      {selecting && picked.size > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-secondary p-2 text-xs">
-          <span className="font-semibold">{picked.size} paket dipilih</span>
+      <AdminSurface className="p-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold">
+            Pengiriman <span className="font-normal text-muted-foreground">· {rows.length}</span>
+          </h2>
           <button
             type="button"
-            disabled={printing}
-            className={btn}
-            onClick={() => printBatch("labels")}
+            aria-pressed={selecting}
+            onClick={() => {
+              setSelecting((v) => !v);
+              setPicked(new Set());
+            }}
+            className="tap min-h-9 rounded-lg px-3 text-xs font-semibold text-brand-red"
           >
-            <Printer className="size-4" aria-hidden="true" />
-            Cetak label (PDF)
-          </button>
-          <button
-            type="button"
-            disabled={printing}
-            className={btn}
-            onClick={() => printBatch("manifest")}
-          >
-            <Printer className="size-4" aria-hidden="true" />
-            Manifest serah kurir (PDF)
-          </button>
-          <button
-            type="button"
-            className="text-muted-foreground underline"
-            onClick={() => setPicked(new Set())}
-          >
-            Kosongkan
+            {selecting ? "Selesai memilih" : "Pilih untuk cetak"}
           </button>
         </div>
-      )}
-      {rows.length === 0 ? (
-        <div className="mt-4 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-          {data.orders.length === 0
-            ? "Belum ada pengiriman."
-            : "Tidak ada pengiriman yang cocok dengan filter ini."}
-        </div>
-      ) : (
-        <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-          <ul className={`space-y-2 ${selectedId ? "hidden lg:block" : ""}`}>
-            {rows.map((o) => {
-              const photoNote =
-                (o.status === "AWAITING_DROP" || o.status === "RECEIVED") &&
-                o.photoReview !== "APPROVED"
-                  ? o.photoReview === "REDO"
-                    ? "Menunggu foto ulang"
-                    : o.proofPhotoIds.length < data.config.minPhotos
-                      ? "Foto belum lengkap"
-                      : "Foto belum ditinjau"
-                  : null;
-              return (
-                <li key={o.id} className="flex items-stretch gap-2">
-                  {selecting && (
-                    <label className="flex w-8 shrink-0 items-center justify-center">
-                      <input
-                        type="checkbox"
-                        aria-label={`Pilih ${o.code}`}
-                        checked={picked.has(o.id)}
-                        onChange={(e) => {
-                          const next = new Set(picked);
-                          if (e.target.checked) next.add(o.id);
-                          else next.delete(o.id);
-                          setPicked(next);
-                        }}
-                        className="size-5 accent-[var(--brand-red)]"
-                      />
-                    </label>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setSelectedId(o.id)}
-                    aria-current={selected?.id === o.id}
-                    className={`tap min-w-0 flex-1 rounded-2xl p-3 text-left ${selected?.id === o.id ? "bg-brand-red-soft" : "bg-secondary"}`}
-                  >
-                    <span className="flex items-start justify-between gap-2">
-                      <span className="font-mono text-sm font-bold text-brand-red">{o.code}</span>
-                      <StatusPill tone={tone(o.status)}>
-                        {SHIPPING_STATUS_LABEL[o.status]}
-                      </StatusPill>
-                    </span>
-                    <span className="mt-0.5 block truncate text-[13px] font-medium">
-                      {o.recipientName}, {o.prefecture}
-                    </span>
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {formatKg(o.billedKg ?? o.estimatedKg)}
-                      {o.totalIdr !== null ? ` · ${formatIdr(o.totalIdr)}` : ""}
-                      {` · ${o.category}`}
-                    </span>
-                    {photoNote && (
-                      <span className="mt-1 block text-[11px] font-semibold text-[#9a6100]">
-                        {photoNote}
-                      </span>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          {selected && (
-            <div className={selectedId ? "" : "hidden lg:block"}>
+        <input
+          type="search"
+          className={`${input} mt-2`}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Cari kode, nama, atau kota"
+          aria-label="Cari pengiriman"
+        />
+        <div
+          className="-mx-3 mt-2 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          role="tablist"
+          aria-label="Filter"
+        >
+          {GROUPS.map((g) => {
+            const n = countOf(g.statuses);
+            const on = group === g.id && exact === "ALL";
+            return (
               <button
+                key={g.id}
                 type="button"
-                onClick={() => setSelectedId(null)}
-                className="tap mb-2 inline-flex min-h-10 items-center gap-1 text-[13px] font-semibold text-brand-red lg:hidden"
+                role="tab"
+                aria-selected={on}
+                onClick={() => {
+                  setGroup(g.id);
+                  setExact("ALL");
+                }}
+                className={`tap min-h-9 shrink-0 rounded-full px-3.5 text-xs font-semibold ${on ? "bg-brand-red text-white" : g.id === "ACTION" && n > 0 ? "bg-[#fff1d6] text-[#92400E]" : "bg-secondary"}`}
               >
-                ‹ Semua pengiriman
+                {g.label}
+                {g.id !== "ALL" || n > 0 ? ` · ${n}` : ""}
               </button>
-              <OrderDetail
-                key={selected.id}
-                order={selected}
-                config={data.config}
-                setNotice={setNotice}
-                refresh={refresh}
-              />
-            </div>
-          )}
+            );
+          })}
         </div>
-      )}
-    </AdminSurface>
+        <select
+          className={`${input} mt-2 min-h-9 text-xs`}
+          value={exact}
+          onChange={(e) => setExact(e.target.value as "ALL" | ShippingStatus)}
+          aria-label="Status tepat"
+        >
+          <option value="ALL">Semua status</option>
+          {(Object.keys(SHIPPING_STATUS_LABEL) as ShippingStatus[]).map((st) => (
+            <option key={st} value={st}>
+              {SHIPPING_STATUS_LABEL[st]}
+              {data.counts[st] ? ` (${data.counts[st]})` : ""}
+            </option>
+          ))}
+        </select>
+        {selecting && picked.size > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-secondary p-2 text-xs">
+            <span className="font-semibold">{picked.size} paket dipilih</span>
+            <button
+              type="button"
+              disabled={printing}
+              className={btn}
+              onClick={() => printBatch("labels")}
+            >
+              <Printer className="size-4" aria-hidden="true" />
+              Cetak label (PDF)
+            </button>
+            <button
+              type="button"
+              disabled={printing}
+              className={btn}
+              onClick={() => printBatch("manifest")}
+            >
+              <Printer className="size-4" aria-hidden="true" />
+              Manifest serah kurir (PDF)
+            </button>
+            <button
+              type="button"
+              className="text-muted-foreground underline"
+              onClick={() => setPicked(new Set())}
+            >
+              Kosongkan
+            </button>
+          </div>
+        )}
+        {rows.length === 0 ? (
+          <div className="mt-4 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+            {data.orders.length === 0
+              ? "Belum ada pengiriman."
+              : "Tidak ada pengiriman yang cocok dengan filter ini."}
+          </div>
+        ) : (
+          <div className="mt-3 grid gap-3 xl:grid-cols-[minmax(0,1fr)_340px]">
+            <ul className={`space-y-2 ${selectedId ? "hidden xl:block" : ""}`}>
+              {rows.map((o) => {
+                const photoNote =
+                  (o.status === "AWAITING_DROP" || o.status === "RECEIVED") &&
+                  o.photoReview !== "APPROVED"
+                    ? o.photoReview === "REDO"
+                      ? "Menunggu foto ulang"
+                      : o.proofPhotoIds.length < data.config.minPhotos
+                        ? "Foto belum lengkap"
+                        : "Foto belum ditinjau"
+                    : null;
+                return (
+                  <li key={o.id} className="flex items-stretch gap-2">
+                    {selecting && (
+                      <label className="flex w-8 shrink-0 items-center justify-center">
+                        <input
+                          type="checkbox"
+                          aria-label={`Pilih ${o.code}`}
+                          checked={picked.has(o.id)}
+                          onChange={(e) => {
+                            const next = new Set(picked);
+                            if (e.target.checked) next.add(o.id);
+                            else next.delete(o.id);
+                            setPicked(next);
+                          }}
+                          className="size-5 accent-[var(--brand-red)]"
+                        />
+                      </label>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(o.id)}
+                      aria-current={selected?.id === o.id}
+                      className={`tap min-w-0 flex-1 rounded-2xl border border-border/70 p-3 text-left ${selected?.id === o.id ? "bg-brand-red-soft" : "bg-surface"}`}
+                    >
+                      <span className="flex items-start justify-between gap-2">
+                        <span className="font-mono text-sm font-bold text-brand-red">{o.code}</span>
+                        <StatusPill tone={tone(o.status)}>
+                          {SHIPPING_STATUS_LABEL[o.status]}
+                        </StatusPill>
+                      </span>
+                      <span className="mt-0.5 block truncate text-[13px] font-medium">
+                        {o.recipientName}, {o.prefecture}
+                      </span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {formatKg(o.billedKg ?? o.estimatedKg)}
+                        {o.totalIdr !== null ? ` · ${formatIdr(o.totalIdr)}` : ""}
+                        {` · ${o.category}`}
+                      </span>
+                      {photoNote && (
+                        <span className="mt-1 block text-[11px] font-semibold text-[#9a6100]">
+                          {photoNote}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            {selected && (
+              <div
+                className={`${selectedId ? "" : "hidden xl:block"} xl:sticky xl:top-3 xl:max-h-[calc(100vh-2rem)] xl:self-start xl:overflow-y-auto xl:rounded-2xl xl:border xl:border-border/70 xl:bg-surface xl:p-3`}
+              >
+                <button
+                  type="button"
+                  onClick={() => setSelectedId(null)}
+                  className="tap mb-2 inline-flex min-h-10 items-center gap-1 text-[13px] font-semibold text-brand-red xl:hidden"
+                >
+                  ‹ Semua pengiriman
+                </button>
+                <OrderDetail
+                  key={selected.id}
+                  order={selected}
+                  config={data.config}
+                  setNotice={setNotice}
+                  refresh={refresh}
+                />
+              </div>
+            )}
+          </div>
+        )}
+      </AdminSurface>
+    </div>
   );
 }
 
