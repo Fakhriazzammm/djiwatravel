@@ -87,8 +87,9 @@ export function ReceiptPrinter({
         />
       </div>
 
-      {/* Paper output */}
-      <div className="receipt-output relative z-10 -mt-3 h-[26rem] w-[calc(78%+3rem)] max-w-full overflow-hidden px-1">
+      {/* Paper output. The container sizes to the paper, so a long receipt is never clipped while
+          the paper is still inside the machine (a fixed height used to cut the footer off). */}
+      <div className="receipt-output relative z-10 -mt-3 w-[calc(78%+3rem)] max-w-full overflow-hidden px-1">
         <motion.div
           initial={false}
           animate={{

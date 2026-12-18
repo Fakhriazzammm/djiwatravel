@@ -21,6 +21,7 @@ import {
   downloadReceiptPdf,
   formatReceiptAmount,
   formatReceiptDate,
+  isReceiptPrintable,
   printReceiptWindow,
   receiptSteps,
   safeReceiptFileName,
@@ -242,6 +243,9 @@ function ReceiptPage() {
       }[preorder]
     : null;
   const ready = status === "READY" || status === "INSTALLED";
+  // The paper is the payment receipt, so it feeds out once the order is paid. Gating it on READY
+  // left a customer who had already paid staring at an empty machine while the eSIM was prepared.
+  const printable = isReceiptPrintable({ status, expiresAt: order.expiresAt, esim: order.esim });
   // Mirrors the order detail entry point: another purchase is only offered once this
   // order is settled. A pending or failed order needs support, not a second checkout.
   const reorder =
@@ -292,28 +296,37 @@ function ReceiptPage() {
       </p>
 
       <ReceiptPrinter
-        stage={ready ? "complete" : "processing"}
+        stage={printable ? "complete" : "processing"}
         statusText={preorderStatusLabel ?? ORDER_STATUS_LABEL[status]}
         footer={
           <div className="print-hide mt-3 flex flex-col gap-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void savePdf()}
-              className={`${btnRed} inline-flex items-center justify-center gap-2 disabled:opacity-50`}
-            >
-              <FileText className="size-4" aria-hidden="true" />
-              {busy ? pdfLabel : "Unduh PDF"}
-            </button>
-            <button
-              type="button"
-              onClick={() => printReceiptWindow()}
-              className={`${btnSoft} inline-flex items-center justify-center gap-2`}
-            >
-              <Printer className="size-4" aria-hidden="true" />
-              Cetak struk
-            </button>
+            {printable && (
+              <>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void savePdf()}
+                  className={`${btnRed} inline-flex items-center justify-center gap-2 disabled:opacity-50`}
+                >
+                  <FileText className="size-4" aria-hidden="true" />
+                  {busy ? pdfLabel : "Unduh PDF"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => printReceiptWindow()}
+                  className={`${btnSoft} inline-flex items-center justify-center gap-2`}
+                >
+                  <Printer className="size-4" aria-hidden="true" />
+                  Cetak struk
+                </button>
+              </>
+            )}
             {note && <p className="text-xs text-destructive">{note}</p>}
+            {!printable && (
+              <p className="text-center text-xs text-muted-foreground">
+                Struk muncul otomatis setelah pembayaran terverifikasi.
+              </p>
+            )}
             {(order.status === "ORDER_CREATED" || order.status === "WAITING_PAYMENT") && (
               <button
                 type="button"
@@ -375,6 +388,14 @@ function ReceiptPage() {
               <p className="mt-2 text-[11px] text-muted-foreground">Pindai untuk memasang eSIM</p>
             </div>
             <ManualDetails esim={order.esim} />
+          </>
+        )}
+        {printable && !ready && (
+          <>
+            <ReceiptRule />
+            <p className="text-center text-[11px] text-muted-foreground">
+              QR dan kode aktivasi menyusul di struk ini begitu eSIM siap dipasang.
+            </p>
           </>
         )}
         <ReceiptRule />

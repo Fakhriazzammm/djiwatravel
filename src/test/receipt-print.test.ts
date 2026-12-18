@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatReceiptAmount,
   formatReceiptDate,
+  isReceiptPrintable,
   receiptSteps,
   safeReceiptFileName,
 } from "@/lib/receipt-print";
@@ -30,6 +31,30 @@ describe("receipt dates", () => {
   it("rolls into the next WIB day when the UTC time is late", () => {
     // 2026-10-10T18:30:00Z is 01:30 on 11 October in WIB.
     expect(formatReceiptDate(Date.UTC(2026, 9, 10, 18, 30, 0))).toBe("11 Oktober 2026, 01:30 WIB");
+  });
+});
+
+describe("receipt paper", () => {
+  it("stays inside the machine until the payment has settled", () => {
+    expect(isReceiptPrintable({ status: "ORDER_CREATED" })).toBe(false);
+    expect(isReceiptPrintable({ status: "WAITING_PAYMENT" })).toBe(false);
+    expect(isReceiptPrintable({ status: "CANCELLED" })).toBe(false);
+  });
+
+  it("prints as soon as the order is paid, before the eSIM is ready", () => {
+    // The customer paid; the receipt is their proof even while provisioning runs.
+    expect(isReceiptPrintable({ status: "PAID" })).toBe(true);
+    expect(isReceiptPrintable({ status: "PROVISIONING" })).toBe(true);
+    expect(isReceiptPrintable({ status: "PROVISIONING_FAILED" })).toBe(true);
+    expect(isReceiptPrintable({ status: "READY", esim: {} })).toBe(true);
+    expect(isReceiptPrintable({ status: "REFUNDED" })).toBe(true);
+  });
+
+  it("only prints an EXPIRED order that was actually paid", () => {
+    // A paid eSIM carries its activation window; an unpaid payment that ran out carries nothing.
+    expect(isReceiptPrintable({ status: "EXPIRED", expiresAt: 1_800_000_000_000 })).toBe(true);
+    expect(isReceiptPrintable({ status: "EXPIRED", esim: {} })).toBe(true);
+    expect(isReceiptPrintable({ status: "EXPIRED" })).toBe(false);
   });
 });
 

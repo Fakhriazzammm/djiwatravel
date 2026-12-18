@@ -6,6 +6,8 @@
  * keeps it legible on any device and cheap to store.
  */
 
+import { isUnpaidOrderStatus } from "./payment-expiry";
+
 export type ReceiptField = { label: string; value: string };
 
 export type ReceiptDocument = {
@@ -22,6 +24,24 @@ export type ReceiptDocument = {
   footer: string[];
   fileName: string;
 };
+
+/**
+ * Whether the order already carries a settled payment, so its receipt may print.
+ *
+ * The paper is proof of payment, so a pending or cancelled order must not produce one. `EXPIRED`
+ * is the ambiguous status: it covers both an unpaid payment that ran out and a paid eSIM whose
+ * activation window has passed. Only the paid one carries an activation expiry or an issued
+ * profile, which is what separates the two here.
+ */
+export function isReceiptPrintable(order: {
+  status: string;
+  expiresAt?: number | null | undefined;
+  esim?: unknown;
+}): boolean {
+  if (isUnpaidOrderStatus(order.status) || order.status === "CANCELLED") return false;
+  if (order.status === "EXPIRED") return order.expiresAt != null || order.esim != null;
+  return true;
+}
 
 /** Cents-safe rupiah formatting for documents ("Rp15.000"). */
 export function formatReceiptAmount(amountIdr: number): string {
