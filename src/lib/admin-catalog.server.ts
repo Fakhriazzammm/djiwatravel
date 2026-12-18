@@ -19,6 +19,7 @@ import { MAX_BATCH_PACKAGES } from "@/lib/price-rules";
 import { getActivePriceRules } from "@/lib/price-rules.server";
 import { RESELLER_CONFIG } from "@/lib/reseller-config";
 import { getResellerCatalog } from "@/lib/reseller-catalog-cache";
+import { activeEsimProvider, PROVIDER_LABEL } from "@/lib/esim-provider";
 import { affordableCeilingUsd, sellabilityMode } from "@/lib/sellability";
 import {
   listOpenShortageAlerts,
@@ -67,6 +68,7 @@ export type AdminCatalogPayload = {
   rules: AdminCatalogRuleView[];
   balance: AdminCatalogBalanceView;
   shortageAlerts: OpenShortageAlert[];
+  provider: { name: string; label: string };
   meta: {
     source: "provider" | "cache";
     syncedAt: string | null;
@@ -150,6 +152,7 @@ export const readAdminCatalogPageHandler = async ({
       batchId: rule.batchId ?? null,
     })),
     shortageAlerts,
+    provider: { name: activeEsimProvider(), label: PROVIDER_LABEL[activeEsimProvider()] },
     balance: {
       state: snapshot.balanceUnits === null ? "unavailable" : "ok",
       usd,

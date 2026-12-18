@@ -345,9 +345,9 @@ function AdminCatalogPage() {
           columns={5}
           items={[
             {
-              label: "Saldo provider",
-              value: usd(balance.usd),
-              detail: balance.idrReference === null ? "belum terbaca" : idr(balance.idrReference),
+              label: `Saldo ${data.provider.label}`,
+              value: idr(balance.idrReference),
+              detail: balance.usd === null ? "belum terbaca" : usd(balance.usd),
               tone:
                 balance.state === "ok"
                   ? balance.usd !== null && balance.usd < 5
@@ -360,11 +360,8 @@ function AdminCatalogPage() {
               value:
                 balance.sellableCeilingUsd === null
                   ? "—"
-                  : `US$${balance.sellableCeilingUsd.toFixed(2)}`,
-              detail:
-                balance.sellableCeilingUsd === null
-                  ? "saldo belum terbaca"
                   : idr(balance.sellableCeilingUsd * balance.fxRateIdr),
+              detail: "HPP tertinggi yang bisa dijual",
             },
             {
               label: "Paket",
@@ -424,16 +421,6 @@ function AdminCatalogPage() {
           >
             Cari
           </button>
-          <select
-            aria-label="Filter status saldo"
-            value={search.status}
-            onChange={(event) => navigate({ status: event.target.value as StatusFilter, page: 1 })}
-            className="hidden min-h-11 rounded-xl border border-border bg-surface px-2 text-[13px] shadow-sm sm:block"
-          >
-            <option value="all">Semua paket</option>
-            <option value="unaffordable">Melebihi saldo</option>
-            <option value="affordable">Masih bisa dijual</option>
-          </select>
           <select
             aria-label="Jumlah baris"
             value={String(search.pageSize)}
@@ -495,6 +482,32 @@ function AdminCatalogPage() {
           )}
         </div>
 
+        {/* Status filter: one tap, always visible, with counts */}
+        <div
+          className="flex gap-1.5 overflow-x-auto text-[12px]"
+          role="group"
+          aria-label="Filter status saldo"
+        >
+          {(
+            [
+              ["all", "Semua", kpi.totalPackages],
+              ["affordable", "Bisa dijual", kpi.affordableCount],
+              ["unaffordable", "Melebihi saldo", kpi.unaffordableCount],
+            ] as const
+          ).map(([value, label, count]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={search.status === value}
+              onClick={() => navigate({ status: value as StatusFilter, page: 1 })}
+              className={`min-h-9 shrink-0 rounded-full border px-3 font-semibold ${search.status === value ? "border-foreground bg-foreground text-background" : "border-border bg-surface"}`}
+            >
+              {label}{" "}
+              <span className="tabular-nums opacity-70">{count.toLocaleString("id-ID")}</span>
+            </button>
+          ))}
+        </div>
+
         {/* Source / freshness chips */}
         <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-[11px] text-muted-foreground sm:flex-wrap sm:overflow-visible">
           <StatusPill tone={meta.stale ? "warn" : "good"}>
@@ -519,17 +532,18 @@ function AdminCatalogPage() {
         {shortageAlerts.length > 0 && (
           <div role="alert" className="rounded-2xl bg-[#fff0ef] p-3 text-sm text-destructive">
             <p className="font-semibold">
-              Saldo eSIM Access kurang: {shortageAlerts.length} permintaan pelanggan tertahan
+              Saldo {data.provider.label} kurang: {shortageAlerts.length} permintaan pelanggan
+              tertahan
             </p>
             <ul className="mt-1 list-disc pl-4 text-[12px]">
               {shortageAlerts.slice(0, 5).map((alert) => (
                 <li key={alert.id}>
-                  {alert.label} · {alert.hits}x · terakhir {formatAdminDateTime(alert.lastSeenAt)}
+                  {alert.label} · {alert.attempts}x · terakhir {formatAdminDateTime(alert.lastSeenAt)}
                 </li>
               ))}
             </ul>
             <p className="mt-1 text-[12px]">
-              Top up saldo di eSIM Access; alert tertutup otomatis saat saldo cukup.
+              Top up saldo di {data.provider.label}; alert tertutup otomatis saat saldo cukup.
             </p>
           </div>
         )}
@@ -549,10 +563,10 @@ function AdminCatalogPage() {
             <button
               type="button"
               onClick={() => startQuickBulk(30)}
-              className="min-h-9 rounded-xl bg-brand-red px-2.5 font-semibold text-white shadow-sm"
+              className="min-h-9 rounded-xl border border-border bg-surface px-2.5 font-semibold"
               aria-label={`Atur profit 30 persen untuk ${slice.filteredCount} hasil filter`}
             >
-              30% semua hasil filter
+              Profit 30% untuk hasil filter
             </button>
           )}
           <button
@@ -614,7 +628,7 @@ function AdminCatalogPage() {
                     }
                   />
                   <SortHeader
-                    label="Kuota"
+                    label="Kuota · Hari"
                     active={search.sortKey === "volumeBytes"}
                     dir={search.sortDir}
                     onClick={() =>
@@ -622,20 +636,6 @@ function AdminCatalogPage() {
                         sortKey: "volumeBytes",
                         sortDir:
                           search.sortKey === "volumeBytes" && search.sortDir === "asc"
-                            ? "desc"
-                            : "asc",
-                      })
-                    }
-                  />
-                  <SortHeader
-                    label="Hari"
-                    active={search.sortKey === "durationDays"}
-                    dir={search.sortDir}
-                    onClick={() =>
-                      navigate({
-                        sortKey: "durationDays",
-                        sortDir:
-                          search.sortKey === "durationDays" && search.sortDir === "asc"
                             ? "desc"
                             : "asc",
                       })
@@ -714,17 +714,15 @@ function AdminCatalogPage() {
                       <p className="truncate font-semibold">{row.name}</p>
                       <p className="truncate text-[11px] text-muted-foreground">
                         {row.packageCode} · {row.locationCodes.slice(0, 4).join(", ")}
-                        {row.locationCodes.length > 4 ? ` +${row.locationCodes.length - 4}` : ""} ·
-                        aturan {row.pricingSource === "default" ? "default" : row.pricingSource}
+                        {row.locationCodes.length > 4 ? ` +${row.locationCodes.length - 4}` : ""}
+                        {row.pricingSource === "default" ? "" : ` · aturan ${row.pricingSource}`}
                       </p>
                     </td>
-                    <td className="px-2 py-1.5 tabular-nums">{dataLabel(row.volumeBytes)}</td>
-                    <td className="px-2 py-1.5 tabular-nums">{row.durationDays}</td>
+                    <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">
+                      {dataLabel(row.volumeBytes)} · {row.durationDays} hr
+                    </td>
                     <td className="px-2 py-1.5 text-right tabular-nums">
-                      <p>US${(row.providerPriceUnits / 10_000).toFixed(2)}</p>
-                      <p className="text-[11px] text-muted-foreground">
-                        {idr(row.providerCostIdr)}
-                      </p>
+                      {idr(row.providerCostIdr)}
                     </td>
                     <td className="px-2 py-1.5 text-right tabular-nums">
                       {inline?.packageCode === row.packageCode && inline.mode === "percent" ? (
@@ -812,7 +810,7 @@ function AdminCatalogPage() {
                 {slice.rows.length === 0 && (
                   <tr>
                     <td
-                      colSpan={10}
+                      colSpan={9}
                       className="px-3 py-8 text-center text-[13px] text-muted-foreground"
                     >
                       Tidak ada paket pada filter ini.
@@ -886,7 +884,7 @@ function AdminCatalogPage() {
                     </div>
                   ) : (
                     <p className="mt-0.5 text-[12px] tabular-nums">
-                      US${(row.providerPriceUnits / 10_000).toFixed(2)} →{" "}
+                      {idr(row.providerCostIdr)} →{" "}
                       <button
                         type="button"
                         onClick={() =>
