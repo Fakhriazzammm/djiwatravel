@@ -121,7 +121,6 @@ function AdminCatalogPage() {
   const [notice, setNotice] = useState<{ tone: "good" | "danger"; text: string } | null>(null);
   const [history, setHistory] = useState<PriceRuleEventView[] | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [editing, setEditing] = useState<{
     packageCode: string;
     name: string;
@@ -313,18 +312,6 @@ function AdminCatalogPage() {
     setShowPreview(false);
   };
 
-  const startQuickBulk = (percentValue: number) => {
-    setSelected(new Set());
-    setScopeAllFiltered(true);
-    setEditing(null);
-    setMarkupPercent(String(percentValue));
-    setMarkupFixed("");
-    setReason(`Penyesuaian profit bulk menjadi ${percentValue}% untuk seluruh hasil filter.`);
-    setPreview(null);
-    setShowPreview(false);
-    setNotice(null);
-  };
-
   const toggleRow = (code: string) => {
     setScopeAllFiltered(false);
     setSelected((current) => {
@@ -342,7 +329,7 @@ function AdminCatalogPage() {
     <AdminShell title="Katalog & Pricing" subtitle="Monitor katalog provider, saldo, dan profit">
       <div className={`space-y-2 ${editorOpen ? "pb-32" : ""}`}>
         <AdminStatStrip
-          columns={5}
+          columns={3}
           items={[
             {
               label: `Saldo ${data.provider.label}`,
@@ -356,33 +343,18 @@ function AdminCatalogPage() {
                   : "warn",
             },
             {
-              label: "Plafon per paket",
-              value:
-                balance.sellableCeilingUsd === null
-                  ? "—"
-                  : idr(balance.sellableCeilingUsd * balance.fxRateIdr),
-              detail: "HPP tertinggi yang bisa dijual",
-            },
-            {
-              label: "Paket",
-              value: String(kpi.totalPackages),
-              detail: `${kpi.filteredPackages} setelah filter`,
-            },
-            {
-              label: "Melebihi saldo",
-              value: String(kpi.unaffordableCount),
-              detail:
-                kpi.unknownBalanceCount > 0
-                  ? `${kpi.unknownBalanceCount} belum pasti`
-                  : "verdict saldo aktif",
+              label: "Bisa dijual",
+              value: `${kpi.affordableCount.toLocaleString("id-ID")}`,
+              detail: `dari ${kpi.totalPackages.toLocaleString("id-ID")} paket`,
               tone: kpi.unaffordableCount > 0 ? "warn" : "good",
             },
             {
-              label: "Profit aktif",
+              label: "Profit",
               value: `${ruleSummary.globalPercent ?? data.defaults.markupPercent}%`,
-              detail: ruleSummary.globalFixedIdr
-                ? `+ ${idr(ruleSummary.globalFixedIdr)} · ${ruleSummary.countryCount} negara · ${ruleSummary.packageCount} paket`
-                : `${ruleSummary.countryCount} negara · ${ruleSummary.packageCount} paket`,
+              detail:
+                ruleSummary.countryCount + ruleSummary.packageCount > 0
+                  ? `${ruleSummary.countryCount} negara · ${ruleSummary.packageCount} paket khusus`
+                  : "semua paket",
             },
           ]}
         />
@@ -414,34 +386,6 @@ function AdminCatalogPage() {
               </button>
             )}
           </label>
-          <button
-            type="button"
-            onClick={() => navigate({ q: qDraft, page: 1 })}
-            className="hidden min-h-11 rounded-xl border border-border bg-surface px-3 text-[13px] font-semibold shadow-sm sm:block"
-          >
-            Cari
-          </button>
-          <select
-            aria-label="Jumlah baris"
-            value={String(search.pageSize)}
-            onChange={(event) => navigate({ pageSize: Number(event.target.value) as 50, page: 1 })}
-            className="hidden min-h-11 rounded-xl border border-border bg-surface px-2 text-[13px] shadow-sm sm:block"
-          >
-            <option value="50">50 baris</option>
-            <option value="100">100 baris</option>
-            <option value="200">200 baris</option>
-          </select>
-          <button
-            type="button"
-            onClick={() => setFiltersOpen(true)}
-            className="flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-[13px] font-semibold shadow-sm sm:hidden"
-          >
-            <SlidersHorizontal className="size-4" aria-hidden />
-            <span className="sr-only">Filter</span>
-            {(search.status !== "all" || search.pageSize !== 50) && (
-              <span className="size-1.5 rounded-full bg-brand-red" />
-            )}
-          </button>
           {/* Rules live in a sheet so nobody scrolls to the end of a 3.184-row catalogue to read them. */}
           <button
             type="button"
@@ -457,6 +401,22 @@ function AdminCatalogPage() {
               {data.rules.length}
             </span>
           </button>
+          {/* Cards (below 1280px) have no column headers, so sorting is one compact picker. */}
+          <select
+            aria-label="Urutkan"
+            value={`${search.sortKey}:${search.sortDir}`}
+            onChange={(event) => {
+              const [sortKey, sortDir] = event.target.value.split(":");
+              navigate({ sortKey: sortKey as "name", sortDir: sortDir as "asc", page: 1 });
+            }}
+            className="min-h-10 rounded-xl border border-border bg-surface px-2 text-[13px] shadow-sm xl:hidden"
+          >
+            <option value="providerCost:asc">HPP termurah</option>
+            <option value="providerCost:desc">HPP termahal</option>
+            <option value="marginPercent:asc">Margin terendah</option>
+            <option value="marginPercent:desc">Margin tertinggi</option>
+            <option value="name:asc">Nama A–Z</option>
+          </select>
           <button
             type="button"
             onClick={refresh}
@@ -468,18 +428,6 @@ function AdminCatalogPage() {
               className={`mx-auto size-4 ${busy ? "animate-spin" : ""} motion-reduce:animate-none`}
             />
           </button>
-          {(search.q !== "" || search.status !== "all") && (
-            <button
-              type="button"
-              onClick={() => {
-                setQDraft("");
-                navigate({ q: "", status: "all", page: 1 });
-              }}
-              className="min-h-11 rounded-xl border border-border bg-surface px-3 text-[13px] font-semibold shadow-sm"
-            >
-              Bersihkan filter
-            </button>
-          )}
         </div>
 
         {/* Status filter: one tap, always visible, with counts */}
@@ -511,16 +459,11 @@ function AdminCatalogPage() {
         {/* Source / freshness chips */}
         <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-[11px] text-muted-foreground sm:flex-wrap sm:overflow-visible">
           <StatusPill tone={meta.stale ? "warn" : "good"}>
-            {meta.stale
-              ? "Katalog tersimpan (stale)"
-              : meta.source === "provider"
-                ? "Katalog live"
-                : "Cache katalog"}
+            {meta.stale ? "Stale" : "Live"}
           </StatusPill>
-          <span>Terakhir disinkron {meta.syncedAt ? formatAdminDateTime(meta.syncedAt) : "—"}</span>
-          {meta.freshnessAgeSeconds !== null && <span>· umur {meta.freshnessAgeSeconds}s</span>}
           <span>
-            · {slice.page} / {slice.pageCount} halaman
+            Sinkron {meta.syncedAt ? formatAdminDateTime(meta.syncedAt) : "—"} · hal.{" "}
+            {slice.page}/{slice.pageCount}
           </span>
           {balance.state !== "ok" && (
             <span className="font-semibold text-[#9a6100]">
@@ -562,16 +505,6 @@ function AdminCatalogPage() {
 
         {/* Selection helpers */}
         <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-[12px] sm:flex-wrap sm:overflow-visible">
-          {slice.filteredCount > 0 && (
-            <button
-              type="button"
-              onClick={() => startQuickBulk(30)}
-              className="min-h-9 rounded-xl border border-border bg-surface px-2.5 font-semibold"
-              aria-label={`Atur profit 30 persen untuk ${slice.filteredCount} hasil filter`}
-            >
-              Profit 30% untuk hasil filter
-            </button>
-          )}
           <button
             type="button"
             onClick={() => {
@@ -580,7 +513,7 @@ function AdminCatalogPage() {
             }}
             className="min-h-9 rounded-xl border border-border bg-surface px-2.5 font-semibold"
           >
-            {allPageSelected ? "Kosongkan halaman ini" : `Pilih ${pageCodes.length} di halaman ini`}
+            {allPageSelected ? "Kosongkan" : "Pilih halaman"}
           </button>
           {slice.filteredCount > pageCodes.length && (
             <button
@@ -592,22 +525,11 @@ function AdminCatalogPage() {
               aria-pressed={scopeAllFiltered}
               className={`min-h-9 rounded-xl border px-2.5 font-semibold ${scopeAllFiltered ? "border-brand-red bg-brand-red-soft text-brand-red" : "border-border bg-surface"}`}
             >
-              {scopeAllFiltered
-                ? "Batalkan seluruh hasil filter"
-                : `Pilih semua hasil filter (${slice.filteredCount})`}
+              {scopeAllFiltered ? "Batalkan" : `Pilih semua ${slice.filteredCount}`}
             </button>
           )}
           <span className="text-muted-foreground">
-            <span className="sm:hidden">
-              {selectionCount} dipilih · {slice.filteredCount} hasil
-            </span>
-            <span className="hidden sm:inline">
-              {selectionCount} dipilih dari {slice.filteredCount} hasil filter (total{" "}
-              {slice.totalCount} paket, batas {data.maxBatch}/aksi)
-            </span>
-          </span>
-          <span className="hidden text-muted-foreground sm:inline">
-            · tap harga jual / margin di baris untuk ubah cepat (Enter simpan, Esc batal)
+            {selectionCount} dipilih · {slice.filteredCount} hasil
           </span>
         </div>
 
@@ -962,120 +884,6 @@ function AdminCatalogPage() {
           </div>
         </div>
       </div>
-
-      {/* Filter sheet: the toolbar keeps only search on mobile, so the list starts higher */}
-      {filtersOpen && (
-        <FixedLayer>
-          <div
-            className="fixed inset-0 z-50 flex items-end bg-black/25"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Filter katalog"
-          >
-            <button
-              type="button"
-              aria-label="Tutup filter"
-              className="absolute inset-0 h-full w-full cursor-default"
-              onClick={() => setFiltersOpen(false)}
-            />
-            <div className="relative z-10 w-full rounded-t-2xl border-t border-border bg-surface p-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-2xl">
-              <div className="flex items-center justify-between gap-2">
-                <SectionHeading
-                  title="Filter & urutan"
-                  detail={`Berlaku ke seluruh ${slice.totalCount} paket, bukan hanya halaman ini.`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setFiltersOpen(false)}
-                  aria-label="Tutup"
-                  className="min-h-9 min-w-9 shrink-0 rounded-xl border border-border"
-                >
-                  <X className="mx-auto size-4" />
-                </button>
-              </div>
-              <div className="mt-2 grid grid-cols-2 gap-2 text-[12px]">
-                <label className="space-y-1">
-                  <span className="text-muted-foreground">Status saldo</span>
-                  <select
-                    value={search.status}
-                    onChange={(event) =>
-                      navigate({ status: event.target.value as StatusFilter, page: 1 })
-                    }
-                    className="min-h-10 w-full rounded-xl border border-border px-2"
-                  >
-                    <option value="all">Semua paket</option>
-                    <option value="unaffordable">Melebihi saldo</option>
-                    <option value="affordable">Masih bisa dijual</option>
-                  </select>
-                </label>
-                <label className="space-y-1">
-                  <span className="text-muted-foreground">Baris per halaman</span>
-                  <select
-                    value={String(search.pageSize)}
-                    onChange={(event) =>
-                      navigate({ pageSize: Number(event.target.value) as 50, page: 1 })
-                    }
-                    className="min-h-10 w-full rounded-xl border border-border px-2"
-                  >
-                    <option value="50">50 baris</option>
-                    <option value="100">100 baris</option>
-                    <option value="200">200 baris</option>
-                  </select>
-                </label>
-                <label className="space-y-1">
-                  <span className="text-muted-foreground">Urut berdasarkan</span>
-                  <select
-                    value={search.sortKey}
-                    onChange={(event) => navigate({ sortKey: event.target.value as "name" })}
-                    className="min-h-10 w-full rounded-xl border border-border px-2"
-                  >
-                    <option value="providerCost">HPP</option>
-                    <option value="sellingPrice">Harga jual</option>
-                    <option value="marginPercent">Margin %</option>
-                    <option value="name">Nama paket</option>
-                    <option value="durationDays">Durasi</option>
-                    <option value="volumeBytes">Kuota</option>
-                  </select>
-                </label>
-                <label className="space-y-1">
-                  <span className="text-muted-foreground">Arah</span>
-                  <select
-                    value={search.sortDir}
-                    onChange={(event) =>
-                      navigate({ sortDir: event.target.value as "asc" | "desc" })
-                    }
-                    className="min-h-10 w-full rounded-xl border border-border px-2"
-                  >
-                    <option value="asc">Kecil → besar</option>
-                    <option value="desc">Besar → kecil</option>
-                  </select>
-                </label>
-              </div>
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <p className="text-[11px] text-muted-foreground">
-                  {meta.stale
-                    ? "Katalog tersimpan (stale)"
-                    : meta.source === "provider"
-                      ? "Katalog live"
-                      : "Cache katalog"}{" "}
-                  · disinkron {meta.syncedAt ? formatAdminDateTime(meta.syncedAt) : "—"}
-                  {meta.freshnessAgeSeconds !== null
-                    ? ` · umur ${meta.freshnessAgeSeconds}s`
-                    : ""}{" "}
-                  · {slice.filteredCount} hasil
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setFiltersOpen(false)}
-                  className="min-h-9 shrink-0 rounded-xl bg-brand-red px-3 text-[12px] font-semibold text-white"
-                >
-                  Terapkan
-                </button>
-              </div>
-            </div>
-          </div>
-        </FixedLayer>
-      )}
 
       {/* Rules + history sheet: reachable from the toolbar, never behind a scroll */}
       {rulesOpen && (
