@@ -80,7 +80,9 @@ function AdminOrders() {
   const buyer = (order: (typeof orders)[number]) => {
     const customer = projectAdminCustomer(order.customer, privateMode);
     return {
-      name: privateMode ? "Pembeli ••••" : (order.customerName ?? "Pembeli tanpa nama"),
+      name: privateMode
+        ? "Pembeli ••••"
+        : (order.customerName ?? order.customer.email?.split("@")[0] ?? "Pembeli tanpa nama"),
       email: customer.email ?? "Email —",
       whatsapp: customer.whatsapp ?? "WhatsApp —",
     };
@@ -129,7 +131,7 @@ function AdminOrders() {
           )}
         </div>
         <div className="mt-0.5 flex flex-wrap gap-x-3 text-[11px] text-muted-foreground">
-          <span className="truncate">{who.email}</span>
+          <span className="break-all">{who.email}</span>
           <span>{who.whatsapp}</span>
         </div>
         <div className="mt-1.5 grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-[11px]">
@@ -160,18 +162,20 @@ function AdminOrders() {
       <div className="space-y-2">
         {summary && (
           <div
-            className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5"
+            className="grid grid-cols-2 gap-1.5 min-[460px]:grid-cols-4 lg:grid-cols-8"
             data-testid="admin-orders-summary"
           >
             {stats.map((stat) => {
               const active = stat.status !== undefined && search.status === stat.status;
               const body = (
                 <>
-                  <span className="block text-[10px] text-muted-foreground">{stat.label}</span>
-                  <b className="block text-sm">{stat.value}</b>
+                  <span className="block truncate text-[10px] text-muted-foreground">
+                    {stat.label}
+                  </span>
+                  <b className="block truncate text-sm">{stat.value}</b>
                 </>
               );
-              const base = "shrink-0 rounded-xl border px-3 py-1.5 text-left";
+              const base = "min-w-0 rounded-xl border px-2.5 py-1.5 text-left";
               return stat.status ? (
                 <button
                   key={stat.label}

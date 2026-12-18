@@ -1,5 +1,5 @@
 export type AdminCustomer = {
-  label: "Customer — email masked" | "Nama belum tersedia";
+  label: "Customer — email masked" | "Nama belum tersedia" | "Pembeli";
   email: string | null;
   whatsapp: string | null;
 };
@@ -18,6 +18,20 @@ export function maskWhatsapp(value: string | null | undefined): string | null {
   const digits = value.replace(/\D/g, "");
   if (digits.length < 4) return "••••";
   return `${"•".repeat(Math.max(4, digits.length - 4))}${digits.slice(-4)}`;
+}
+
+/** Order screens show the real buyer contact so Admin can reach the customer; other lists stay masked. */
+export function toAdminBuyer(
+  email: string | null | undefined,
+  whatsapp: string | null | undefined,
+): AdminCustomer {
+  const cleanEmail = email?.trim() || null;
+  const cleanWhatsapp = whatsapp?.trim() || null;
+  return {
+    label: cleanEmail || cleanWhatsapp ? "Pembeli" : "Nama belum tersedia",
+    email: cleanEmail,
+    whatsapp: cleanWhatsapp,
+  };
 }
 
 export function toAdminCustomer(

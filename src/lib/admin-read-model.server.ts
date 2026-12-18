@@ -3,7 +3,12 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client.server";
 import { requireAdmin } from "@/lib/admin-guard";
-import { classifyAdminError, maskReference, toAdminCustomer } from "@/lib/admin-display";
+import {
+  classifyAdminError,
+  maskReference,
+  toAdminBuyer,
+  toAdminCustomer,
+} from "@/lib/admin-display";
 import { normalizePaymentQuery, type PaymentQuery } from "@/lib/admin-metrics";
 import { RESELLER_CONFIG } from "@/lib/reseller-config";
 import { fetchEsimAccessBalanceServer, type ProviderBalance } from "@/lib/esim-access";
@@ -178,7 +183,7 @@ export const getAdminOrdersHandler = async (input: AdminOrdersQuery = {}) => {
   `);
   return (result.rows as Row[]).map((row) => ({
     detailHref: `/admin/orders/${text(row, "id")!}`,
-    displayIdentifier: maskReference(text(row, "public_order_code")),
+    displayIdentifier: text(row, "public_order_code")!,
     status: text(row, "status")!,
     currencyCode: text(row, "currency_code")!,
     totalAmount: number(row, "total_amount"),
@@ -186,7 +191,7 @@ export const getAdminOrdersHandler = async (input: AdminOrdersQuery = {}) => {
     paymentReference: maskReference(text(row, "payment_reference")),
     createdAt: text(row, "created_at")!,
     updatedAt: text(row, "updated_at")!,
-    customer: toAdminCustomer(text(row, "customer_email"), text(row, "customer_whatsapp")),
+    customer: toAdminBuyer(text(row, "customer_email"), text(row, "customer_whatsapp")),
     customerName: text(row, "customer_name")?.slice(0, 60) ?? null,
     isMember: row["is_member"] === true,
     fulfillmentMode: text(row, "fulfillment_mode"),
@@ -286,7 +291,7 @@ export const getAdminOrderDetailHandler = async ({
   const paymentWebhooks = (webhookResult.rows as Row[]).map(toSafeAdminPaymentWebhook);
 
   return {
-    displayIdentifier: maskReference(text(row, "public_order_code")),
+    displayIdentifier: text(row, "public_order_code")!,
     status: text(row, "status")!,
     currencyCode: text(row, "currency_code")!,
     totalAmount: number(row, "total_amount"),
@@ -297,7 +302,7 @@ export const getAdminOrderDetailHandler = async ({
     updatedAt: text(row, "updated_at")!,
     paymentExpiresAt: text(row, "payment_expires_at"),
     esimActivationExpiresAt: text(row, "esim_activation_expires_at"),
-    customer: toAdminCustomer(text(row, "customer_email"), text(row, "customer_whatsapp")),
+    customer: toAdminBuyer(text(row, "customer_email"), text(row, "customer_whatsapp")),
     provisioning: {
       status: text(row, "provisioning_status"),
       attemptCount: number(row, "attempt_count"),
