@@ -80,6 +80,7 @@ function AdminOrdersList() {
   const navigate = useNavigate();
   const [draft, setDraft] = useState(search.q);
   const [privateMode, setPrivateMode] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
   const go = (patch: Partial<typeof search>) =>
     void router.navigate({ to: "/admin/orders", search: { ...search, ...patch } } as never);
   const hasMore = orders.length === ADMIN_ORDERS_PAGE_SIZE;
@@ -89,7 +90,11 @@ function AdminOrdersList() {
     setDraft("");
     go({ q: "", status: "ALL", mode: "ALL", range: "ALL", page: 0 });
   };
-  const openOrder = (detailHref: string) => void navigate({ to: detailHref as never });
+  const openOrder = (detailHref: string) => {
+    if (typeof window !== "undefined" && window.innerWidth >= 1280) setSelected(detailHref);
+    else void navigate({ to: detailHref as never });
+  };
+  const current = orders.find((o) => o.detailHref === selected) ?? null;
   const buyer = (order: (typeof orders)[number]) => {
     const customer = projectAdminCustomer(order.customer, privateMode);
     return {
@@ -322,109 +327,197 @@ function AdminOrdersList() {
             </div>
           </AdminSurface>
         )}
-        <AdminSurface className="hidden p-3 lg:block">
-          <div className="overflow-auto">
-            <table className="w-full min-w-[860px] text-xs">
-              <thead className="border-b text-left text-muted-foreground">
-                <tr>
-                  {["Order", "Pembeli", "Paket / total", "Pembayaran", "Status", "Waktu"].map(
-                    (x) => (
-                      <th key={x} className="px-2.5 py-2 font-medium">
-                        {x}
-                      </th>
-                    ),
-                  )}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {orders.map((order) => {
-                  const who = buyer(order);
-                  return (
-                    <tr
-                      key={order.detailHref}
-                      tabIndex={0}
-                      role="link"
-                      onClick={() => openOrder(order.detailHref)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter" || event.key === " ") {
-                          event.preventDefault();
-                          openOrder(order.detailHref);
-                        }
-                      }}
-                      className="cursor-pointer outline-none hover:bg-secondary focus-visible:bg-secondary"
-                    >
-                      <td className="px-2.5 py-2">
-                        <Link
-                          className="font-semibold text-brand-red"
-                          to={order.detailHref as never}
-                        >
-                          {projectAdminPrivacy(order.displayIdentifier, privateMode)}
-                        </Link>
-                        <div className="text-muted-foreground">
-                          {order.fulfillmentMode === "preorder" ? "Pre-order" : "Instan"}
-                        </div>
-                      </td>
-                      <td className="px-2.5 py-2">
-                        <div className="font-semibold">
-                          {who.name}{" "}
-                          <span className="font-normal text-muted-foreground">
-                            · {order.isMember ? "Member" : "Tamu"}
-                          </span>
-                        </div>
-                        <div className="text-muted-foreground">
-                          {who.email} · {who.whatsapp}
-                        </div>
-                      </td>
-                      <td className="px-2.5 py-2">
-                        <div className="max-w-[230px] truncate">
-                          {projectAdminPrivacy(
-                            order.itemSummary ?? "Item belum tersedia",
-                            privateMode,
-                          )}
-                        </div>
-                        <b>
-                          {projectAdminAmount(order.totalAmount, order.currencyCode, privateMode)}
-                        </b>
-                      </td>
-                      <td className="px-2.5 py-2">
-                        {projectAdminPrivacy(
-                          order.paymentProviderLabel ?? "Belum dibayar",
-                          privateMode,
-                        )}
-                        <div className="text-muted-foreground">
-                          {order.paidAt
-                            ? `Lunas ${formatAdminDateTime(order.paidAt)}`
-                            : "Belum lunas"}
-                        </div>
-                      </td>
-                      <td className="px-2.5 py-2">
-                        <StatusPill tone={statusTone(order.status)}>
-                          {humanizeAdminStatus(order.status)}
-                        </StatusPill>{" "}
-                        <ProviderPill provider={order.esimProvider} />
-                        <div className="mt-0.5 text-muted-foreground">
-                          eSIM: {humanizeAdminStatus(order.provisioningStatus)}
-                        </div>
-                        {order.usage.state !== "none" && (
-                          <div className="mt-1">
-                            <StatusPill tone={order.usage.tone}>{order.usage.label}</StatusPill>
-                            {order.usage.detail && (
-                              <div className="text-muted-foreground">{order.usage.detail}</div>
+        <div className="flex items-start gap-3">
+          <AdminSurface className="hidden min-w-0 flex-1 p-3 lg:block">
+            <div className="overflow-auto">
+              <table className="w-full min-w-[860px] text-xs">
+                <thead className="border-b text-left text-muted-foreground">
+                  <tr>
+                    {["Order", "Pembeli", "Paket / total", "Pembayaran", "Status", "Waktu"].map(
+                      (x) => (
+                        <th key={x} className="px-2.5 py-2 font-medium">
+                          {x}
+                        </th>
+                      ),
+                    )}
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {orders.map((order) => {
+                    const who = buyer(order);
+                    return (
+                      <tr
+                        key={order.detailHref}
+                        tabIndex={0}
+                        role="link"
+                        onClick={() => openOrder(order.detailHref)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            openOrder(order.detailHref);
+                          }
+                        }}
+                        className="cursor-pointer outline-none hover:bg-secondary focus-visible:bg-secondary"
+                      >
+                        <td className="px-2.5 py-2">
+                          <Link
+                            className="font-semibold text-brand-red"
+                            to={order.detailHref as never}
+                          >
+                            {projectAdminPrivacy(order.displayIdentifier, privateMode)}
+                          </Link>
+                          <div className="text-muted-foreground">
+                            {order.fulfillmentMode === "preorder" ? "Pre-order" : "Instan"}
+                          </div>
+                        </td>
+                        <td className="px-2.5 py-2">
+                          <div className="font-semibold">
+                            {who.name}{" "}
+                            <span className="font-normal text-muted-foreground">
+                              · {order.isMember ? "Member" : "Tamu"}
+                            </span>
+                          </div>
+                          <div className="text-muted-foreground">
+                            {who.email} · {who.whatsapp}
+                          </div>
+                        </td>
+                        <td className="px-2.5 py-2">
+                          <div className="max-w-[230px] truncate">
+                            {projectAdminPrivacy(
+                              order.itemSummary ?? "Item belum tersedia",
+                              privateMode,
                             )}
                           </div>
-                        )}
-                      </td>
-                      <td className="px-2.5 py-2 text-muted-foreground">
-                        {formatAdminDateTime(order.createdAt)}
-                        <div>Update {formatAdminDateTime(order.updatedAt)}</div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </AdminSurface>
+                          <b>
+                            {projectAdminAmount(order.totalAmount, order.currencyCode, privateMode)}
+                          </b>
+                        </td>
+                        <td className="px-2.5 py-2">
+                          {projectAdminPrivacy(
+                            order.paymentProviderLabel ?? "Belum dibayar",
+                            privateMode,
+                          )}
+                          <div className="text-muted-foreground">
+                            {order.paidAt
+                              ? `Lunas ${formatAdminDateTime(order.paidAt)}`
+                              : "Belum lunas"}
+                          </div>
+                        </td>
+                        <td className="px-2.5 py-2">
+                          <StatusPill tone={statusTone(order.status)}>
+                            {humanizeAdminStatus(order.status)}
+                          </StatusPill>{" "}
+                          <ProviderPill provider={order.esimProvider} />
+                          <div className="mt-0.5 text-muted-foreground">
+                            eSIM: {humanizeAdminStatus(order.provisioningStatus)}
+                          </div>
+                          {order.usage.state !== "none" && (
+                            <div className="mt-1">
+                              <StatusPill tone={order.usage.tone}>{order.usage.label}</StatusPill>
+                              {order.usage.detail && (
+                                <div className="text-muted-foreground">{order.usage.detail}</div>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-2.5 py-2 text-muted-foreground">
+                          {formatAdminDateTime(order.createdAt)}
+                          <div>Update {formatAdminDateTime(order.updatedAt)}</div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </AdminSurface>
+          {current && (
+            <AdminSurface
+              className="sticky top-28 hidden w-[340px] shrink-0 p-4 xl:block"
+              as="aside"
+            >
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <p className="break-all text-sm font-bold">
+                    {projectAdminPrivacy(current.displayIdentifier, privateMode)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {current.fulfillmentMode === "preorder" ? "Pre-order" : "Instan"} ·{" "}
+                    {formatAdminDateTime(current.createdAt)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Tutup detail"
+                  onClick={() => setSelected(null)}
+                  className="rounded-lg bg-secondary p-1.5"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+              <div className="mt-3 space-y-1.5 rounded-xl bg-secondary p-3 text-[13px]">
+                <b className="block">
+                  {projectAdminPrivacy(current.itemSummary ?? "Paket —", privateMode)}
+                </b>
+                <span className="block">
+                  Total {projectAdminAmount(current.totalAmount, current.currencyCode, privateMode)}{" "}
+                  ·{" "}
+                  {projectAdminPrivacy(
+                    current.paymentProviderLabel ?? "Belum dibayar",
+                    privateMode,
+                  )}
+                </span>
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <StatusPill tone={statusTone(current.status)}>
+                    {humanizeAdminStatus(current.status)}
+                  </StatusPill>
+                  <ProviderPill provider={current.esimProvider} />
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  eSIM: {humanizeAdminStatus(current.provisioningStatus)}
+                </span>
+                {current.usage.state !== "none" && (
+                  <span className="block text-xs">
+                    <StatusPill tone={current.usage.tone}>{current.usage.label}</StatusPill>{" "}
+                    {current.usage.detail}
+                  </span>
+                )}
+              </div>
+              <div className="mt-3 text-[13px]">
+                <p className="font-semibold">
+                  {buyer(current).name}{" "}
+                  <span className="font-normal text-muted-foreground">
+                    · {current.isMember ? "Member" : "Tamu"}
+                  </span>
+                </p>
+                <p className="break-all text-xs text-muted-foreground">{buyer(current).email}</p>
+                <p className="text-xs text-muted-foreground">{buyer(current).whatsapp}</p>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link
+                  to={current.detailHref as never}
+                  className="inline-flex h-9 items-center rounded-[10px] bg-foreground px-4 text-xs font-semibold text-background"
+                >
+                  Detail & aksi lengkap
+                </Link>
+                {current.status === "PROVISIONING_FAILED" && (
+                  <Link
+                    to="/admin/provisioning"
+                    className="inline-flex h-9 items-center rounded-[10px] bg-brand-red px-4 text-xs font-semibold text-white"
+                  >
+                    Coba ulang
+                  </Link>
+                )}
+                <Link
+                  to="/admin/refunds"
+                  className="inline-flex h-9 items-center rounded-[10px] border border-border px-4 text-xs font-semibold"
+                >
+                  Refund
+                </Link>
+              </div>
+            </AdminSurface>
+          )}
+        </div>
         <div className="lg:hidden">
           <AdminSurface className="p-3">
             <div className="space-y-1.5">{orders.map(card)}</div>

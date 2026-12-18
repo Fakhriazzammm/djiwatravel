@@ -35,7 +35,7 @@ export function AdminSurface({
 }: {
   children: ReactNode;
   className?: string;
-  as?: "section" | "article" | "div";
+  as?: "section" | "article" | "div" | "aside";
 }) {
   return <Comp className={`${adminUi.surface} ${className}`}>{children}</Comp>;
 }
