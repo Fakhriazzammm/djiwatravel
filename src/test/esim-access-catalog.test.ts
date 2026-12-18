@@ -6,7 +6,7 @@ import {
 } from "@/lib/esim-access-catalog";
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
-vi.mock("@/lib/esim-access", () => ({ queryEsimAccessPackages: query }));
+vi.mock("@/lib/esim-provider", () => ({ queryProviderPackages: query }));
 
 describe("direct provider catalog", () => {
   it("omits optional speed and reliability when the provider does not supply them", () => {

@@ -24,7 +24,7 @@ import {
   projectAdminCustomer,
   projectAdminPrivacy,
 } from "@/lib/admin-display";
-import { AdminShell, AdminSurface, StatusPill } from "@/components/admin-shell";
+import { AdminShell, AdminSurface, ProviderPill, StatusPill } from "@/components/admin-shell";
 
 const RANGE_LABEL: Record<(typeof ADMIN_ORDER_RANGES)[number], string> = {
   ALL: "Semua waktu",
@@ -128,9 +128,12 @@ function AdminOrdersList() {
       >
         <div className="flex items-center justify-between gap-2">
           <b className="truncate">{projectAdminPrivacy(order.displayIdentifier, privateMode)}</b>
-          <StatusPill tone={statusTone(order.status)}>
-            {humanizeAdminStatus(order.status)}
-          </StatusPill>
+          <span className="flex shrink-0 items-center gap-1">
+            <ProviderPill provider={order.esimProvider} />
+            <StatusPill tone={statusTone(order.status)}>
+              {humanizeAdminStatus(order.status)}
+            </StatusPill>
+          </span>
         </div>
         <div className="mt-1 flex items-center gap-1.5">
           <span className="truncate text-[13px] font-semibold">{who.name}</span>
@@ -397,7 +400,8 @@ function AdminOrdersList() {
                       <td className="px-2.5 py-2">
                         <StatusPill tone={statusTone(order.status)}>
                           {humanizeAdminStatus(order.status)}
-                        </StatusPill>
+                        </StatusPill>{" "}
+                        <ProviderPill provider={order.esimProvider} />
                         <div className="mt-0.5 text-muted-foreground">
                           eSIM: {humanizeAdminStatus(order.provisioningStatus)}
                         </div>

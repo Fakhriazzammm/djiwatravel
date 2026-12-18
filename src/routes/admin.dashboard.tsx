@@ -45,14 +45,14 @@ function AdminDashboard() {
   if (provider.state !== "ok")
     alerts.push({
       key: "provider",
-      text: "Saldo provider tidak terbaca",
+      text: `Saldo ${provider.providerLabel} tidak terbaca`,
       href: "/admin/settings",
       danger: true,
     });
   else if (provider.usd !== null && provider.usd < LOW_BALANCE_USD)
     alerts.push({
       key: "low",
-      text: "Saldo provider rendah",
+      text: `Saldo ${provider.providerLabel} rendah`,
       href: "/admin/finance",
       danger: false,
     });
@@ -66,7 +66,7 @@ function AdminDashboard() {
     });
   const providerLabel =
     provider.state === "ok" && provider.usd !== null
-      ? `US$${provider.usd.toFixed(2)}`
+      ? `${provider.providerLabel} US$${provider.usd.toFixed(2)}`
       : "tidak terbaca";
   return (
     <AdminShell title="Dashboard" subtitle="Orang, AI, dan penjualan, dihitung terpisah">

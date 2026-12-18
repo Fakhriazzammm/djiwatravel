@@ -1,4 +1,4 @@
-import { fetchEsimAccessBalanceServer } from "./esim-access";
+import { activeEsimProvider, fetchProviderBalance, type EsimProviderName } from "./esim-provider";
 import {
   affordableCeilingUsd,
   checkoutSellabilityDecision,
@@ -22,43 +22,61 @@ const CACHE_TTL_MS = 30_000;
 const LAST_KNOWN_MAX_AGE_MS = 60 * 60 * 1000;
 const SHADOW_LOG_INTERVAL_MS = 60_000;
 
-let lastKnown: { units: number; at: number } | null = null;
-let inflight: Promise<number> | null = null;
+type BalanceMemo = {
+  lastKnown: { units: number; at: number } | null;
+  inflight: Promise<number> | null;
+};
+const balanceMemos = new Map<EsimProviderName, BalanceMemo>();
 let lastShadowLogAt = 0;
 
+function memoFor(provider: EsimProviderName): BalanceMemo {
+  let memo = balanceMemos.get(provider);
+  if (!memo) {
+    memo = { lastKnown: null, inflight: null };
+    balanceMemos.set(provider, memo);
+  }
+  return memo;
+}
+
 /** Single-flight so a burst of catalogue page loads cannot stampede the provider. */
-async function readProviderBalance(): Promise<number> {
-  if (!inflight) {
-    inflight = fetchEsimAccessBalanceServer()
+async function readProviderBalance(provider: EsimProviderName): Promise<number> {
+  const memo = memoFor(provider);
+  if (!memo.inflight) {
+    memo.inflight = fetchProviderBalance(provider)
       .then((balance) => balance.balanceUnits)
       .finally(() => {
-        inflight = null;
+        memo.inflight = null;
       });
   }
   try {
-    const units = await inflight;
-    lastKnown = { units, at: Date.now() };
+    const units = await memo.inflight;
+    memo.lastKnown = { units, at: Date.now() };
     return units;
   } catch (error) {
     throw error instanceof Error ? error : new Error("Saldo provider tidak terbaca");
   }
 }
 
+/** Balance of one provider wallet; defaults to the provider that sells new packages. */
 export async function getBalanceSnapshot(
-  options: { forceRefresh?: boolean } = {},
+  options: { forceRefresh?: boolean; provider?: EsimProviderName } = {},
 ): Promise<BalanceSnapshot> {
+  const provider = options.provider ?? activeEsimProvider();
+  const memo = memoFor(provider);
+  const lastKnown = memo.lastKnown;
   const now = Date.now();
   if (!options.forceRefresh && lastKnown && now - lastKnown.at < CACHE_TTL_MS) {
     return { balanceUnits: lastKnown.units, capturedAtMs: lastKnown.at, source: "cache" };
   }
   try {
-    const units = await readProviderBalance();
-    return { balanceUnits: units, capturedAtMs: lastKnown?.at ?? now, source: "live" };
+    const units = await readProviderBalance(provider);
+    return { balanceUnits: units, capturedAtMs: memo.lastKnown?.at ?? now, source: "live" };
   } catch (error) {
     if (!options.forceRefresh && lastKnown && now - lastKnown.at <= LAST_KNOWN_MAX_AGE_MS) {
       return { balanceUnits: lastKnown.units, capturedAtMs: lastKnown.at, source: "last-known" };
     }
     console.warn("[travel] saldo provider tidak terbaca, kelayakan jual dilewati (fail-open)", {
+      provider,
       reason: error instanceof Error ? error.message.slice(0, 160) : "unknown",
     });
     return { balanceUnits: null, capturedAtMs: null, source: "unknown" };

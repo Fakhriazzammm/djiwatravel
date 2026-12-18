@@ -15,7 +15,13 @@ import {
   projectAdminIdentifier,
   projectAdminPrivacy,
 } from "@/lib/admin-display";
-import { AdminPageState, AdminShell, SectionHeading, StatusPill } from "@/components/admin-shell";
+import {
+  AdminPageState,
+  AdminShell,
+  ProviderPill,
+  SectionHeading,
+  StatusPill,
+} from "@/components/admin-shell";
 import { AdminEsimSharePanel } from "@/components/admin-esim-share-panel";
 import { AdminEsimQrPanel } from "@/components/admin-esim-qr-panel";
 
@@ -230,6 +236,7 @@ function AdminOrderDetail() {
       <section className="mt-4 rounded-2xl border border-border bg-surface p-5">
         <h2 className="text-base font-semibold">Pemakaian eSIM</h2>
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+          <ProviderPill provider={order.provisioning.esimSupplier} />
           <StatusPill tone={order.usage.tone}>{order.usage.label}</StatusPill>
           {order.usage.detail && <span>{order.usage.detail}</span>}
         </div>
@@ -237,7 +244,7 @@ function AdminOrderDetail() {
           {order.usage.measuredAt
             ? `Data terakhir diperbarui ${formatAdminDateTime(order.usage.measuredAt)}.`
             : "Belum ada sinkronisasi pemakaian dari provider."}{" "}
-          Dihitung dari status dan pemakaian data eSIM Access.
+          Dihitung dari status dan pemakaian data dari provider.
         </p>
       </section>
       <AdminEsimQrPanel orderId={id} />

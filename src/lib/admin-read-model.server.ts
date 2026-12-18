@@ -12,7 +12,7 @@ import {
 } from "@/lib/admin-display";
 import { normalizePaymentQuery, type PaymentQuery } from "@/lib/admin-metrics";
 import { RESELLER_CONFIG } from "@/lib/reseller-config";
-import { fetchEsimAccessBalanceServer, type ProviderBalance } from "@/lib/esim-access";
+import { fetchProviderBalance, PROVIDER_LABEL, activeEsimProvider } from "@/lib/esim-provider";
 import { affordableCeilingUsd, sellabilityMode, type BalanceSnapshot } from "@/lib/sellability";
 
 import {
@@ -27,6 +27,9 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /** Provider credit as shown to admins: never includes keys, only the balance and a reference rate. */
 export type ProviderBalanceView = {
+  /** Provider whose wallet this is, so admins top up the right account. */
+  supplier: "esimaccess" | "triposim";
+  providerLabel: string;
   state: "ok" | "unavailable";
   usd: number | null;
   idrReference: number | null;
@@ -177,6 +180,7 @@ export const getAdminOrdersHandler = async (input: AdminOrdersQuery = {}) => {
            p.provider_status, u.used_bytes, u.total_bytes, u.usage_at, prof.present as has_profile,
            o.payment_provider, coalesce(a.payment_method, pd.payment_method) as payment_method, o.payment_reference, o.created_at, o.updated_at,
            p.status as provisioning_status,
+           coalesce(p.provider, case when (select i.provider_package_code from public.customer_order_items i where i.order_id = o.id order by i.id limit 1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then 'triposim' else 'esimaccess' end) as esim_provider,
            coalesce(cp.email, a.email) as customer_email,
            coalesce(cp.whatsapp, a.whatsapp) as customer_whatsapp,
            items.item_summary
@@ -224,6 +228,7 @@ export const getAdminOrdersHandler = async (input: AdminOrdersQuery = {}) => {
     paidAt: text(row, "paid_at"),
     itemSummary: text(row, "item_summary"),
     provisioningStatus: text(row, "provisioning_status"),
+    esimProvider: text(row, "esim_provider"),
     usage: usageFromRow(row),
   }));
 };
@@ -279,6 +284,7 @@ export const getAdminOrderDetailHandler = async ({
              o.payment_provider, coalesce(a.payment_method, pd.payment_method) as payment_method, o.payment_reference, o.paid_at, o.created_at, o.updated_at,
              o.payment_expires_at, o.esim_activation_expires_at,
              p.status as provisioning_status,
+             coalesce(p.provider, case when (select i.provider_package_code from public.customer_order_items i where i.order_id = o.id order by i.id limit 1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then 'triposim' else 'esimaccess' end) as esim_provider,
              p.attempt_count, p.provisioning_attempts,
              p.last_provisioning_error, p.created_at as provisioning_created_at,
              p.updated_at as provisioning_updated_at,
@@ -347,6 +353,7 @@ export const getAdminOrderDetailHandler = async ({
     esimActivationExpiresAt: text(row, "esim_activation_expires_at"),
     customer: toAdminBuyer(text(row, "customer_email"), text(row, "customer_whatsapp")),
     provisioning: {
+      esimSupplier: text(row, "esim_provider"),
       status: text(row, "provisioning_status"),
       attemptCount: number(row, "attempt_count"),
       provisioningAttempts: number(row, "provisioning_attempts"),
@@ -716,13 +723,15 @@ export const getAdminDashboard = createServerFn({ method: "GET" })
 async function loadAdminProviderBalance(fxRateIdr: number): Promise<ProviderBalanceView> {
   const mode = sellabilityMode();
   try {
-    const balance = await fetchEsimAccessBalanceServer();
+    const balance = await fetchProviderBalance();
     const snapshot: BalanceSnapshot = {
       balanceUnits: balance.balanceUnits,
       capturedAtMs: Date.now(),
       source: "live",
     };
     return {
+      supplier: balance.provider,
+      providerLabel: PROVIDER_LABEL[balance.provider],
       state: "ok",
       usd: balance.usd,
       idrReference: balance.idrReference,
@@ -734,6 +743,8 @@ async function loadAdminProviderBalance(fxRateIdr: number): Promise<ProviderBala
     };
   } catch (error) {
     return {
+      supplier: activeEsimProvider(),
+      providerLabel: PROVIDER_LABEL[activeEsimProvider()],
       state: "unavailable",
       usd: null,
       idrReference: null,

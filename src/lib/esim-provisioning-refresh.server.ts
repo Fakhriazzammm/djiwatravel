@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/db/client.server";
 import { queryEsimAccessProfilesServer } from "./esim-access";
+import { fetchTripoOrder } from "./triposim";
+import { tripoEsimToProfileRecord } from "./esim-provider";
 import { protectProviderProfile } from "./esim-profile-protection";
 import { mapProviderStatus } from "./esim-access-webhooks";
 
@@ -65,10 +67,11 @@ export async function refreshTravelOrderProvisioning(
   options: { force?: boolean } = {},
 ): Promise<{ status: string; installable: boolean }> {
   const provisioningRows = await db.execute(
-    sql`select id, provider_order_no from public.esim_provisioning_orders where order_id = ${orderId}::uuid limit 1`,
+    sql`select id, provider, provider_order_no from public.esim_provisioning_orders where order_id = ${orderId}::uuid limit 1`,
   );
   const provisioning = provisioningRows.rows[0] as
-    { id?: string; provider_order_no?: string | null } | undefined;
+    { id?: string; provider?: string | null; provider_order_no?: string | null } | undefined;
+  const provider = provisioning?.provider === "triposim" ? "triposim" : "esimaccess";
   const provisioningOrderId = String(provisioning?.id ?? "");
   const providerOrderNo = String(provisioning?.provider_order_no ?? "");
   if (!provisioningOrderId || !providerOrderNo)
@@ -80,8 +83,11 @@ export async function refreshTravelOrderProvisioning(
   const alreadyInstallable = installed.rows.length > 0;
   if (alreadyInstallable && !options.force) return { status: "READY", installable: true };
 
-  const payload = await queryEsimAccessProfilesServer({ orderNo: providerOrderNo });
-  const records = firstProviderRecordList(payload);
+  // TripoSIM issues the eSIM synchronously, so its order already carries the profile and usage.
+  const records =
+    provider === "triposim"
+      ? ((await fetchTripoOrder(providerOrderNo)).esims ?? []).map(tripoEsimToProfileRecord)
+      : firstProviderRecordList(await queryEsimAccessProfilesServer({ orderNo: providerOrderNo }));
   if (records.length === 0)
     return { status: alreadyInstallable ? "READY" : "PENDING", installable: alreadyInstallable };
 
@@ -102,6 +108,7 @@ export async function refreshTravelOrderProvisioning(
     const profileStatus = mapProviderStatus(protectedProfile.status);
     const providerPayload = {
       source: "provider_query",
+      provider,
       orderNo: providerOrderNo,
       esimTranNo: protectedProfile.esimTranNo ?? null,
       status: protectedProfile.status,
@@ -133,7 +140,7 @@ export async function refreshTravelOrderProvisioning(
       data_usage_total_volume, data_usage_order_usage, data_usage_remain,
       validity_usage_total_duration, validity_usage_expired_time
     ) values (
-      'esimaccess', ${syncId}, 'DATA_USAGE', ${syncId}, ${JSON.stringify({ source: "provider_query", orderNo: providerOrderNo, providerStatus: providerStatus ?? null })}::jsonb, now(), now(),
+      ${provider}, ${syncId}, 'DATA_USAGE', ${syncId}, ${JSON.stringify({ source: "provider_query", orderNo: providerOrderNo, providerStatus: providerStatus ?? null })}::jsonb, now(), now(),
       ${totalVolume}, ${orderUsage}, ${remain},
       ${firstNumber(usageRecord, ["totalDuration"]) ?? null}, ${expiresAtIso}::timestamptz
     ) on conflict do nothing`);

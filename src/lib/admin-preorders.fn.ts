@@ -5,7 +5,17 @@ export const readAdminPreorders = createServerFn({ method: "GET" }).handler(asyn
   return readAdminPreordersHandler();
 });
 
-export const runAdminPreorderAction = createServerFn({ method: "POST" })
+export const startAdminWalletTopUp = createServerFn({ method: "POST" })
+  .validator(async (data: unknown) => {
+    const { adminWalletTopUpInput } = await import("./admin-preorders.server");
+    return adminWalletTopUpInput(data);
+  })
+  .handler(async ({ data }) => {
+    const { startAdminWalletTopUpHandler } = await import("./admin-preorders.server");
+    return startAdminWalletTopUpHandler({ data });
+  });
+
+export const runAdminPreorderAction =createServerFn({ method: "POST" })
   .validator(async (data: unknown) => {
     const { adminPreorderActionInput } = await import("./admin-preorders.server");
     return adminPreorderActionInput(data);

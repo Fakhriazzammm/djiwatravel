@@ -1,10 +1,16 @@
 import { AlertTriangle, Check, LoaderCircle, RefreshCw } from "lucide-react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { AdminShell, AdminSurface, SectionHeading, StatusPill } from "@/components/admin-shell";
+import {
+  AdminShell,
+  AdminSurface,
+  ProviderPill,
+  SectionHeading,
+  StatusPill,
+} from "@/components/admin-shell";
 import { requireAdmin } from "@/lib/admin-guard";
 import { formatAdminDateTime, humanizeAdminStatus } from "@/lib/admin-display";
-import { readAdminPreorders, runAdminPreorderAction } from "@/lib/admin-preorders.fn";
+import { readAdminPreorders, runAdminPreorderAction, startAdminWalletTopUp } from "@/lib/admin-preorders.fn";
 
 export const Route = createFileRoute("/admin/preorders")({
   beforeLoad: () => requireAdmin(),
@@ -23,6 +29,28 @@ function AdminPreorders() {
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+
+  const [topUpUsd, setTopUpUsd] = useState("50");
+  const openTopUp = async () => {
+    const amountUsd = Number(topUpUsd);
+    if (!Number.isInteger(amountUsd) || amountUsd < 1) {
+      setNotice({ error: true, text: "Isi nominal dolar bulat, minimal 1." });
+      return;
+    }
+    setBusy("topup");
+    try {
+      const { checkoutUrl } = await startAdminWalletTopUp({ data: { amountUsd } });
+      window.open(checkoutUrl, "_blank", "noopener,noreferrer");
+      setNotice({ error: false, text: "Checkout pembayaran dibuka. Saldo bertambah setelah bayar." });
+    } catch (error) {
+      setNotice({
+        error: true,
+        text: error instanceof Error ? error.message : "Checkout isi saldo gagal dibuka.",
+      });
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const refresh = async () => {
     setRefreshing(true);
@@ -70,7 +98,7 @@ function AdminPreorders() {
         <AdminSurface className="p-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <SectionHeading
-              title="Saldo eSIM Access"
+              title={`Saldo ${data.providerLabel}`}
               detail="Saldo dibaca ulang saat halaman dimuat."
             />
             <button
@@ -83,6 +111,29 @@ function AdminPreorders() {
               Perbarui saldo
             </button>
           </div>
+          {data.canTopUp ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <label className="text-[11px] text-muted-foreground" htmlFor="topup-usd">
+                Isi saldo (US$)
+              </label>
+              <input
+                id="topup-usd"
+                inputMode="numeric"
+                value={topUpUsd}
+                onChange={(event) => setTopUpUsd(event.target.value.replace(/[^0-9]/g, ""))}
+                className="min-h-11 w-24 rounded-xl border border-border bg-background px-3 text-xs"
+              />
+              <button
+                type="button"
+                onClick={() => void openTopUp()}
+                disabled={busy === "topup"}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-foreground px-3 text-xs font-semibold text-background disabled:opacity-50"
+              >
+                {busy === "topup" ? <LoaderCircle className="size-4 animate-spin" /> : null}
+                Isi saldo lewat kartu
+              </button>
+            </div>
+          ) : null}
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
             <div className="rounded-xl bg-secondary p-3">
               <p className="text-[11px] text-muted-foreground">Saldo tersedia</p>
@@ -181,7 +232,10 @@ function AdminPreorders() {
                         >
                           {row.orderCode}
                         </Link>
-                        <p className="mt-0.5 truncate text-sm font-medium">{row.packageName}</p>
+                        <p className="mt-0.5 flex items-center gap-1.5 text-sm font-medium">
+                          <span className="truncate">{row.packageName}</span>
+                          <ProviderPill provider={row.provider} />
+                        </p>
                         <p className="mt-0.5 break-all font-mono text-[10px] text-muted-foreground">
                           {row.packageCode}
                         </p>

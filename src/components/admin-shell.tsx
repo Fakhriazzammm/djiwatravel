@@ -536,6 +536,22 @@ export function SectionHeading({ title, detail }: { title: string; detail?: stri
     </div>
   );
 }
+/** Which eSIM supplier fulfils an order, so admins know whose wallet and console to check. */
+export function ProviderPill({ provider }: { provider: string | null | undefined }) {
+  if (!provider) return null;
+  const triposim = provider === "triposim";
+  return (
+    <span
+      title={triposim ? "Diproses lewat TripoSIM" : "Diproses lewat eSIM Access"}
+      className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+        triposim ? "bg-emerald-100 text-emerald-800" : "bg-sky-100 text-sky-800"
+      }`}
+    >
+      {triposim ? "TripoSIM" : "eSIM Access"}
+    </span>
+  );
+}
+
 export function StatusPill({
   children,
   tone = "neutral",

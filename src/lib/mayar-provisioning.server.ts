@@ -1,7 +1,9 @@
 import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db, pool } from "@/db/client.server";
-import { fetchEsimAccessPackagePrices, orderEsimAccessProfilesServer } from "./esim-access";
+import { orderEsimAccessProfilesServer } from "./esim-access";
+import { fetchProviderPriceUnits, providerForPackageCode } from "./esim-provider";
+import { TRIPO_UNITS_PER_CENT, placeTripoOrder } from "./triposim";
 import { getBalanceSnapshot } from "./sellability.server";
 
 type OrderItem = {
@@ -23,6 +25,27 @@ export type ProvisionSettledOptions = {
   allowOverduePreorder?: boolean;
   balanceLimitUnits?: number;
 };
+
+/** Places the TripoSIM order and answers in the provider-response shape the worker already reads. */
+async function orderViaTriposim(
+  transactionId: string,
+  item: { packageCode: string; count: number; price?: number },
+): Promise<ProviderResponse> {
+  const order = await placeTripoOrder({
+    packageId: item.packageCode,
+    quantity: item.count,
+    externalReference: transactionId,
+    ...(item.price && item.price > 0
+      ? { maxUnitPriceCents: Math.ceil(item.price / TRIPO_UNITS_PER_CENT) }
+      : {}),
+  });
+  if (!order.id) throw new Error("triposim_order_failed:no_order_id");
+  // Never keep the QR payload in the stored provider response; profiles are stored encrypted.
+  return {
+    success: true,
+    obj: { orderNo: order.id, status: String(order.status ?? "completed") },
+  };
+}
 
 function providerResult(response: ProviderResponse) {
   const result = response.obj ?? response.data ?? {};
@@ -160,9 +183,14 @@ async function provisionSettledTravelOrderUnlocked(
   const transactionId = current?.provider_transaction_id || `DJIWA-${orderId}`;
   // Reprice before checking the provider balance. A preorder absorbs changes to the IDR sale price,
   // while the live provider price still has to be covered by the provider wallet.
-  const livePrices = await fetchEsimAccessPackagePrices(
-    items.map((item) => item.provider_package_code),
-  );
+  // The sale's provider follows its package code, so an old eSIM Access order or preorder is still
+  // fulfilled by eSIM Access after new sales moved to TripoSIM.
+  const provider = providerForPackageCode(items[0]!.provider_package_code);
+  if (items.some((item) => providerForPackageCode(item.provider_package_code) !== provider)) {
+    throw new Error("order_mixed_providers");
+  }
+  if (provider === "triposim" && items.length !== 1) throw new Error("triposim_single_item_only");
+  const livePrices = await fetchProviderPriceUnits(items.map((item) => item.provider_package_code));
   const packageInfoList = items.map((item) => {
     const snapshot = item.package_snapshot ?? {};
     const storedPrice = Number(snapshot["providerPriceUnits"] ?? NaN);
@@ -182,7 +210,7 @@ async function provisionSettledTravelOrderUnlocked(
       (sum, item) => sum + Number(item.price) * item.count,
       0,
     );
-    const balance = await getBalanceSnapshot({ forceRefresh: true });
+    const balance = await getBalanceSnapshot({ forceRefresh: true, provider });
     if (balance.balanceUnits === null || !Number.isFinite(balance.balanceUnits)) {
       await notifyPreorder(orderId, "awaiting_balance");
       return { started: false, status: "PREORDER_BALANCE_UNKNOWN" };
@@ -207,7 +235,7 @@ async function provisionSettledTravelOrderUnlocked(
   // serialize two workers: both can observe FAILED and race into the same provider request.
   const leaseOwner = randomUUID();
   await db.execute(sql`insert into public.esim_provisioning_orders(order_id, provider, provider_transaction_id, status, request_fingerprint, attempt_count, provisioning_attempts, updated_at)
-    values (${orderId}::uuid, 'esimaccess', ${transactionId}, 'PENDING', ${transactionId}, 0, 0, now())
+    values (${orderId}::uuid, ${provider}, ${transactionId}, 'PENDING', ${transactionId}, 0, 0, now())
     on conflict (order_id) do nothing`);
   const claim = await db.execute(sql`update public.esim_provisioning_orders
     set status = 'PROVISIONING', lease_owner = ${leaseOwner}, lease_expires_at = now() + interval '5 minutes',
@@ -224,10 +252,11 @@ async function provisionSettledTravelOrderUnlocked(
   );
   if (isPreorder) await notifyPreorder(orderId, "processing");
   try {
-    const response = (await orderEsimAccessProfilesServer({
-      transactionId,
-      packageInfoList,
-    })) as ProviderResponse;
+    const response = (
+      provider === "triposim"
+        ? await orderViaTriposim(transactionId, packageInfoList[0]!)
+        : await orderEsimAccessProfilesServer({ transactionId, packageInfoList })
+    ) as ProviderResponse;
     // The provider answers with `errorCode: null` on success, so only an explicit non-zero code
     // (or success: false) is a real failure. Reading `null` as an error discarded orders that the
     // provider had already created.
@@ -248,6 +277,20 @@ async function provisionSettledTravelOrderUnlocked(
     await db.execute(
       sql`update public.esim_provisioning_orders set provider_order_no = ${mapped.providerOrderNo}, provider_status = ${mapped.providerStatus}, last_provider_response = ${JSON.stringify(response)}::jsonb, lease_owner = null, lease_expires_at = null, updated_at = now() where order_id = ${orderId}::uuid and lease_owner = ${leaseOwner}`,
     );
+    if (provider === "triposim") {
+      // TripoSIM answers with the eSIM already issued: store it now so the customer sees it at once.
+      // A failure here is not fatal; the scheduled sync reads the same order again.
+      await import("./esim-provisioning-refresh.server")
+        .then(({ refreshTravelOrderProvisioning }) =>
+          refreshTravelOrderProvisioning(orderId, { force: true }),
+        )
+        .catch((error) =>
+          console.warn("[esim] triposim profile sync deferred", {
+            orderId,
+            message: error instanceof Error ? error.message.slice(0, 200) : "unknown",
+          }),
+        );
+    }
     return {
       started: true,
       status: "PROVISIONING",

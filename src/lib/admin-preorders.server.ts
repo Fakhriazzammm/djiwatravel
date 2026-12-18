@@ -3,7 +3,13 @@ import { pool } from "@/db/client.server";
 import { requireAdmin } from "./admin-guard";
 import { getAdminEmailHandler } from "./admin-guard.server";
 import { recordAdminAction } from "./admin-audit.server";
-import { fetchEsimAccessPackagePrices } from "./esim-access";
+import {
+  activeEsimProvider,
+  fetchProviderPriceUnits,
+  PROVIDER_LABEL,
+  providerForPackageCode,
+} from "./esim-provider";
+import { createTripoWalletTopup } from "./triposim";
 import { provisionSettledTravelOrder } from "./mayar-provisioning.server";
 import { refreshTravelOrderProvisioning } from "./esim-provisioning-refresh.server";
 import { getBalanceSnapshot } from "./sellability.server";
@@ -20,6 +26,7 @@ export type AdminPreorderRow = {
   preorderStatus: string;
   packageCode: string;
   packageName: string;
+  provider: "esimaccess" | "triposim";
   quantity: number;
   amountIdr: number;
   paidAt: string | null;
@@ -72,7 +79,7 @@ export async function readAdminPreordersHandler() {
   const packageCodes = [
     ...new Set(rawRows.map((row) => String(row["provider_package_code"] ?? ""))),
   ];
-  const livePrices: Record<string, number> = await fetchEsimAccessPackagePrices(packageCodes).catch(
+  const livePrices: Record<string, number> = await fetchProviderPriceUnits(packageCodes).catch(
     () => ({}),
   );
   const rows: AdminPreorderRow[] = rawRows.map((row) => {
@@ -93,6 +100,7 @@ export async function readAdminPreordersHandler() {
       preorderStatus: String(row["preorder_status"] ?? "pending"),
       packageCode,
       packageName: String(row["package_name_snapshot"] ?? snapshot["name"] ?? packageCode),
+      provider: providerForPackageCode(packageCode),
       quantity,
       amountIdr: Number(row["total_amount"] ?? 0),
       paidAt: row["paid_at"] ? String(row["paid_at"]) : null,
@@ -131,6 +139,8 @@ export async function readAdminPreordersHandler() {
           ? null
           : Math.max(0, automaticCost - balance.balanceUnits),
     },
+    providerLabel: PROVIDER_LABEL[activeEsimProvider()],
+    canTopUp: activeEsimProvider() === "triposim",
     balance: {
       known: balance.balanceUnits !== null,
       units: balance.balanceUnits,
@@ -206,3 +216,31 @@ export async function runAdminPreorderActionHandler({ data }: { data: unknown })
 }
 
 export const adminPreorderActionInput = (data: unknown) => actionSchema.parse(data);
+
+const topUpSchema = z.object({ amountUsd: z.number().int().min(1).max(5000) });
+export const adminWalletTopUpInput = (data: unknown) => topUpSchema.parse(data);
+
+/** Opens a hosted card checkout for the TripoSIM wallet; money only moves on the provider page. */
+export async function startAdminWalletTopUpHandler({
+  data,
+}: {
+  data: z.infer<typeof topUpSchema>;
+}) {
+  await requireAdmin();
+  const actor = await getAdminEmailHandler();
+  if (activeEsimProvider() !== "triposim") {
+    throw new Error("Isi saldo lewat panel eSIM Access; provider aktif bukan TripoSIM.");
+  }
+  const session = await createTripoWalletTopup(data.amountUsd * 100);
+  await recordAdminAction({
+    actor,
+    action: "provider.wallet_topup_started",
+    entityType: "provider_wallet",
+    entityId: session.reference_id ?? "triposim",
+    reason: `Admin membuka checkout isi saldo US$${data.amountUsd}`,
+    before: null,
+    after: { amountUsd: data.amountUsd, referenceId: session.reference_id ?? null },
+  });
+  if (!session.checkout_url) throw new Error("TripoSIM tidak mengembalikan link checkout.");
+  return { checkoutUrl: session.checkout_url, expiresAt: session.expires_at ?? null };
+}

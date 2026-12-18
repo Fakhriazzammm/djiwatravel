@@ -131,6 +131,7 @@ import { Route as ApiTasksFinanceReconcileRouteImport } from './routes/api.tasks
 import { Route as ApiWebhooksDjiwaTravelRouteImport } from './routes/api.webhooks.djiwa-travel'
 import { Route as ApiWebhooksHelipodEmailRouteImport } from './routes/api.webhooks.helipod-email'
 import { Route as ApiWebhooksMayarForwardRouteImport } from './routes/api.webhooks.mayar-forward'
+import { Route as ApiWebhooksTriposimRouteImport } from './routes/api.webhooks.triposim'
 import { Route as MyTripsTripIdSectionRouteImport } from './routes/my-trips.$tripId.$section'
 import { Route as MyTripsTripIdPrintRouteImport } from './routes/my-trips.$tripId.print'
 import { Route as MyTripsTripIdTravelRouteImport } from './routes/my-trips.$tripId.travel'
@@ -758,6 +759,11 @@ const ApiWebhooksMayarForwardRoute = ApiWebhooksMayarForwardRouteImport.update({
   path: '/api/webhooks/mayar-forward',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiWebhooksTriposimRoute = ApiWebhooksTriposimRouteImport.update({
+  id: '/api/webhooks/triposim',
+  path: '/api/webhooks/triposim',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MyTripsTripIdSectionRoute = MyTripsTripIdSectionRouteImport.update({
   id: '/$section',
   path: '/$section',
@@ -935,6 +941,7 @@ export interface FileRoutesByFullPath {
   '/api/webhooks/djiwa-travel': typeof ApiWebhooksDjiwaTravelRoute
   '/api/webhooks/helipod-email': typeof ApiWebhooksHelipodEmailRoute
   '/api/webhooks/mayar-forward': typeof ApiWebhooksMayarForwardRoute
+  '/api/webhooks/triposim': typeof ApiWebhooksTriposimRoute
   '/my-trips/$tripId/$section': typeof MyTripsTripIdSectionRoute
   '/my-trips/$tripId/print': typeof MyTripsTripIdPrintRoute
   '/my-trips/$tripId/travel': typeof MyTripsTripIdTravelRoute
@@ -1069,6 +1076,7 @@ export interface FileRoutesByTo {
   '/api/webhooks/djiwa-travel': typeof ApiWebhooksDjiwaTravelRoute
   '/api/webhooks/helipod-email': typeof ApiWebhooksHelipodEmailRoute
   '/api/webhooks/mayar-forward': typeof ApiWebhooksMayarForwardRoute
+  '/api/webhooks/triposim': typeof ApiWebhooksTriposimRoute
   '/my-trips/$tripId/$section': typeof MyTripsTripIdSectionRoute
   '/my-trips/$tripId/print': typeof MyTripsTripIdPrintRoute
   '/my-trips/$tripId/travel': typeof MyTripsTripIdTravelRoute
@@ -1204,6 +1212,7 @@ export interface FileRoutesById {
   '/api/webhooks/djiwa-travel': typeof ApiWebhooksDjiwaTravelRoute
   '/api/webhooks/helipod-email': typeof ApiWebhooksHelipodEmailRoute
   '/api/webhooks/mayar-forward': typeof ApiWebhooksMayarForwardRoute
+  '/api/webhooks/triposim': typeof ApiWebhooksTriposimRoute
   '/my-trips/$tripId/$section': typeof MyTripsTripIdSectionRoute
   '/my-trips/$tripId/print': typeof MyTripsTripIdPrintRoute
   '/my-trips/$tripId/travel': typeof MyTripsTripIdTravelRoute
@@ -1340,6 +1349,7 @@ export interface FileRouteTypes {
     | '/api/webhooks/djiwa-travel'
     | '/api/webhooks/helipod-email'
     | '/api/webhooks/mayar-forward'
+    | '/api/webhooks/triposim'
     | '/my-trips/$tripId/$section'
     | '/my-trips/$tripId/print'
     | '/my-trips/$tripId/travel'
@@ -1474,6 +1484,7 @@ export interface FileRouteTypes {
     | '/api/webhooks/djiwa-travel'
     | '/api/webhooks/helipod-email'
     | '/api/webhooks/mayar-forward'
+    | '/api/webhooks/triposim'
     | '/my-trips/$tripId/$section'
     | '/my-trips/$tripId/print'
     | '/my-trips/$tripId/travel'
@@ -1608,6 +1619,7 @@ export interface FileRouteTypes {
     | '/api/webhooks/djiwa-travel'
     | '/api/webhooks/helipod-email'
     | '/api/webhooks/mayar-forward'
+    | '/api/webhooks/triposim'
     | '/my-trips/$tripId/$section'
     | '/my-trips/$tripId/print'
     | '/my-trips/$tripId/travel'
@@ -1738,6 +1750,7 @@ export interface RootRouteChildren {
   ApiWebhooksDjiwaTravelRoute: typeof ApiWebhooksDjiwaTravelRoute
   ApiWebhooksHelipodEmailRoute: typeof ApiWebhooksHelipodEmailRoute
   ApiWebhooksMayarForwardRoute: typeof ApiWebhooksMayarForwardRoute
+  ApiWebhooksTriposimRoute: typeof ApiWebhooksTriposimRoute
   ShareHandleTokenRoute: typeof ShareHandleTokenRoute
   TitipBelanjaPesanIdRoute: typeof TitipBelanjaPesanIdRoute
   TitipBelanjaPesananIdRoute: typeof TitipBelanjaPesananIdRoute
@@ -2603,6 +2616,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWebhooksMayarForwardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/webhooks/triposim': {
+      id: '/api/webhooks/triposim'
+      path: '/api/webhooks/triposim'
+      fullPath: '/api/webhooks/triposim'
+      preLoaderRoute: typeof ApiWebhooksTriposimRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/my-trips/$tripId/$section': {
       id: '/my-trips/$tripId/$section'
       path: '/$section'
@@ -2857,6 +2877,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiWebhooksDjiwaTravelRoute: ApiWebhooksDjiwaTravelRoute,
   ApiWebhooksHelipodEmailRoute: ApiWebhooksHelipodEmailRoute,
   ApiWebhooksMayarForwardRoute: ApiWebhooksMayarForwardRoute,
+  ApiWebhooksTriposimRoute: ApiWebhooksTriposimRoute,
   ShareHandleTokenRoute: ShareHandleTokenRoute,
   TitipBelanjaPesanIdRoute: TitipBelanjaPesanIdRoute,
   TitipBelanjaPesananIdRoute: TitipBelanjaPesananIdRoute,

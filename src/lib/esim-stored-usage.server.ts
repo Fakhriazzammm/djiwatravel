@@ -27,7 +27,7 @@ export async function readStoredUsageForOrders(
       data_usage_remain as remaining_bytes,
       coalesce(provider_event_at, synced_at, processed_at) as measured_at
     from public.provider_webhook_events
-    where provider = 'esimaccess' and notify_type = 'DATA_USAGE'
+    where provider in ('esimaccess', 'triposim') and notify_type = 'DATA_USAGE'
       and coalesce(payload->>'orderNo', payload->'content'->>'orderNo') in (${values})
       and (data_usage_order_usage is not null or (data_usage_total_volume is not null and data_usage_remain is not null))
     order by coalesce(payload->>'orderNo', payload->'content'->>'orderNo'),

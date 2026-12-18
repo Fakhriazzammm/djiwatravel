@@ -1,4 +1,4 @@
-import { queryEsimAccessPackages } from "./esim-access";
+import { queryProviderPackages } from "./esim-provider";
 import { isUnlimitedPlan, isUnlimitedVolume } from "./data-allowance";
 import { getPriceRuleSnapshot } from "./price-rules-snapshot";
 import { resolvePricingRule } from "./price-rules";
@@ -31,7 +31,7 @@ type EsimAccessPackageQuery = {
 };
 
 export type ResellerCatalogPackage = {
-  provider: "esimaccess";
+  provider: "esimaccess" | "triposim";
   packageCode: string;
   slug: string;
   name: string;
@@ -69,7 +69,7 @@ export function normalizeEsimAccessPackage(pkg: ProviderPackage): ResellerCatalo
     getPriceRuleSnapshot(),
   );
   return {
-    provider: "esimaccess",
+    provider: pkg["provider"] === "triposim" ? "triposim" : "esimaccess",
     packageCode: pkg.packageCode,
     slug: pkg.slug ?? pkg.packageCode,
     name: pkg.name ?? pkg.packageCode,
@@ -110,7 +110,7 @@ function hasUsableProviderPrice(price: unknown): price is number {
  * shown as free, unlimited or unmetered.
  */
 export async function loadResellerCatalog(query: EsimAccessPackageQuery = {}) {
-  const response = await queryEsimAccessPackages({ data: query });
+  const response = await queryProviderPackages({ data: query });
   const payload = response as PackageListResponse;
   const packages = payload.obj?.packageList ?? payload.data?.packageList ?? [];
   return packages
@@ -149,7 +149,7 @@ export function isRecommendablePackage(pkg: ResellerCatalogPackage): boolean {
 export async function loadLiveResellerPackage(
   packageCode: string,
 ): Promise<ResellerCatalogPackage | null> {
-  const response = await queryEsimAccessPackages({ data: { packageCode } });
+  const response = await queryProviderPackages({ data: { packageCode } });
   const payload = response as PackageListResponse;
   const packages = payload.obj?.packageList ?? payload.data?.packageList ?? [];
   const match = packages.find((pkg) => pkg.packageCode === packageCode) ?? packages[0];
