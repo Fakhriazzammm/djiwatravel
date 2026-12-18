@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client.server";
 import { requireAdmin } from "@/lib/admin-guard";
+import { describeAdminEsimUsage } from "@/lib/admin-esim-usage";
 import {
   classifyAdminError,
   maskReference,
@@ -125,6 +126,16 @@ export type AdminOrdersQuery = {
   range?: string;
 };
 
+function usageFromRow(row: Row) {
+  return describeAdminEsimUsage({
+    hasProfile: row["has_profile"] !== null && row["has_profile"] !== undefined,
+    providerStatus: text(row, "provider_status"),
+    usedBytes: nullableNumber(row, "used_bytes"),
+    totalBytes: nullableNumber(row, "total_bytes"),
+    measuredAt: text(row, "usage_at"),
+  });
+}
+
 export const normalizeAdminOrdersQuery = (input: AdminOrdersQuery = {}) => ({
   q: (input.q ?? "").trim().slice(0, 80),
   status: (ADMIN_ORDER_STATUSES as readonly string[]).includes(input.status ?? "")
@@ -163,6 +174,7 @@ export const getAdminOrdersHandler = async (input: AdminOrdersQuery = {}) => {
     select o.id, o.public_order_code, o.status, o.currency_code, o.total_amount,
            o.paid_at, o.fulfillment_mode, o.customer_auth_subject is not null as is_member,
            cp.display_name as customer_name,
+           p.provider_status, u.used_bytes, u.total_bytes, u.usage_at, prof.present as has_profile,
            o.payment_provider, coalesce(a.payment_method, pd.payment_method) as payment_method, o.payment_reference, o.created_at, o.updated_at,
            p.status as provisioning_status,
            coalesce(cp.email, a.email) as customer_email,
@@ -173,6 +185,20 @@ export const getAdminOrdersHandler = async (input: AdminOrdersQuery = {}) => {
       left join public.guest_order_access a on a.order_id = o.id
       left join public.customer_order_payment_details pd on pd.order_id = o.id
       left join public.customer_profiles cp on cp.auth_user_id = o.customer_auth_subject
+      left join lateral (
+        select data_usage_order_usage as used_bytes, data_usage_total_volume as total_bytes,
+               coalesce(provider_event_at, synced_at, processed_at) as usage_at
+          from public.provider_webhook_events
+         where provider = 'esimaccess' and notify_type = 'DATA_USAGE'
+           and p.provider_order_no is not null
+           and coalesce(payload->>'orderNo', payload->'content'->>'orderNo') = p.provider_order_no
+         order by coalesce(provider_event_at, synced_at, processed_at) desc nulls last, id desc
+         limit 1
+      ) u on true
+      left join lateral (
+        select 1 as present from public.esim_profiles ep
+         where ep.provisioning_order_id = p.id and ep.installable = true limit 1
+      ) prof on true
       left join lateral (
         select string_agg(coalesce(package_name_snapshot, 'Paket belum tersedia') || ' × ' || quantity::text, ', ' order by id) as item_summary
           from public.customer_order_items where order_id = o.id
@@ -198,6 +224,7 @@ export const getAdminOrdersHandler = async (input: AdminOrdersQuery = {}) => {
     paidAt: text(row, "paid_at"),
     itemSummary: text(row, "item_summary"),
     provisioningStatus: text(row, "provisioning_status"),
+    usage: usageFromRow(row),
   }));
 };
 
@@ -256,12 +283,28 @@ export const getAdminOrderDetailHandler = async ({
              p.last_provisioning_error, p.created_at as provisioning_created_at,
              p.updated_at as provisioning_updated_at,
              coalesce(cp.email, a.email) as customer_email,
-             coalesce(cp.whatsapp, a.whatsapp) as customer_whatsapp
+             coalesce(cp.whatsapp, a.whatsapp) as customer_whatsapp,
+             p.provider_status, u.used_bytes, u.total_bytes, u.usage_at, prof.present as has_profile
         from public.customer_orders o
         left join public.esim_provisioning_orders p on p.order_id = o.id
         left join public.guest_order_access a on a.order_id = o.id
       left join public.customer_order_payment_details pd on pd.order_id = o.id
         left join public.customer_profiles cp on cp.auth_user_id = o.customer_auth_subject
+      left join lateral (
+        select data_usage_order_usage as used_bytes, data_usage_total_volume as total_bytes,
+               coalesce(provider_event_at, synced_at, processed_at) as usage_at
+          from public.provider_webhook_events
+         where provider = 'esimaccess' and notify_type = 'DATA_USAGE'
+           and p.provider_order_no is not null
+           and coalesce(payload->>'orderNo', payload->'content'->>'orderNo') = p.provider_order_no
+         order by coalesce(provider_event_at, synced_at, processed_at) desc nulls last, id desc
+         limit 1
+      ) u on true
+      left join lateral (
+        select 1 as present from public.esim_profiles ep
+         where ep.provisioning_order_id = p.id and ep.installable = true limit 1
+      ) prof on true
+
        where o.id = ${data.id}::uuid
        limit 1
     `);
@@ -311,6 +354,7 @@ export const getAdminOrderDetailHandler = async ({
       createdAt: text(row, "provisioning_created_at"),
       updatedAt: text(row, "provisioning_updated_at"),
     },
+    usage: usageFromRow(row),
     items: (itemsResult.rows as Row[]).map((item) => ({
       packageName: text(item, "package_name_snapshot") ?? "Paket belum tersedia",
       quantity: number(item, "quantity"),

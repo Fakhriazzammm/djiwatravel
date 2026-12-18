@@ -227,6 +227,19 @@ function AdminOrderDetail() {
           )}
         </article>
       </div>
+      <section className="mt-4 rounded-2xl border border-border bg-surface p-5">
+        <h2 className="text-base font-semibold">Pemakaian eSIM</h2>
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+          <StatusPill tone={order.usage.tone}>{order.usage.label}</StatusPill>
+          {order.usage.detail && <span>{order.usage.detail}</span>}
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">
+          {order.usage.measuredAt
+            ? `Data terakhir diperbarui ${formatAdminDateTime(order.usage.measuredAt)}.`
+            : "Belum ada sinkronisasi pemakaian dari provider."}{" "}
+          Dihitung dari status dan pemakaian data eSIM Access.
+        </p>
+      </section>
       <AdminEsimQrPanel orderId={id} />
       <AdminEsimSharePanel orderId={id} initial={share} />
       <section className="mt-4 rounded-2xl border border-border bg-surface p-5">

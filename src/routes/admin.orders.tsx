@@ -1,5 +1,12 @@
 import { ClipboardList, Eye, EyeOff, Search, X } from "lucide-react";
-import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
+import {
+  Link,
+  Outlet,
+  createFileRoute,
+  useChildMatches,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/admin-guard";
@@ -60,7 +67,13 @@ export const Route = createFileRoute("/admin/orders")({
   component: AdminOrders,
 });
 
+/** The detail page is a child route; without an Outlet the list would keep rendering over it. */
 function AdminOrders() {
+  const hasChild = useChildMatches().length > 0;
+  return hasChild ? <Outlet /> : <AdminOrdersList />;
+}
+
+function AdminOrdersList() {
   const { orders, summary } = Route.useLoaderData();
   const search = Route.useSearch();
   const router = useRouter();
@@ -149,6 +162,14 @@ function AdminOrders() {
             eSIM {humanizeAdminStatus(order.provisioningStatus)}
           </span>
         </div>
+        {order.usage.state !== "none" && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+            <StatusPill tone={order.usage.tone}>{order.usage.label}</StatusPill>
+            {order.usage.detail && (
+              <span className="text-muted-foreground">{order.usage.detail}</span>
+            )}
+          </div>
+        )}
         <div className="mt-1 text-[10px] text-muted-foreground">
           Dibuat {formatAdminDateTime(order.createdAt)} · update{" "}
           {formatAdminDateTime(order.updatedAt)}
@@ -380,6 +401,14 @@ function AdminOrders() {
                         <div className="mt-0.5 text-muted-foreground">
                           eSIM: {humanizeAdminStatus(order.provisioningStatus)}
                         </div>
+                        {order.usage.state !== "none" && (
+                          <div className="mt-1">
+                            <StatusPill tone={order.usage.tone}>{order.usage.label}</StatusPill>
+                            {order.usage.detail && (
+                              <div className="text-muted-foreground">{order.usage.detail}</div>
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td className="px-2.5 py-2 text-muted-foreground">
                         {formatAdminDateTime(order.createdAt)}
