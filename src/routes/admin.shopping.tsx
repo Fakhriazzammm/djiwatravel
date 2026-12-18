@@ -7,7 +7,6 @@ import {
   AdminShell,
   AdminStatStrip,
   AdminSurface,
-  CountBadge,
   SectionHeading,
   StatusPill,
 } from "@/components/admin-shell";
@@ -96,6 +95,13 @@ function AdminShopping() {
   return (
     <AdminShell
       title="Titip Belanja"
+      tabBadges={{
+        "/admin/shopping": toPay > 0 ? toPay : undefined,
+        "/admin/shopping#requests":
+          chat.waiting > 0
+            ? `${chat.waiting}${chat.late > 0 ? ` · ${chat.late} telat` : ""}`
+            : undefined,
+      }}
       subtitle="Pesanan belanja dari toko luar negeri: beli, kirim, dan atur harga serta katalog."
     >
       <div className="space-y-3">
@@ -111,35 +117,6 @@ function AdminShopping() {
             </p>
           </div>
         )}
-        <div className="flex gap-1 rounded-xl bg-secondary p-1" role="tablist">
-          {(
-            [
-              ["orders", `Pesanan${toPay ? ` (${toPay} perlu dibeli)` : ""}`],
-              ["catalog", "Katalog"],
-              ["requests", "Pesan"],
-              ["settings", "Pengaturan"],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
-              onClick={() => setTab(id)}
-              className={`min-h-10 flex-1 rounded-lg text-xs font-semibold ${tab === id ? "bg-background shadow-sm" : "text-muted-foreground"}`}
-            >
-              <span className="inline-flex items-center justify-center gap-1.5">
-                {label}
-                {id === "requests" && <CountBadge n={chat.waiting} label="pesan menunggu" />}
-                {id === "requests" && chat.late > 0 && (
-                  <span className="rounded-full bg-destructive/10 px-1.5 py-0.5 text-[11px] font-bold text-destructive">
-                    {chat.late} terlambat
-                  </span>
-                )}
-              </span>
-            </button>
-          ))}
-        </div>
         {notice && (
           <p
             role={notice.error ? "alert" : "status"}

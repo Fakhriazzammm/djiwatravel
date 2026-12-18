@@ -99,10 +99,13 @@ export function AdminShell({
   children,
   title,
   subtitle,
+  tabBadges,
 }: {
   children: ReactNode;
   title: string;
   subtitle?: string;
+  /** Small counters on the service tab bar, keyed by the tab's href (e.g. "/admin/shopping#requests"). */
+  tabBadges?: Record<string, ReactNode>;
 }) {
   const [open, setOpen] = useState(false);
   // Desktop only: hide the sidebar to give the page the full width. Remembered per browser.
@@ -365,6 +368,13 @@ export function AdminShell({
                     className={`inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red ${tab.active ? "bg-foreground text-background" : "bg-secondary text-muted-foreground hover:text-foreground"}`}
                   >
                     {tab.label}
+                    {tabBadges?.[tab.href] ? (
+                      <span
+                        className={`ml-1.5 rounded-full px-1.5 text-[11px] font-bold ${tab.active ? "bg-background/20" : "bg-brand-red-soft text-brand-red"}`}
+                      >
+                        {tabBadges[tab.href]}
+                      </span>
+                    ) : null}
                   </Link>
                 );
               })}

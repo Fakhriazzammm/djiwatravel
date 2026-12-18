@@ -55,16 +55,13 @@ function AdminFeeds() {
   }, [location.hash]);
   const refresh = () => router.invalidate();
 
-  const tabs: [Tab, string][] = [
-    ["pending", `Tinjauan${data.stats.pending ? ` (${data.stats.pending})` : ""}`],
-    ["reports", `Laporan${data.stats.openReports ? ` (${data.stats.openReports})` : ""}`],
-    ["posts", "Semua post"],
-    ["settings", "Pengaturan"],
-  ];
-
   return (
     <AdminShell
       title="Feeds"
+      tabBadges={{
+        "/admin/feeds": data.stats.pending || undefined,
+        "/admin/feeds#reports": data.stats.openReports || undefined,
+      }}
       subtitle="Postingan antar traveler di Explore: tinjau, tangani laporan, dan atur aturan."
     >
       <div className="space-y-3">
@@ -96,23 +93,6 @@ function AdminFeeds() {
             </div>
           ))}
         </dl>
-        <nav
-          className="flex gap-1 rounded-2xl border border-border/70 bg-surface p-1 xl:hidden"
-          role="tablist"
-        >
-          {tabs.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
-              onClick={() => setTab(id)}
-              className={`min-h-9 flex-1 rounded-xl text-xs font-semibold ${tab === id ? "bg-brand-red-soft text-brand-red" : "text-muted-foreground"}`}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
         {notice && (
           <p
             role={notice.error ? "alert" : "status"}
