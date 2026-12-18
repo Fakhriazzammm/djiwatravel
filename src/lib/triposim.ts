@@ -253,7 +253,7 @@ export type TripoOrderInput = {
  */
 export async function placeTripoOrder(input: TripoOrderInput): Promise<TripoOrder> {
   try {
-    const { data } = await tripoRequest<TripoOrder>("/orders", {
+    const { data } = await tripoRequest<TripoOrder | { order?: TripoOrder }>("/orders", {
       method: "POST",
       idempotencyKey: tripoIdempotencyKey(input.externalReference),
       timeoutMs: 45_000,
@@ -265,7 +265,8 @@ export async function placeTripoOrder(input: TripoOrderInput): Promise<TripoOrde
         ...(input.maxUnitPriceCents ? { max_unit_price_cents: input.maxUnitPriceCents } : {}),
       },
     });
-    return data;
+    // POST /orders wraps the order as `{ order: {...} }`, like GET /orders/{id}.
+    return (data as { order?: TripoOrder }).order ?? (data as TripoOrder);
   } catch (error) {
     if (error instanceof TripoError && error.code === "DUPLICATE_EXTERNAL_REFERENCE") {
       const existing = await findTripoOrderByReference(input.externalReference);
