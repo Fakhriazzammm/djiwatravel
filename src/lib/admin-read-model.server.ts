@@ -434,6 +434,31 @@ export const getAdminPaymentsHandler = async ({
           left join public.customer_profiles cp on cp.auth_user_id = o.customer_auth_subject
           left join lateral (select string_agg(coalesce(package_name_snapshot, 'Paket belum tersedia') || ' × ' || quantity::text, ', ' order by id) item_summary from public.customer_order_items where order_id = o.id) items on true
          where o.status = 'PAYMENT_PENDING' and not exists (select 1 from public.payment_webhook_events w where w.order_id = o.id and w.status = 'PAID')
+        union all
+        select w.id::text as id, w.order_id, o.public_order_code,
+               w.status, w.event_type, w.amount, w.currency_code, null::text as last_error,
+               o.payment_provider, coalesce(a.payment_method, pd.payment_method) as payment_method, o.payment_reference, o.created_at as order_created_at,
+               o.updated_at as order_updated_at, w.created_at, coalesce(w.processed_at, w.created_at) as updated_at,
+               coalesce(cp.email, a.email) as customer_email, coalesce(cp.whatsapp, a.whatsapp) as customer_whatsapp, items.item_summary
+          from public.payment_webhook_events w
+          join public.customer_orders o on o.id = w.order_id
+          left join public.guest_order_access a on a.order_id = o.id
+          left join public.customer_order_payment_details pd on pd.order_id = o.id
+          left join public.customer_profiles cp on cp.auth_user_id = o.customer_auth_subject
+          left join lateral (select string_agg(coalesce(package_name_snapshot, 'Paket belum tersedia') || ' × ' || quantity::text, ', ' order by id) item_summary from public.customer_order_items where order_id = o.id) items on true
+         where w.status = 'PAID' and w.processing_error is null and w.processed_at is not null
+        union all
+        select ('expired:' || o.id::text) as id, o.id as order_id, o.public_order_code,
+               o.status, 'payment_expired'::text as event_type, o.total_amount as amount, o.currency_code,
+               null::text as last_error, o.payment_provider, coalesce(a.payment_method, pd.payment_method) as payment_method, o.payment_reference, o.created_at,
+               o.updated_at, o.updated_at as created_at, o.updated_at,
+               coalesce(cp.email, a.email) as customer_email, coalesce(cp.whatsapp, a.whatsapp) as customer_whatsapp, items.item_summary
+          from public.customer_orders o
+          left join public.guest_order_access a on a.order_id = o.id
+          left join public.customer_order_payment_details pd on pd.order_id = o.id
+          left join public.customer_profiles cp on cp.auth_user_id = o.customer_auth_subject
+          left join lateral (select string_agg(coalesce(package_name_snapshot, 'Paket belum tersedia') || ' × ' || quantity::text, ', ' order by id) item_summary from public.customer_order_items where order_id = o.id) items on true
+         where o.status = 'EXPIRED' and not exists (select 1 from public.payment_webhook_events w where w.order_id = o.id and w.status in ('PAID', 'EXPIRED'))
       )
     `;
   const [countResult, result] = await Promise.all([
@@ -451,7 +476,11 @@ export const getAdminPaymentsHandler = async ({
       status: text(row, "status")!,
       amount: nullableNumber(row, "amount"),
       currencyCode: text(row, "currency_code"),
-      eventType: safeEventType(row, "event_type", ["payment.received", "payment_pending"]),
+      eventType: safeEventType(row, "event_type", [
+        "payment.received",
+        "payment_pending",
+        "payment_expired",
+      ]),
       paymentProviderLabel: paymentProviderLabel(row),
       paymentReference: maskReference(text(row, "payment_reference")),
       itemSummary: text(row, "item_summary"),

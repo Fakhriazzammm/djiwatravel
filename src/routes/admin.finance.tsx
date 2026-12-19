@@ -186,6 +186,88 @@ function AdminFinance() {
         </section>
       ) : null}
 
+      {view.profit ? (
+        <section className="mt-3 space-y-3" aria-label="Omzet dan untung pesanan">
+          <AdminStatStrip
+            columns={4}
+            items={[
+              {
+                label: "Omzet",
+                value: amount(view.profit.revenue, privateMode),
+                detail: `${view.profit.orders} pesanan dibayar`,
+                tone: "good",
+              },
+              {
+                label: "Modal provider",
+                value: amount(view.profit.providerCost, privateMode),
+                detail: "Harga beli dari provider",
+                tone: "warn",
+              },
+              {
+                label: "Untung kotor",
+                value: amount(view.profit.profit, privateMode),
+                detail: "Omzet dikurangi modal",
+                tone: view.profit.profit >= 0 ? "good" : "danger",
+              },
+              {
+                label: "Margin",
+                value: privateMode
+                  ? "••••"
+                  : `${view.profit.revenue > 0 ? ((view.profit.profit / view.profit.revenue) * 100).toFixed(1) : "0.0"}%`,
+                detail: "Untung dari omzet",
+              },
+            ]}
+          />
+          <AdminSurface as="article" className="p-3.5">
+            <SectionHeading
+              title="Untung per pesanan"
+              detail="Harga jual dikurangi harga beli provider saat pesanan dibuat. Biaya payment gateway belum termasuk."
+            />
+            {view.profit.rows.length === 0 ? (
+              <p className="mt-6 text-sm text-muted-foreground">
+                Belum ada pesanan dibayar pada periode ini.
+              </p>
+            ) : (
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full min-w-[560px] text-sm">
+                  <thead className="text-left text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+                    <tr>
+                      <th className="px-3 py-2">Pesanan</th>
+                      <th className="px-3 py-2">Paket</th>
+                      <th className="px-3 py-2 text-right">Harga jual</th>
+                      <th className="px-3 py-2 text-right">Harga beli</th>
+                      <th className="px-3 py-2 text-right">Untung</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {view.profit.rows.map((row) => (
+                      <tr key={row.orderCode} className="border-t border-border/60">
+                        <td className="px-3 py-2 text-xs">
+                          <div className="font-semibold">#{row.orderCode.slice(0, 10)}</div>
+                          <div className="text-muted-foreground">
+                            {formatAdminDateTime(row.paidAt)}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2">{row.packageName}</td>
+                        <td className="px-3 py-2 text-right">{amount(row.revenue, privateMode)}</td>
+                        <td className="px-3 py-2 text-right">
+                          {amount(row.providerCost, privateMode)}
+                        </td>
+                        <td
+                          className={`px-3 py-2 text-right font-semibold ${row.profit >= 0 ? "text-green-600" : "text-red-600"}`}
+                        >
+                          {amount(row.profit, privateMode)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </AdminSurface>
+        </section>
+      ) : null}
+
       {report ? (
         <>
           <section className="mt-3" aria-label="Ringkasan buku Travel">

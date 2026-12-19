@@ -43,7 +43,7 @@ export const Route = createFileRoute("/admin/payments")({
   component: AdminPayments,
 });
 
-const statuses = ["ALL", "PAYMENT_PENDING", "FAILED", "EXPIRED", "PROVISIONING_FAILED"];
+const statuses = ["ALL", "PAID", "PAYMENT_PENDING", "FAILED", "EXPIRED", "PROVISIONING_FAILED"];
 function AdminPayments() {
   const result = Route.useLoaderData();
   const router = useRouter();
@@ -98,19 +98,22 @@ function AdminPayments() {
     </button>
   );
   return (
-    <AdminShell title="Payments" subtitle="Monitor exception pembayaran dan status provisioning.">
+    <AdminShell
+      title="Pembayaran"
+      subtitle="Semua pembayaran: sudah dibayar, menunggu, gagal, dan kedaluwarsa."
+    >
       <div className="space-y-2">
         <AdminStatStrip
           columns={3}
           items={[
-            { label: "Total exception", value: result.total },
+            { label: "Total pembayaran", value: result.total },
             {
               label: "Ditampilkan",
               value: result.rows.length,
               detail: `Halaman ${result.page + 1}`,
             },
             {
-              label: "Dengan error",
+              label: "Bermasalah",
               value: failedOnPage,
               tone: failedOnPage > 0 ? "danger" : "neutral",
               detail: "di halaman ini",
@@ -169,7 +172,7 @@ function AdminPayments() {
           <AdminSurface className="p-4">
             <div className="flex items-center gap-3 text-sm text-muted-foreground">
               <CreditCard className="size-5" />
-              Tidak ada payment exception yang cocok.
+              Belum ada pembayaran yang cocok.
             </div>
           </AdminSurface>
         ) : (
@@ -177,7 +180,7 @@ function AdminPayments() {
             <div className="flex items-start gap-3">
               <AdminSurface className="hidden min-w-0 flex-1 p-3 lg:block">
                 <div className="mb-2 flex items-center justify-between text-[11px] text-muted-foreground">
-                  <span>Exception terbaru</span>
+                  <span>Pembayaran terbaru</span>
                   <span>
                     {result.rows.length} dari {result.total}
                   </span>
