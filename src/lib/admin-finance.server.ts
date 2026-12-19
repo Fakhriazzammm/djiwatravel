@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db/client.server";
+import { estimatePaymentFee } from "@/lib/payment-fee";
 
 import { requireAdmin } from "@/lib/admin-guard";
 import { getAdminEmailHandler } from "@/lib/admin-guard.server";
@@ -32,14 +33,16 @@ export type OrderProfitRow = {
   packageName: string;
   revenue: number;
   providerCost: number;
+  gatewayFee: number;
   profit: number;
 };
 
-/** Omzet (what customers paid), modal (what the provider charged us) and the profit between them. */
+/** Omzet (what customers paid), modal (provider cost), estimated gateway fee and the net profit. */
 export type OrderProfit = {
   orders: number;
   revenue: number;
   providerCost: number;
+  gatewayFee: number;
   profit: number;
   rows: OrderProfitRow[];
 };
@@ -53,45 +56,50 @@ const PAID_STATUSES = sql`(o.paid_at is not null or o.status in ('PAYMENT_CONFIR
 /**
  * Profit comes from the order lines themselves: each line snapshots the provider unit cost and the
  * selling price at purchase time, so past orders keep their real margin when prices change later.
- * Payment-gateway fees are not part of it; they belong to the expense book.
+ * The Mayar fee is estimated per order from its payment method (see `payment-fee.ts`).
  */
 async function fetchOrderProfit(days: number): Promise<OrderProfit | null> {
   try {
-    const since = sql`now() - (${days} * interval '1 day')`;
-    const [totals, rows] = await Promise.all([
-      db.execute(sql`select count(distinct o.id)::int as orders,
-          coalesce(sum(i.line_total), 0)::numeric as revenue,
-          coalesce(sum(i.provider_unit_cost * i.quantity), 0)::numeric as cost
-        from public.customer_orders o join public.customer_order_items i on i.order_id = o.id
-        where o.currency_code = 'IDR' and ${PAID_STATUSES} and coalesce(o.paid_at, o.created_at) >= ${since}`),
-      db.execute(sql`select o.public_order_code as code, coalesce(o.paid_at, o.created_at) as paid_at,
-          string_agg(coalesce(i.package_name_snapshot, 'Paket') || ' × ' || i.quantity::text, ', ' order by i.id) as package_name,
-          sum(i.line_total)::numeric as revenue,
-          sum(i.provider_unit_cost * i.quantity)::numeric as cost
-        from public.customer_orders o join public.customer_order_items i on i.order_id = o.id
-        where o.currency_code = 'IDR' and ${PAID_STATUSES} and coalesce(o.paid_at, o.created_at) >= ${since}
-        group by o.id order by coalesce(o.paid_at, o.created_at) desc limit 25`),
-    ]);
-    const t = totals.rows[0] as Record<string, unknown>;
-    const revenue = Math.round(Number(t["revenue"]));
-    const providerCost = Math.round(Number(t["cost"]));
+    const result =
+      await db.execute(sql`select o.public_order_code as code, coalesce(o.paid_at, o.created_at) as paid_at,
+        coalesce(a.payment_method, pd.payment_method) as payment_method,
+        string_agg(coalesce(i.package_name_snapshot, 'Paket') || ' × ' || i.quantity::text, ', ' order by i.id) as package_name,
+        sum(i.line_total)::numeric as revenue,
+        sum(i.provider_unit_cost * i.quantity)::numeric as cost
+      from public.customer_orders o
+      join public.customer_order_items i on i.order_id = o.id
+      left join public.guest_order_access a on a.order_id = o.id
+      left join public.customer_order_payment_details pd on pd.order_id = o.id
+      where o.currency_code = 'IDR' and ${PAID_STATUSES}
+        and coalesce(o.paid_at, o.created_at) >= now() - (${days} * interval '1 day')
+      group by o.id, a.payment_method, pd.payment_method
+      order by coalesce(o.paid_at, o.created_at) desc`);
+    const all = (result.rows as Record<string, unknown>[]).map((row): OrderProfitRow => {
+      const revenue = Math.round(Number(row["revenue"]));
+      const providerCost = Math.round(Number(row["cost"]));
+      const gatewayFee = estimatePaymentFee(
+        revenue,
+        row["payment_method"] ? String(row["payment_method"]) : null,
+      );
+      return {
+        orderCode: String(row["code"]),
+        paidAt: row["paid_at"] ? new Date(String(row["paid_at"])).toISOString() : null,
+        packageName: String(row["package_name"]),
+        revenue,
+        providerCost,
+        gatewayFee,
+        profit: revenue - providerCost - gatewayFee,
+      };
+    });
+    const sum = (pick: (row: OrderProfitRow) => number) =>
+      all.reduce((total, row) => total + pick(row), 0);
     return {
-      orders: Number(t["orders"]),
-      revenue,
-      providerCost,
-      profit: revenue - providerCost,
-      rows: (rows.rows as Record<string, unknown>[]).map((row) => {
-        const rowRevenue = Math.round(Number(row["revenue"]));
-        const rowCost = Math.round(Number(row["cost"]));
-        return {
-          orderCode: String(row["code"]),
-          paidAt: row["paid_at"] ? new Date(String(row["paid_at"])).toISOString() : null,
-          packageName: String(row["package_name"]),
-          revenue: rowRevenue,
-          providerCost: rowCost,
-          profit: rowRevenue - rowCost,
-        };
-      }),
+      orders: all.length,
+      revenue: sum((row) => row.revenue),
+      providerCost: sum((row) => row.providerCost),
+      gatewayFee: sum((row) => row.gatewayFee),
+      profit: sum((row) => row.profit),
+      rows: all.slice(0, 25),
     };
   } catch {
     return null;

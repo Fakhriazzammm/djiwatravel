@@ -1,12 +1,10 @@
-import { MoneyInput } from "@/components/money-input";
-import { Eye, EyeOff, LoaderCircle, Plus, RefreshCw } from "lucide-react";
+import { Eye, EyeOff, LoaderCircle, RefreshCw } from "lucide-react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { z } from "zod";
 
 import { requireAdmin } from "@/lib/admin-guard";
-import { getTravelFinanceReport, submitTravelExpense } from "@/lib/admin-finance.fn";
+import { getTravelFinanceReport } from "@/lib/admin-finance.fn";
 import { formatAdminDateTime } from "@/lib/admin-display";
 import {
   AdminShell,
@@ -46,84 +44,16 @@ function AdminFinance() {
   const view = Route.useLoaderData();
   const search = Route.useSearch();
   const router = useRouter();
-  const submitExpense = useServerFn(submitTravelExpense);
   const [privateMode, setPrivateMode] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<{ tone: "ok" | "warn" | "error"; text: string } | null>(
-    null,
-  );
-  const [form, setForm] = useState({
-    key: crypto.randomUUID(),
-    amount: "",
-    category: "",
-    description: "",
-    merchant: "",
-    occurredOn: new Date().toISOString().slice(0, 10),
-  });
 
   const report = view.state === "ok" ? view.report : null;
   const maxDaily = report ? Math.max(1, ...report.daily.map((row) => row.income + row.expense)) : 1;
 
   const refresh = async () => {
     setBusy(true);
-    setFeedback(null);
     await router.invalidate();
     setBusy(false);
-  };
-
-  const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const parsedAmount = Number(form.amount.replace(/[^\d]/g, ""));
-    if (
-      !Number.isFinite(parsedAmount) ||
-      parsedAmount <= 0 ||
-      !form.category.trim() ||
-      !form.description.trim()
-    ) {
-      setFeedback({ tone: "warn", text: "Jumlah, kategori, dan keterangan wajib diisi." });
-      return;
-    }
-    setBusy(true);
-    setFeedback(null);
-    try {
-      const result = await submitExpense({
-        data: {
-          externalId: form.key,
-          amount: parsedAmount,
-          category: form.category.trim(),
-          description: form.description.trim(),
-          ...(form.merchant.trim() ? { merchant: form.merchant.trim() } : {}),
-          occurredAtMs: new Date(`${form.occurredOn}T00:00:00+07:00`).getTime(),
-        },
-      });
-      if (!result.ok) {
-        setFeedback({ tone: "error", text: `Gagal dicatat (${result.error}). Coba lagi.` });
-        return;
-      }
-      setFeedback({
-        tone: result.duplicate ? "warn" : "ok",
-        text: result.duplicate
-          ? "Pengeluaran ini sudah tercatat sebelumnya — tidak digandakan."
-          : "Pengeluaran tercatat di buku Travel.",
-      });
-      // A new key per save keeps retries idempotent without merging two legitimate expenses.
-      setForm({
-        key: crypto.randomUUID(),
-        amount: "",
-        category: "",
-        description: "",
-        merchant: "",
-        occurredOn: form.occurredOn,
-      });
-      await router.invalidate();
-    } catch {
-      setFeedback({
-        tone: "error",
-        text: "Gagal menghubungi buku Travel. Tidak ada data yang berubah.",
-      });
-    } finally {
-      setBusy(false);
-    }
   };
 
   return (
@@ -189,7 +119,7 @@ function AdminFinance() {
       {view.profit ? (
         <section className="mt-3 space-y-3" aria-label="Omzet dan untung pesanan">
           <AdminStatStrip
-            columns={4}
+            columns={5}
             items={[
               {
                 label: "Omzet",
@@ -204,9 +134,15 @@ function AdminFinance() {
                 tone: "warn",
               },
               {
-                label: "Untung kotor",
+                label: "Biaya gateway",
+                value: amount(view.profit.gatewayFee, privateMode),
+                detail: "Estimasi fee Mayar",
+                tone: "warn",
+              },
+              {
+                label: "Untung bersih",
                 value: amount(view.profit.profit, privateMode),
-                detail: "Omzet dikurangi modal",
+                detail: "Omzet - modal - fee",
                 tone: view.profit.profit >= 0 ? "good" : "danger",
               },
               {
@@ -221,7 +157,7 @@ function AdminFinance() {
           <AdminSurface as="article" className="p-3.5">
             <SectionHeading
               title="Untung per pesanan"
-              detail="Harga jual dikurangi harga beli provider saat pesanan dibuat. Biaya payment gateway belum termasuk."
+              detail="Harga jual dikurangi harga beli provider dan estimasi fee Mayar, dihitung otomatis dari tiap pesanan dibayar."
             />
             {view.profit.rows.length === 0 ? (
               <p className="mt-6 text-sm text-muted-foreground">
@@ -236,6 +172,7 @@ function AdminFinance() {
                       <th className="px-3 py-2">Paket</th>
                       <th className="px-3 py-2 text-right">Harga jual</th>
                       <th className="px-3 py-2 text-right">Harga beli</th>
+                      <th className="px-3 py-2 text-right">Fee</th>
                       <th className="px-3 py-2 text-right">Untung</th>
                     </tr>
                   </thead>
@@ -252,6 +189,9 @@ function AdminFinance() {
                         <td className="px-3 py-2 text-right">{amount(row.revenue, privateMode)}</td>
                         <td className="px-3 py-2 text-right">
                           {amount(row.providerCost, privateMode)}
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          {amount(row.gatewayFee, privateMode)}
                         </td>
                         <td
                           className={`px-3 py-2 text-right font-semibold ${row.profit >= 0 ? "text-green-600" : "text-red-600"}`}
@@ -446,105 +386,6 @@ function AdminFinance() {
           </section>
         </>
       ) : null}
-
-      <section className="mt-3">
-        <AdminSurface as="article" className="p-3.5">
-          <SectionHeading
-            title="Catat pengeluaran Travel"
-            detail="Biaya provider, operasional, atau pengeluaran lain. Masuk ke buku Travel saja."
-          />
-          <form className="mt-4 grid gap-3 lg:grid-cols-2" onSubmit={onSubmit}>
-            <label className="text-xs font-semibold text-muted-foreground">
-              Jumlah (Rp)
-              <MoneyInput
-                value={form.amount}
-                onValueChange={(digits) => setForm((value) => ({ ...value, amount: digits }))}
-                placeholder="Rp 150.000"
-                className="mt-1 min-h-11 w-full rounded-lg border border-border px-3 text-sm font-normal text-foreground"
-                required
-              />
-            </label>
-            <label className="text-xs font-semibold text-muted-foreground">
-              Kategori
-              <input
-                value={form.category}
-                onChange={(event) =>
-                  setForm((value) => ({ ...value, category: event.target.value }))
-                }
-                className="mt-1 min-h-11 w-full rounded-lg border border-border px-3 text-sm font-normal text-foreground"
-                placeholder="Top-up saldo provider"
-                maxLength={60}
-                required
-              />
-            </label>
-            <label className="text-xs font-semibold text-muted-foreground">
-              Keterangan
-              <input
-                value={form.description}
-                onChange={(event) =>
-                  setForm((value) => ({ ...value, description: event.target.value }))
-                }
-                className="mt-1 min-h-11 w-full rounded-lg border border-border px-3 text-sm font-normal text-foreground"
-                placeholder="Isi saldo eSIM Access 20 USD"
-                maxLength={200}
-                required
-              />
-            </label>
-            <label className="text-xs font-semibold text-muted-foreground">
-              Tanggal
-              <input
-                type="date"
-                value={form.occurredOn}
-                onChange={(event) =>
-                  setForm((value) => ({ ...value, occurredOn: event.target.value }))
-                }
-                className="mt-1 min-h-11 w-full rounded-lg border border-border px-3 text-sm font-normal text-foreground"
-                required
-              />
-            </label>
-            <label className="text-xs font-semibold text-muted-foreground">
-              Vendor (opsional)
-              <input
-                value={form.merchant}
-                onChange={(event) =>
-                  setForm((value) => ({ ...value, merchant: event.target.value }))
-                }
-                className="mt-1 min-h-11 w-full rounded-lg border border-border px-3 text-sm font-normal text-foreground"
-                placeholder="esimaccess"
-                maxLength={80}
-              />
-            </label>
-            <div className="flex items-end">
-              <button
-                type="submit"
-                disabled={busy}
-                className="flex min-h-11 items-center gap-2 rounded-lg bg-brand-red px-4 text-sm font-semibold text-white disabled:opacity-60"
-              >
-                {busy ? (
-                  <LoaderCircle className="size-4 animate-spin" />
-                ) : (
-                  <Plus className="size-4" />
-                )}
-                Simpan pengeluaran
-              </button>
-            </div>
-          </form>
-          {feedback ? (
-            <p
-              role="status"
-              className={`mt-3 text-xs font-semibold ${
-                feedback.tone === "ok"
-                  ? "text-success"
-                  : feedback.tone === "warn"
-                    ? "text-[#8a5a00]"
-                    : "text-[#c0392b]"
-              }`}
-            >
-              {feedback.text}
-            </p>
-          ) : null}
-        </AdminSurface>
-      </section>
     </AdminShell>
   );
 }
