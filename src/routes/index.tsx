@@ -484,11 +484,7 @@ function Home() {
               Semua
             </Link>
           </div>
-          <HomeServiceBento
-            mode={heroTab}
-            esimQuick={homeConfig.quickBuyEnabled}
-            onOpenEsim={() => openQuickEsim(null)}
-          />
+          <HomeServiceBento mode={heroTab} />
         </section>
 
         <HomeEsimPasses

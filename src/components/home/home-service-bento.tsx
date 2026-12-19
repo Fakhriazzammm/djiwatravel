@@ -48,13 +48,9 @@ const EXTRA: Record<string, { big: string; link: string }> = {
  */
 export function HomeServiceBento({
   mode,
-  onOpenEsim,
-  esimQuick,
 }: {
   mode: HomeBentoMode;
-  onOpenEsim: () => void;
   /** Quick-buy sheet on (Admin); otherwise the eSIM tile links to the finder. */
-  esimQuick: boolean;
 }) {
   const services = useExploreServices();
   const byId = new Map(services.map((service) => [service.id, service]));
@@ -108,19 +104,7 @@ export function HomeServiceBento({
       </>
     );
     if (service.id === "esim") {
-      return esimQuick ? (
-        <button
-          key={service.id}
-          type="button"
-          onClick={onOpenEsim}
-          aria-haspopup="dialog"
-          aria-label="eSIM: pilih tujuan dan paket"
-          className={className}
-          style={style}
-        >
-          {body}
-        </button>
-      ) : (
+      return (
         <Link key={service.id} to="/esim/finder" className={className} style={style}>
           {body}
         </Link>
