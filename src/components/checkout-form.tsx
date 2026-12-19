@@ -382,7 +382,7 @@ export function CheckoutForm({
         {!pkg.sellable && pkg.preorderAvailable && (
           <p className="pb-2 text-center text-xs font-semibold text-brand-red">
             Stok sedang kami siapkan, jadi ini pre-order dengan pembayaran penuh lewat QRIS. eSIM
-            dikirim otomatis ke aplikasi, notifikasi, dan email kamu begitu siap (maks. 3 hari).
+            dikirim otomatis ke aplikasi, notifikasi, dan email kamu begitu siap (maks. 24 jam).
           </p>
         )}
         {!pkg.sellable && !pkg.preorderAvailable && (
