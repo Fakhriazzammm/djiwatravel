@@ -94,6 +94,13 @@ export function affiliateLink(origin: string, code: string): string {
   return `${origin.replace(/\/$/, "")}/?ref=${encodeURIComponent(code)}`;
 }
 
+/** A shareable link to any page of the site carrying the owner's referral code. */
+export function affiliateShareLink(origin: string, path: string, code: string): string {
+  const url = new URL(path, origin);
+  url.searchParams.set("ref", code);
+  return url.toString();
+}
+
 export type CommissionStatus = "pending" | "approved" | "reversed" | "paid";
 export type PayoutStatus = "requested" | "approved" | "paid" | "rejected";
 

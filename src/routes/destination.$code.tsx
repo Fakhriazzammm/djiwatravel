@@ -21,6 +21,7 @@ import {
   sliderMaxDays,
   type QuotaFilter,
 } from "@/lib/destination-days";
+import { AffiliateShareButton } from "@/components/affiliate-share-button";
 import { getDestinationPage } from "@/lib/destination-packages.fn";
 import { destinationOgImage } from "@/lib/destination-artwork";
 import type { ViewPackage } from "@/lib/package-view";
@@ -913,6 +914,10 @@ function Destination() {
                 </Link>
               </p>
             </div>
+            <AffiliateShareButton
+              path={`/plan/${selected.packageCode}`}
+              title={`eSIM ${destination.nameId} ${shortData(selected)}`}
+            />
             <Link
               to="/checkout/$id"
               params={{ id: selected.packageCode }}

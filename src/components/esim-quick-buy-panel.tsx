@@ -1,3 +1,4 @@
+import { AffiliateShareButton } from "@/components/affiliate-share-button";
 import { ChevronRight } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -222,6 +223,14 @@ export function EsimQuickBuyPanel({
             </span>
             <span className="tabular-nums">{chosen ? rupiah(chosen.priceIdr) : ""}</span>
           </button>
+          {chosen ? (
+            <AffiliateShareButton
+              path={`/plan/${chosen.packageCode}`}
+              title={`eSIM ${destination.nameId} ${packageDataLabel(chosen)}`}
+              label="Bagikan & dapat komisi"
+              className="tap mt-1 flex min-h-11 w-full items-center justify-center gap-1.5 text-[13px] font-semibold text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          ) : null}
           <Link
             to="/destination/$code"
             params={{ code: destination.code.toLowerCase() }}
