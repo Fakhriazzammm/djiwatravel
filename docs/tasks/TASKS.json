@@ -14,7 +14,11 @@
         "tabel esim_install_events dan esim_reissue_requests dibuat dengan index dan FK",
         "tes membaca file migrasi dan menegaskan tidak ada statement destruktif"
       ],
-      "files_hint": ["migrations/093_esim_iak_reissue_telemetry.sql", "migrations/001_esim_reseller.sql", "src/test/"],
+      "files_hint": [
+        "migrations/093_esim_iak_reissue_telemetry.sql",
+        "migrations/001_esim_reseller.sql",
+        "src/test/"
+      ],
       "depends_on": [],
       "size": "S",
       "risk": "med",
@@ -33,7 +37,16 @@
         "tes lama (esim-access-webhooks, admin-esim-usage, esim-profile-protection) diperbarui sesuai kontrak baru",
         "label tidak memuat IAK/BillionConnect/eSIM Access/TripoSIM"
       ],
-      "files_hint": ["src/lib/esim-profile-state.ts", "src/lib/esim-access-webhooks.ts", "src/lib/esim-provider.ts", "src/lib/admin-esim-usage.ts", "src/lib/esim-status.ts", "src/routes/api.webhooks.esim-access.$token.ts", "src/test/esim-access-webhooks.test.ts", "src/test/admin-esim-usage.test.ts"],
+      "files_hint": [
+        "src/lib/esim-profile-state.ts",
+        "src/lib/esim-access-webhooks.ts",
+        "src/lib/esim-provider.ts",
+        "src/lib/admin-esim-usage.ts",
+        "src/lib/esim-status.ts",
+        "src/routes/api.webhooks.esim-access.$token.ts",
+        "src/test/esim-access-webhooks.test.ts",
+        "src/test/admin-esim-usage.test.ts"
+      ],
       "depends_on": [],
       "size": "M",
       "risk": "med",
@@ -52,8 +65,16 @@
         "profil lama IAK-<refId> dimigrasi in-place ke ICCID asli saat sync melihat sn untuk ref yang sama",
         "provider_payload menyimpan orderNo=refId, trId, source, tanpa kode aktivasi mentah"
       ],
-      "files_hint": ["src/lib/esim-provider.ts", "src/lib/iak.ts", "src/lib/esim-provisioning-refresh.server.ts", "src/test/iak-provider.test.ts"],
-      "depends_on": ["T1", "T2"],
+      "files_hint": [
+        "src/lib/esim-provider.ts",
+        "src/lib/iak.ts",
+        "src/lib/esim-provisioning-refresh.server.ts",
+        "src/test/iak-provider.test.ts"
+      ],
+      "depends_on": [
+        "T1",
+        "T2"
+      ],
       "size": "M",
       "risk": "med",
       "requires_approval": false,
@@ -71,8 +92,14 @@
         "installable dan profile_status mengikuti state T2, bukan selalu true/RELEASED",
         "kode_aktivasi tidak ditimpa bila profil sudah CODE_USED/INSTALLED_REPORTED dan ref sama"
       ],
-      "files_hint": ["src/lib/esim-provisioning-refresh.server.ts", "src/routes/api.tasks.esim-sync.ts", "src/test/"],
-      "depends_on": ["T3"],
+      "files_hint": [
+        "src/lib/esim-provisioning-refresh.server.ts",
+        "src/routes/api.tasks.esim-sync.ts",
+        "src/test/"
+      ],
+      "depends_on": [
+        "T3"
+      ],
       "size": "M",
       "risk": "high",
       "requires_approval": false,
@@ -91,13 +118,25 @@
         "recordAdminAction dicatat; notifikasi pelanggan esim_reissued terkirim best-effort",
         "kegagalan IAK tidak mengubah profil lama"
       ],
-      "files_hint": ["src/lib/iak.ts", "src/lib/esim-reissue.server.ts", "src/lib/esim-reissue.fn.ts", "src/lib/admin-audit.server.ts", "src/lib/customer-notifications.server.ts", "src/lib/push.server.ts", "src/test/"],
-      "depends_on": ["T4"],
+      "files_hint": [
+        "src/lib/iak.ts",
+        "src/lib/esim-reissue.server.ts",
+        "src/lib/esim-reissue.fn.ts",
+        "src/lib/admin-audit.server.ts",
+        "src/lib/customer-notifications.server.ts",
+        "src/lib/push.server.ts",
+        "src/test/"
+      ],
+      "depends_on": [
+        "T4"
+      ],
       "size": "L",
       "risk": "high",
       "requires_approval": false,
       "executor": "pi",
-      "status": "todo"
+      "status": "todo",
+      "spec_reconciled_to_093": true,
+      "migration_094_needed": false
     },
     {
       "id": "T6",
@@ -110,13 +149,23 @@
         "customer_confirmed_installed menandai profil INSTALLED_REPORTED; customer_reported_failed menandai CODE_USED",
         "idempoten dan rate-limited per profil; profil milik orang lain ditolak"
       ],
-      "files_hint": ["src/lib/esim-install-events.server.ts", "src/lib/esim-install-events.fn.ts", "src/lib/esim-install-link.ts", "src/test/"],
-      "depends_on": ["T1", "T2"],
+      "files_hint": [
+        "src/lib/esim-install-events.server.ts",
+        "src/lib/esim-install-events.fn.ts",
+        "src/lib/esim-install-link.ts",
+        "src/test/"
+      ],
+      "depends_on": [
+        "T1",
+        "T2"
+      ],
       "size": "M",
       "risk": "med",
       "requires_approval": false,
       "executor": "pi",
-      "status": "todo"
+      "status": "todo",
+      "spec_reconciled_to_093": true,
+      "migration_094_needed": false
     },
     {
       "id": "T7",
@@ -129,8 +178,18 @@
         "tombol Sudah saya pasang dan Ajukan kode baru memanggil T6/T5-request",
         "data tampil: ICCID, SM-DP+, status jujur; tanpa nama vendor; mengikuti skala compact djiwa-mobile-ui"
       ],
-      "files_hint": ["src/routes/my-esim.$id.tsx", "src/routes/my-esim.index.tsx", "src/components/esim-install-help.tsx", "src/lib/esim-install-link.ts", "src/lib/esim-profile-state.ts", "src/test/"],
-      "depends_on": ["T5", "T6"],
+      "files_hint": [
+        "src/routes/my-esim.$id.tsx",
+        "src/routes/my-esim.index.tsx",
+        "src/components/esim-install-help.tsx",
+        "src/lib/esim-install-link.ts",
+        "src/lib/esim-profile-state.ts",
+        "src/test/"
+      ],
+      "depends_on": [
+        "T5",
+        "T6"
+      ],
       "size": "L",
       "risk": "med",
       "requires_approval": false,
@@ -148,13 +207,25 @@
         "tombol Terbitkan ulang eSIM dengan konfirmasi biaya dan peringatan jangan pasang di perangkat admin",
         "antrean permintaan kode baru + notifikasi admin; read model tidak membocorkan kode mentah"
       ],
-      "files_hint": ["src/routes/admin.orders.$id.tsx", "src/routes/admin.provisioning.tsx", "src/lib/admin-read-model.server.ts", "src/lib/admin-esim-qr.server.ts", "src/lib/admin-esim-usage.ts", "src/lib/admin-provisioning.fn.ts", "src/test/"],
-      "depends_on": ["T5", "T6"],
+      "files_hint": [
+        "src/routes/admin.orders.$id.tsx",
+        "src/routes/admin.provisioning.tsx",
+        "src/lib/admin-read-model.server.ts",
+        "src/lib/admin-esim-qr.server.ts",
+        "src/lib/admin-esim-usage.ts",
+        "src/lib/admin-provisioning.fn.ts",
+        "src/test/"
+      ],
+      "depends_on": [
+        "T5",
+        "T6"
+      ],
       "size": "L",
       "risk": "med",
       "requires_approval": false,
       "executor": "pi",
-      "status": "todo"
+      "status": "todo",
+      "spec_reconciled_to_093": true
     },
     {
       "id": "T9",
@@ -165,8 +236,18 @@
         "tidak ada IAK/BillionConnect/eSIM Access/TripoSIM di string yang dirender ke pelanggan (receipt, order, refund, my-esim, share sheet, notifikasi, email)",
         "tes penjaga memindai route/komponen pelanggan dan gagal bila vendor muncul; admin dikecualikan"
       ],
-      "files_hint": ["src/routes/receipt.$id.tsx", "src/routes/order.$id.tsx", "src/routes/refund.$order.tsx", "src/components/esim-share-sheet.tsx", "src/lib/esim-notify.ts", "src/lib/esim-preorder-email.ts", "src/test/"],
-      "depends_on": ["T2"],
+      "files_hint": [
+        "src/routes/receipt.$id.tsx",
+        "src/routes/order.$id.tsx",
+        "src/routes/refund.$order.tsx",
+        "src/components/esim-share-sheet.tsx",
+        "src/lib/esim-notify.ts",
+        "src/lib/esim-preorder-email.ts",
+        "src/test/"
+      ],
+      "depends_on": [
+        "T2"
+      ],
       "size": "S",
       "risk": "low",
       "requires_approval": false,
@@ -183,8 +264,21 @@
         "bun run test hijau; bun run lint hijau",
         "tidak ada kode aktivasi/secret di log atau snapshot tes"
       ],
-      "files_hint": ["src/test/iak-provider.test.ts", "src/test/esim-reissue.test.ts", "src/test/esim-sync-guard.test.ts", "src/test/vendor-name-guard.test.ts"],
-      "depends_on": ["T3", "T4", "T5", "T6", "T7", "T8", "T9"],
+      "files_hint": [
+        "src/test/iak-provider.test.ts",
+        "src/test/esim-reissue.test.ts",
+        "src/test/esim-sync-guard.test.ts",
+        "src/test/vendor-name-guard.test.ts"
+      ],
+      "depends_on": [
+        "T3",
+        "T4",
+        "T5",
+        "T6",
+        "T7",
+        "T8",
+        "T9"
+      ],
       "size": "M",
       "risk": "low",
       "requires_approval": false,
@@ -202,8 +296,17 @@
         "docs/esim-reseller-production-checklist.md dan PROJECT.md ditautkan",
         "tidak ada secret/kode aktivasi nyata di dokumen"
       ],
-      "files_hint": ["docs/ops/esim-iak-support.md", "LESSONS.md", "PROJECT.md", "docs/esim-reseller-production-checklist.md", "docs/DECISIONS.md"],
-      "depends_on": ["T5", "T8"],
+      "files_hint": [
+        "docs/ops/esim-iak-support.md",
+        "LESSONS.md",
+        "PROJECT.md",
+        "docs/esim-reseller-production-checklist.md",
+        "docs/DECISIONS.md"
+      ],
+      "depends_on": [
+        "T5",
+        "T8"
+      ],
       "size": "S",
       "risk": "low",
       "requires_approval": false,
@@ -221,8 +324,15 @@
         "merge via branch + review, bukan push langsung ke main",
         "laporan terpisah: local/commit/push/deploy/service/public health"
       ],
-      "files_hint": ["scripts/deploy-vps.sh", "scripts/autodeploy.sh", "migrations/093_esim_iak_reissue_telemetry.sql"],
-      "depends_on": ["T10", "T11"],
+      "files_hint": [
+        "scripts/deploy-vps.sh",
+        "scripts/autodeploy.sh",
+        "migrations/093_esim_iak_reissue_telemetry.sql"
+      ],
+      "depends_on": [
+        "T10",
+        "T11"
+      ],
       "size": "M",
       "risk": "high",
       "requires_approval": true,
@@ -240,8 +350,13 @@
         "telemetri Sudah saya pasang tampil di timeline admin",
         "hasil dan biaya dicatat di docs/reports/"
       ],
-      "files_hint": ["docs/reports/", "docs/ops/esim-iak-support.md"],
-      "depends_on": ["T12"],
+      "files_hint": [
+        "docs/reports/",
+        "docs/ops/esim-iak-support.md"
+      ],
+      "depends_on": [
+        "T12"
+      ],
       "size": "S",
       "risk": "high",
       "requires_approval": true,
