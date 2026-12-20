@@ -51,6 +51,16 @@ export function iakUnitsFromIdr(idr: number): number {
   return Math.round((idr * 10_000) / RESELLER_CONFIG.usdToIdr);
 }
 
+/**
+ * IAK answers `sn` with the real ICCID only once the eSIM has been issued; before that it is empty,
+ * a fake placeholder or a non-numeric ref. Only a plain 18-22 digit value is a usable ICCID, and
+ * anything else must fall back to a synthetic key instead of pretending to be one.
+ */
+const REAL_ICCID_RE = /^\d{18,22}$/;
+export function isRealIccid(sn: string | null | undefined): boolean {
+  return REAL_ICCID_RE.test(String(sn ?? "").trim());
+}
+
 async function gateway<T = Json>(body: Json, timeoutMs = 60_000): Promise<T> {
   const secret = process.env["IAK_GATEWAY_SECRET"];
   if (!secret) throw new IakError("IAK belum dikonfigurasi di server", "iak_not_configured");

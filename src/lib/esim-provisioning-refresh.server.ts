@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db/client.server";
 import { queryEsimAccessProfilesServer } from "./esim-access";
 import { fetchTripoOrder } from "./triposim";
-import { fetchIakOrder } from "./iak";
+import { fetchIakOrder, isRealIccid } from "./iak";
 import { iakOrderToProfileRecord, tripoEsimToProfileRecord } from "./esim-provider";
 import { protectProviderProfile } from "./esim-profile-protection";
 import { mapProviderStatus } from "./esim-access-webhooks";
@@ -57,6 +57,54 @@ export function providerTimestamp(value: string | undefined): string | null {
   if (!value) return null;
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
+}
+
+/**
+ * The non-secret provider metadata persisted alongside a profile. It keeps the order/transaction
+ * identifiers needed to line the profile up with the provider again and never an activation code.
+ */
+export function buildProviderProfilePayload(input: {
+  provider: string;
+  orderNo: string;
+  esimTranNo?: string | null | undefined;
+  status: string;
+  refId?: string | null | undefined;
+  trId?: string | null | undefined;
+  iccidSource?: string | null | undefined;
+}): Record<string, unknown> {
+  return {
+    source: "provider_query",
+    provider: input.provider,
+    orderNo: input.orderNo,
+    esimTranNo: input.esimTranNo ?? null,
+    status: input.status,
+    ...(input.refId ? { refId: input.refId } : {}),
+    ...(input.trId ? { trId: input.trId } : {}),
+    ...(input.iccidSource ? { iccidSource: input.iccidSource } : {}),
+  };
+}
+
+/**
+ * The first IAK sync had no ICCID, so it keyed the profile by a synthetic `IAK-<refId>`. Once the
+ * provider exposes the real `sn`, the sync folds that placeholder row into the real ICCID *in place*
+ * instead of inserting a second profile. The plan is null — a no-op — when the synthetic row is
+ * already gone (so a second sync cannot move it twice) or when another row already owns the real ICCID,
+ * because `esim_profiles.iccid` is unique and a clash must never be attempted.
+ */
+export function planIakOrderIccidMigration(input: {
+  provider?: string | null;
+  iccid?: string | null;
+  providerRefId?: string | null;
+  syntheticRowExists?: boolean;
+  realIccidTakenByAnother?: boolean;
+}): { from: string; to: string } | null {
+  if (String(input.provider ?? "").toLowerCase() !== "iak") return null;
+  const refId = String(input.providerRefId ?? "").trim();
+  const real = String(input.iccid ?? "").trim();
+  const from = `IAK-${refId}`;
+  if (!refId || !isRealIccid(real) || real === from) return null;
+  if (!input.syntheticRowExists || input.realIccidTakenByAnother) return null;
+  return { from, to: real };
 }
 
 /**
@@ -124,19 +172,51 @@ export async function refreshTravelOrderProvisioning(
       firstString(record, ["expiredTime", "expirationTime", "expiresAt", "expires_at"]),
     );
     expiresAtIso = recordExpiresAt ?? expiresAtIso;
+    const providerRefId = firstString(record, ["providerRefId"]);
+    const providerTrId = firstString(record, ["providerTrId"]);
+    const iccidSource = firstString(record, ["iccidSource"]);
     if (!iccid || !activationCode) continue;
+    // A real `sn` replaces the synthetic `IAK-<refId>` the first sync had to invent, but only
+    // while that placeholder still owns the ICCID; anything else would hit the global unique
+    // constraint. On every later run the synthetic row is gone, so this is a no-op.
+    if (provider === "iak" && providerRefId && isRealIccid(iccid)) {
+      const synthetic = `IAK-${providerRefId}`;
+      const migration = await db.execute(sql`
+        select
+          exists(select 1 from public.esim_profiles where provisioning_order_id = ${provisioningOrderId}::uuid and iccid = ${synthetic}) as synthetic_row_exists,
+          exists(select 1 from public.esim_profiles where iccid = ${iccid}) as real_iccid_taken
+      `);
+      const facts = migration.rows[0] as
+        { synthetic_row_exists?: boolean; real_iccid_taken?: boolean } | undefined;
+      const plan = planIakOrderIccidMigration({
+        provider,
+        iccid,
+        providerRefId,
+        syntheticRowExists: Boolean(facts?.synthetic_row_exists),
+        realIccidTakenByAnother: Boolean(facts?.real_iccid_taken),
+      });
+      if (plan) {
+        await db.execute(sql`update public.esim_profiles
+          set iccid = ${plan.to}, provider_ref_id = ${providerRefId}, updated_at = now()
+          where provisioning_order_id = ${provisioningOrderId}::uuid
+            and iccid = ${plan.from}
+            and not exists (select 1 from public.esim_profiles p2 where p2.iccid = ${plan.to})`);
+      }
+    }
     const protectedProfile = protectProviderProfile(provisioningOrderId, record);
     const profileStatus = mapProviderStatus(protectedProfile.status);
-    const providerPayload = {
-      source: "provider_query",
+    const providerPayload = buildProviderProfilePayload({
       provider,
       orderNo: providerOrderNo,
-      esimTranNo: protectedProfile.esimTranNo ?? null,
+      esimTranNo: protectedProfile.esimTranNo,
       status: protectedProfile.status,
-    };
-    await db.execute(sql`insert into public.esim_profiles(provisioning_order_id, iccid, esim_tran_no, smdp_address, activation_code_encrypted, qr_payload_encrypted, profile_status, installable, activated_at, expires_at, provider_payload, updated_at)
-      values (${provisioningOrderId}::uuid, ${protectedProfile.iccid}, ${protectedProfile.esimTranNo ?? null}, ${protectedProfile.smdpAddress ?? null}, ${protectedProfile.activationCodeEncrypted ?? null}, ${protectedProfile.qrPayloadEncrypted ?? null}, ${profileStatus}, ${Boolean(protectedProfile.qrPayloadEncrypted)}, ${protectedProfile.activatedAt ?? null}::timestamptz, ${protectedProfile.expiresAt ?? recordExpiresAt}::timestamptz, ${JSON.stringify(providerPayload)}::jsonb, now())
-      on conflict (iccid) do update set esim_tran_no = coalesce(excluded.esim_tran_no, public.esim_profiles.esim_tran_no), smdp_address = coalesce(excluded.smdp_address, public.esim_profiles.smdp_address), activation_code_encrypted = excluded.activation_code_encrypted, qr_payload_encrypted = excluded.qr_payload_encrypted, installable = excluded.installable, profile_status = excluded.profile_status, activated_at = coalesce(excluded.activated_at, public.esim_profiles.activated_at), expires_at = coalesce(excluded.expires_at, public.esim_profiles.expires_at), provider_payload = excluded.provider_payload, updated_at = now()`);
+      refId: providerRefId,
+      trId: providerTrId,
+      iccidSource,
+    });
+    await db.execute(sql`insert into public.esim_profiles(provisioning_order_id, iccid, provider_ref_id, esim_tran_no, smdp_address, activation_code_encrypted, qr_payload_encrypted, profile_status, installable, activated_at, expires_at, provider_payload, updated_at)
+      values (${provisioningOrderId}::uuid, ${protectedProfile.iccid}, ${providerRefId ?? null}, ${protectedProfile.esimTranNo ?? null}, ${protectedProfile.smdpAddress ?? null}, ${protectedProfile.activationCodeEncrypted ?? null}, ${protectedProfile.qrPayloadEncrypted ?? null}, ${profileStatus}, ${Boolean(protectedProfile.qrPayloadEncrypted)}, ${protectedProfile.activatedAt ?? null}::timestamptz, ${protectedProfile.expiresAt ?? recordExpiresAt}::timestamptz, ${JSON.stringify(providerPayload)}::jsonb, now())
+      on conflict (iccid) do update set provider_ref_id = coalesce(excluded.provider_ref_id, public.esim_profiles.provider_ref_id), esim_tran_no = coalesce(excluded.esim_tran_no, public.esim_profiles.esim_tran_no), smdp_address = coalesce(excluded.smdp_address, public.esim_profiles.smdp_address), activation_code_encrypted = excluded.activation_code_encrypted, qr_payload_encrypted = excluded.qr_payload_encrypted, installable = excluded.installable, profile_status = excluded.profile_status, activated_at = coalesce(excluded.activated_at, public.esim_profiles.activated_at), expires_at = coalesce(excluded.expires_at, public.esim_profiles.expires_at), provider_payload = excluded.provider_payload, updated_at = now()`);
     if (protectedProfile.qrPayloadEncrypted) installable = true;
   }
 

@@ -21,6 +21,7 @@ import {
   fetchIakPackages,
   isIakPackageCode,
   iakUnitsFromIdr,
+  isRealIccid,
   type IakOrder,
 } from "./iak";
 import { READY_TO_INSTALL } from "./esim-profile-state";
@@ -242,14 +243,24 @@ export function tripoEsimToProfileRecord(esim: TripoEsim): Record<string, unknow
 }
 
 /**
- * An IAK order as a profile record. IAK returns only the LPA activation string (no ICCID and no
- * usage), so the profile is keyed by a stable synthetic id and carries no usage figures.
+ * An IAK order as a profile record. IAK returns only the LPA activation string and a serial number
+ * (`sn`), which is the real ICCID once the eSIM exists. While no real ICCID is available the profile
+ * is keyed by a stable synthetic `IAK-<refId>` so the order can still show something installable; a
+ * later sync folds that placeholder into the real value in place. `providerRefId`/`providerTrId` let
+ * admin and provider status queries line the profile up with the order again, and `iccidSource`
+ * records whether the ICCID is the provider's own value. The activation code lives in the encrypted
+ * columns alone and is never copied into provider metadata.
  */
 export function iakOrderToProfileRecord(order: IakOrder): Record<string, unknown> | null {
   if (order.status !== "success" || !order.activationCode) return null;
   const smdp = /^LPA:1\$([^$]+)\$/i.exec(order.activationCode)?.[1];
+  const sn = order.serialNumber?.trim() ?? "";
+  const realIccid = isRealIccid(sn);
   return {
-    iccid: `IAK-${order.refId}`,
+    iccid: realIccid ? sn : `IAK-${order.refId}`,
+    providerRefId: order.refId,
+    providerTrId: order.transactionId,
+    iccidSource: realIccid ? "provider_sn" : "synthetic",
     qrCode: order.activationCode,
     ac: order.activationCode,
     ...(smdp ? { smdpAddress: smdp } : {}),
