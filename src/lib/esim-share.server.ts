@@ -7,6 +7,7 @@ import { getAdminEmailHandler } from "./admin-guard.server";
 import { buildSettingAudit } from "./admin-settings";
 import { getAuthenticatedUser } from "./customer-session.fn";
 import { decryptEsimSecret, encryptEsimSecret } from "./esim-secret-crypto";
+import { bareActivationCode } from "./esim-install-link";
 import { readStoredUsageForOrders } from "./esim-stored-usage.server";
 import { CustomerSessionUnavailableError } from "./customer-session.server";
 import {
@@ -438,18 +439,14 @@ async function openView(
     : new Map();
   const usage = row.provider_order_no ? usageMap.get(row.provider_order_no) : undefined;
   const qrPayload = row.qr_payload_encrypted ? decryptEsimSecret(row.qr_payload_encrypted) : "";
-  const activationCode = row.activation_code_encrypted
-    ? decryptEsimSecret(row.activation_code_encrypted)
-    : (qrPayload.split("$")[2] ?? "");
+  const activationCode = bareActivationCode(
+    row.activation_code_encrypted
+      ? decryptEsimSecret(row.activation_code_encrypted)
+      : (qrPayload.split("$")[2] ?? ""),
+  );
   const smdp =
     row.smdp_address ?? (qrPayload.startsWith("LPA:") ? (qrPayload.split("$")[1] ?? "") : "");
-  const lpa =
-    qrPayload ||
-    (smdp && activationCode
-      ? `LPA:1$${smdp}$${activationCode}`
-      : activationCode.toUpperCase().startsWith("LPA:")
-        ? activationCode
-        : "");
+  const lpa = qrPayload || (smdp && activationCode ? `LPA:1$${smdp}$${activationCode}` : "");
   return {
     packageName: state.packageName,
     locationCodes: state.snapshot.locationCodes,

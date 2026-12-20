@@ -21,6 +21,7 @@ import { getResellerCatalog } from "./reseller-catalog-cache";
 import { loadLiveResellerPackage } from "./esim-access-catalog";
 import { resolveOrderFulfillment } from "./sellability.server";
 import { decryptEsimSecret } from "./esim-secret-crypto";
+import { bareActivationCode } from "./esim-install-link";
 import { readMayarSnapshot } from "./payment-snapshot";
 import { effectivePaymentStatus } from "./payment-expiry";
 import { refreshTravelOrderProvisioning } from "./esim-provisioning-refresh.server";
@@ -305,9 +306,11 @@ export const getGuestOrdersHandler = async ({
       // returning customer still gets their payment link after a reload.
       const paymentUrl = readMayarSnapshot(row.priceSnapshot).paymentUrl;
       const qrPayload = row.qrPayloadEncrypted ? decryptEsimSecret(row.qrPayloadEncrypted) : "";
-      const activationCode = row.activationCodeEncrypted
-        ? decryptEsimSecret(row.activationCodeEncrypted)
-        : (qrPayload.split("$")[2] ?? "");
+      const activationCode = bareActivationCode(
+        row.activationCodeEncrypted
+          ? decryptEsimSecret(row.activationCodeEncrypted)
+          : (qrPayload.split("$")[2] ?? ""),
+      );
       const esim =
         row.installable === true && row.iccid && (qrPayload || activationCode)
           ? {

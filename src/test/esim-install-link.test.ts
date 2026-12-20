@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  bareActivationCode,
   esimInstallLink,
   installPlatformFromUserAgent,
   isValidLpa,
@@ -38,5 +39,12 @@ describe("esim install link", () => {
     expect(
       installPlatformFromUserAgent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"),
     ).toBeNull();
+  });
+});
+
+describe("bareActivationCode", () => {
+  it("reduces a full LPA string to the code for manual entry", () => {
+    expect(bareActivationCode("LPA:1$rsp.example.com$ABC123")).toBe("ABC123");
+    expect(bareActivationCode("ABC123")).toBe("ABC123");
   });
 });

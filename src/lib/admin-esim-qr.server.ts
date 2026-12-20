@@ -4,6 +4,7 @@ import { pool } from "../db/client.server";
 import { requireAdmin } from "./admin-guard";
 import { getAdminEmailHandler } from "./admin-guard.server";
 import { decryptEsimSecret } from "./esim-secret-crypto";
+import { bareActivationCode } from "./esim-install-link";
 
 export const adminEsimQrInput = (data: unknown) =>
   z.object({ orderId: z.string().uuid() }).parse(data);
@@ -35,9 +36,11 @@ export async function revealAdminEsimQrHandler({
     | undefined;
   if (!row?.qr_payload_encrypted) return null;
   const lpa = decryptEsimSecret(row.qr_payload_encrypted);
-  const activationCode = row.activation_code_encrypted
-    ? decryptEsimSecret(row.activation_code_encrypted)
-    : (lpa.split("$")[2] ?? "");
+  const activationCode = bareActivationCode(
+    row.activation_code_encrypted
+      ? decryptEsimSecret(row.activation_code_encrypted)
+      : (lpa.split("$")[2] ?? ""),
+  );
   await pool.query(
     `insert into public.admin_audit_logs
        (id, action, entity_type, entity_id, reason, before_json, after_json)

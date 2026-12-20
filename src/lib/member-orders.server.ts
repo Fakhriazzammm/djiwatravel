@@ -12,6 +12,7 @@ import {
 import { db } from "../db/client.server";
 import { getAuthenticatedUser } from "./customer-session.fn";
 import { decryptEsimSecret } from "./esim-secret-crypto";
+import { bareActivationCode } from "./esim-install-link";
 import { effectivePaymentStatus } from "./payment-expiry";
 import { readMayarSnapshot } from "./payment-snapshot";
 import { refreshTravelOrderProvisioning } from "./esim-provisioning-refresh.server";
@@ -81,9 +82,11 @@ function toGuestOrderRecord(
   const snapshot = (row.packageSnapshot ?? {}) as Record<string, unknown>;
   const paymentUrl = readMayarSnapshot(row.priceSnapshot).paymentUrl;
   const qrPayload = row.qrPayloadEncrypted ? decryptEsimSecret(row.qrPayloadEncrypted) : "";
-  const activationCode = row.activationCodeEncrypted
-    ? decryptEsimSecret(row.activationCodeEncrypted)
-    : (qrPayload.split("$")[2] ?? "");
+  const activationCode = bareActivationCode(
+    row.activationCodeEncrypted
+      ? decryptEsimSecret(row.activationCodeEncrypted)
+      : (qrPayload.split("$")[2] ?? ""),
+  );
   return {
     id: row.id,
     publicOrderCode: row.publicOrderCode,

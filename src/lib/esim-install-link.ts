@@ -36,3 +36,13 @@ export function esimInstallLink(lpa: string, platform: InstallPlatform): string 
   const carddata = `LPA:1$${match[1]}$${match[2]}`;
   return `${platform === "ios" ? APPLE_BASE : ANDROID_BASE}${carddata}`;
 }
+
+/**
+ * Manual entry (Settings > Add eSIM > Enter Details) wants only the code after the second `$`.
+ * IAK and eSIM Access return the whole `LPA:1$smdp$code` string in their activation-code field,
+ * so reduce that to the bare code; a value that is already bare passes through unchanged.
+ */
+export function bareActivationCode(value: string): string {
+  const trimmed = value.trim();
+  return /^LPA:/i.test(trimmed) ? (trimmed.split("$")[2] ?? "") : trimmed;
+}

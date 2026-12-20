@@ -14,11 +14,22 @@ import { maskSensitive } from "@/lib/sensitive-data";
 export function EsimQr({ esim, compact = false }: { esim: EsimProfile; compact?: boolean }) {
   return (
     <div className={`flex flex-col items-center rounded-2xl bg-surface ${compact ? "p-4" : "p-4"}`}>
-      <div className="rounded-xl bg-white p-2">
-        <QRCodeSVG value={esim.lpa} size={compact ? 168 : 200} />
+      <div className="rounded-xl bg-white p-1">
+        <QRCodeSVG
+          value={esim.lpa.trim()}
+          size={compact ? 200 : 232}
+          level="M"
+          marginSize={4}
+          bgColor="#ffffff"
+          fgColor="#000000"
+          title="QR pemasangan eSIM"
+        />
       </div>
       <p className="mt-3 text-center text-[13px] text-muted-foreground">
-        Scan QR ini untuk memasang eSIM
+        Scan QR ini dari HP lain, atau ketuk tombol pasang bila eSIM dipasang di HP ini.
+      </p>
+      <p className="mt-1 text-center text-[12px] font-medium text-foreground">
+        Kode hanya berlaku sekali. Jangan scan ulang jika eSIM pernah dipasang lalu dihapus.
       </p>
     </div>
   );
@@ -105,7 +116,7 @@ const guides = {
     "Buka Settings",
     "Pilih Cellular / Mobile Data",
     "Ketuk Add eSIM",
-    "Pilih Use QR Code, lalu scan",
+    "Pilih Use QR Code, lalu scan (atau Enter Details Manually: isi SM-DP+ dan Activation Code)",
     "Aktifkan eSIM & beri label “Djiwa”",
     "Sampai di tujuan: nyalakan Data Roaming untuk eSIM ini",
   ],
