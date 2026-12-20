@@ -1,0 +1,63 @@
+{
+  "plan_id": "PLAN-2026-12-03-001",
+  "goal": "Add a paginated /v1/invoices endpoint",
+  "created_by": "claude-code",
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Add status column to invoices table",
+      "type": "db",
+      "spec_file": "docs/tasks/T1.md",
+      "acceptance": ["migration up and down both run", "index on (status) exists"],
+      "files_hint": ["migrations/"],
+      "depends_on": [],
+      "size": "S",
+      "risk": "med",
+      "requires_approval": false,
+      "executor": "pi",
+      "status": "todo"
+    },
+    {
+      "id": "T2",
+      "title": "Implement GET /v1/invoices with cursor pagination",
+      "type": "feature",
+      "spec_file": "docs/tasks/T2.md",
+      "acceptance": ["returns 20 items by default", "cursor round-trips", "401 without auth"],
+      "files_hint": ["src/routes/invoices.*", "src/services/invoices.*"],
+      "depends_on": ["T1"],
+      "size": "M",
+      "risk": "low",
+      "requires_approval": false,
+      "executor": "pi",
+      "status": "todo"
+    },
+    {
+      "id": "T3",
+      "title": "Generate invoice flow diagram for docs",
+      "type": "image",
+      "spec_file": "docs/tasks/T3.md",
+      "acceptance": ["assets/invoice-flow.png exists", "matches documented flow"],
+      "files_hint": ["assets/"],
+      "depends_on": [],
+      "size": "S",
+      "risk": "low",
+      "requires_approval": false,
+      "executor": "codex",
+      "status": "todo"
+    },
+    {
+      "id": "T4",
+      "title": "Record a 30s walkthrough video of the new endpoint",
+      "type": "video",
+      "spec_file": "docs/tasks/T4.md",
+      "acceptance": ["assets/invoices-walkthrough.mp4 exists and plays"],
+      "files_hint": ["assets/"],
+      "depends_on": ["T2"],
+      "size": "M",
+      "risk": "low",
+      "requires_approval": false,
+      "executor": "claude",
+      "status": "todo"
+    }
+  ]
+}

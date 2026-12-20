@@ -1,0 +1,10 @@
+{
+  "plan_id": "PLAN-2026-12-03-001",
+  "updated_at": "2026-12-03T17:00:00+08:00",
+  "tasks": {
+    "T1": { "status": "done", "report": "docs/reports/T1.md", "commit": "a1b2c3d" },
+    "T2": { "status": "in_progress", "worktree": "~/wt/task-T2", "branch": "task/T2" },
+    "T3": { "status": "todo", "executor": "codex" },
+    "T4": { "status": "todo", "executor": "claude", "depends_on": ["T2"] }
+  }
+}
