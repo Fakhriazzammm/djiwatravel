@@ -34,11 +34,12 @@ function AdminProvisioning() {
   const failed = queue.filter((x) => x.status === "FAILED").length;
   const active = queue.filter((x) => x.status === "PROVISIONING").length;
   const ready = queue.filter((x) => x.status === "READY").length;
+  const stalled = queue.filter((x) => x.stalled).length;
   type QueueRow = (typeof queue)[number];
   const current = queue.find((x) => x.detailHref === selectedHref) ?? null;
   const mask = (value: number) => (privateMode ? "••••" : value);
   const tone = (x: QueueRow) =>
-    x.status === "FAILED" ? "danger" : x.status === "READY" ? "good" : "warn";
+    x.status === "FAILED" || x.stalled ? "danger" : x.status === "READY" ? "good" : "warn";
   const orderIdOf = (x: QueueRow) => x.detailHref.split("/").pop() ?? "";
   const retry = async (x: QueueRow) => {
     const orderId = orderIdOf(x);
@@ -55,7 +56,7 @@ function AdminProvisioning() {
     }
   };
   const retryButton = (x: QueueRow) =>
-    x.status === "FAILED" && (
+    (x.status === "FAILED" || x.status === "NOT_STARTED") && (
       <button
         type="button"
         onClick={(event) => {
@@ -71,6 +72,15 @@ function AdminProvisioning() {
   return (
     <AdminShell title="Provisioning" subtitle="Queue eSIM Travel">
       <div className="space-y-2">
+        {stalled > 0 && (
+          <p
+            role="alert"
+            className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm font-medium text-destructive"
+          >
+            {stalled} order dibayar tapi eSIM belum siap lebih dari 15 menit. Cek status
+            transaksinya di IAK, lalu hubungi IAK atau jalankan retry bila belum dimulai.
+          </p>
+        )}
         {notice && (
           <p role="status" className="rounded-xl bg-secondary p-3 text-sm">
             {notice}
@@ -141,7 +151,10 @@ function AdminProvisioning() {
                           }`}
                         >
                           <td className="px-2.5 py-2">
-                            <StatusPill tone={tone(x)}>{humanizeAdminStatus(x.status)}</StatusPill>
+                            <StatusPill tone={tone(x)}>
+                              {x.stalled ? "Tertahan · " : ""}
+                              {humanizeAdminStatus(x.status)}
+                            </StatusPill>
                           </td>
                           <td className="px-2.5 py-2">
                             <Link

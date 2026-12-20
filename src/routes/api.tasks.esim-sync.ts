@@ -9,6 +9,7 @@ import { drainFinanceOutbox } from "@/lib/finance-outbox.server";
 import { sweepExpiredOrders } from "@/lib/order-expiry-worker.server";
 import {
   processPreorderQueue,
+  countStalledProvisioning,
   recoverStalledInstantOrders,
   sweepExpiredPreorders,
 } from "@/lib/esim-preorder-queue.server";
@@ -182,7 +183,14 @@ async function run(request: Request) {
     });
   });
 
+  const stalledProvisioning = await countStalledProvisioning().catch(() => 0);
+  if (stalledProvisioning > 0)
+    console.error("[travel] paid orders without an eSIM past the delay threshold", {
+      count: stalledProvisioning,
+    });
+
   const workerFailures =
+    stalledProvisioning +
     failed.length +
     preorders.failed.length +
     recovered.failed.length +
@@ -203,6 +211,7 @@ async function run(request: Request) {
     preorderExpiry,
     preorders,
     recovered,
+    stalledProvisioning,
     checked: orderIds.length,
     ready,
     pending,

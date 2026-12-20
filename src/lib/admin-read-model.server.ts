@@ -12,6 +12,7 @@ import {
 } from "@/lib/admin-display";
 import { normalizePaymentQuery, type PaymentQuery } from "@/lib/admin-metrics";
 import { RESELLER_CONFIG } from "@/lib/reseller-config";
+import { PROVISIONING_DELAY_MS } from "@/lib/esim-provisioning-delay";
 import { fetchProviderBalance, PROVIDER_LABEL, activeEsimProvider } from "@/lib/esim-provider";
 import { affordableCeilingUsd, sellabilityMode, type BalanceSnapshot } from "@/lib/sellability";
 
@@ -508,21 +509,30 @@ export const getAdminPayments = createServerFn({ method: "GET" })
 export const getAdminProvisioningHandler = async () => {
   await requireAdmin();
   const result = await db.execute(sql`
-    select p.id, p.order_id, o.public_order_code, o.status as order_status,
-           p.status, p.attempt_count, p.provisioning_attempts,
-           p.last_provisioning_error, p.next_retry_at, p.created_at, p.updated_at,
+    select o.id as order_id, o.public_order_code, o.status as order_status,
+           coalesce(p.status, 'NOT_STARTED') as status, p.attempt_count, p.provisioning_attempts,
+           p.last_provisioning_error, p.next_retry_at,
+           coalesce(p.created_at, o.created_at) as created_at,
+           coalesce(p.updated_at, o.updated_at) as updated_at,
+           (o.status in ('PAYMENT_CONFIRMED','PROVISIONING')
+             and coalesce(o.paid_at, p.created_at, o.updated_at)
+                 < now() - make_interval(secs => ${PROVISIONING_DELAY_MS / 1000})) as stalled,
            coalesce(cp.email, a.email) as customer_email, coalesce(cp.whatsapp, a.whatsapp) as customer_whatsapp
-      from public.esim_provisioning_orders p join public.customer_orders o on o.id = p.order_id
-      left join public.guest_order_access a on a.order_id = p.order_id
+      from public.customer_orders o
+      left join public.esim_provisioning_orders p on p.order_id = o.id
+      left join public.guest_order_access a on a.order_id = o.id
       left join public.customer_profiles cp on cp.auth_user_id = o.customer_auth_subject
-     where p.status in ('PENDING','PROVISIONING','FAILED') or (o.status in ('PAYMENT_CONFIRMED','PROVISIONING_FAILED') and p.id is not null)
-     order by p.updated_at desc limit ${LIMIT}
+     where p.status in ('PENDING','PROVISIONING','FAILED')
+        or (o.status in ('PAYMENT_CONFIRMED','PROVISIONING_FAILED')
+            and (p.id is not null or o.fulfillment_mode <> 'preorder'))
+     order by p.updated_at desc nulls first, o.updated_at desc limit ${LIMIT}
   `);
   return (result.rows as Row[]).map((row) => ({
     detailHref: `/admin/orders/${text(row, "order_id")!}`,
     displayIdentifier: maskReference(text(row, "public_order_code")),
     orderStatus: text(row, "order_status")!,
     status: text(row, "status")!,
+    stalled: row["stalled"] === true,
     attemptCount: number(row, "attempt_count"),
     provisioningAttempts: number(row, "provisioning_attempts"),
     lastError: safeError(row, "last_provisioning_error"),

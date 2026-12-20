@@ -6,6 +6,8 @@ import { REFRESH_COOLDOWN_MS } from "@/components/travel-timeline";
 import { rupiah } from "@/lib/pricing";
 import { EsimStatusCard, statusSecondary } from "@/components/esim-status-card";
 import type { Order } from "@/lib/orders";
+import { isProvisioningDelayed } from "@/lib/esim-provisioning-delay";
+import { SUPPORT_WHATSAPP_URL } from "@/lib/support-contact";
 
 const METHOD_LABEL: Record<string, string> = {
   djiwa_pay: "Djiwa Pay",
@@ -47,6 +49,12 @@ export function EsimPreparingView({
     };
   }, []);
   const cooling = cooldownUntil > Date.now();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const delayed = isProvisioningDelayed(order.createdAt, now);
 
   async function refresh() {
     if (busy || Date.now() < cooldownUntil) return;
@@ -70,7 +78,11 @@ export function EsimPreparingView({
         status={order.status}
         summary={packageLine}
         headline="Menyiapkan eSIM kamu…"
-        hint="Pembayaran diterima. Biasanya hanya beberapa menit, halaman ini memperbarui sendiri."
+        hint={
+          delayed
+            ? "Lebih lama dari biasanya. Pembayaran kamu aman dan tidak perlu bayar ulang; kami sedang mengecek ke penyedia eSIM."
+            : "Pembayaran diterima. Biasanya hanya beberapa menit, halaman ini memperbarui sendiri."
+        }
         timeline={timeline}
       >
         <button
@@ -82,6 +94,16 @@ export function EsimPreparingView({
           <RefreshCw className={busy ? "size-3.5 animate-spin" : "size-3.5"} aria-hidden="true" />
           {busy ? "Memeriksa…" : "Perbarui status"}
         </button>
+        {delayed && (
+          <a
+            href={SUPPORT_WHATSAPP_URL}
+            target="_blank"
+            rel="noreferrer"
+            className={`${statusSecondary} gap-1.5`}
+          >
+            Hubungi dukungan
+          </a>
+        )}
       </EsimStatusCard>
 
       <section className="rounded-2xl bg-surface px-4 py-3">

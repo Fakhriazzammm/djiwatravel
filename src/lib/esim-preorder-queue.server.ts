@@ -2,6 +2,7 @@ import { getBalanceSnapshot } from "./sellability.server";
 import { pool } from "@/db/client.server";
 import { notifyPreorderOrder } from "./preorder-notifications.server";
 import { provisionSettledTravelOrder } from "./mayar-provisioning.server";
+import { PROVISIONING_DELAY_MS } from "./esim-provisioning-delay";
 
 /** Moves overdue, unpaid-to-provider preorders into the Admin review queue; never executes a refund. */
 export async function sweepExpiredPreorders() {
@@ -126,4 +127,15 @@ export async function recoverStalledInstantOrders(limit = 10) {
     }
   }
   return { checked: stalled.rows.length, started, failed };
+}
+
+/** Paid orders still without an eSIM past the delay threshold: the sweep reports them as unhealthy. */
+export async function countStalledProvisioning() {
+  const result = await pool.query(
+    `select count(*)::int as n from public.customer_orders o
+      where o.status in ('PAYMENT_CONFIRMED', 'PROVISIONING')
+        and coalesce(o.paid_at, o.updated_at) < now() - make_interval(secs => $1)`,
+    [PROVISIONING_DELAY_MS / 1000],
+  );
+  return Number((result.rows[0] as { n?: number } | undefined)?.n ?? 0);
 }
