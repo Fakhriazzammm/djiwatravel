@@ -17,7 +17,7 @@ describe("describeAdminEsimUsage", () => {
     expect(describeAdminEsimUsage({ ...base, usedBytes: 0, totalBytes: 3221225472 }).state).toBe(
       "unused",
     );
-    expect(describeAdminEsimUsage({ ...base, providerStatus: "GOT_RESOURCE" }).state).toBe(
+    expect(describeAdminEsimUsage({ ...base, providerStatus: "READY_TO_INSTALL" }).state).toBe(
       "unused",
     );
   });

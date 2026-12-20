@@ -23,6 +23,7 @@ import {
   iakUnitsFromIdr,
   type IakOrder,
 } from "./iak";
+import { READY_TO_INSTALL } from "./esim-profile-state";
 
 /**
  * Provider boundary. `ESIM_PROVIDER` only chooses what the catalogue lists for NEW sales; every
@@ -175,7 +176,8 @@ export async function fetchProviderPriceUnits(
     try {
       const pkg = await fetchTripoPackage(code);
       const price = Number(pkg?.price);
-      if (Number.isFinite(price) && price > 0) prices[code] = Math.round(price * TRIPO_UNITS_PER_CENT);
+      if (Number.isFinite(price) && price > 0)
+        prices[code] = Math.round(price * TRIPO_UNITS_PER_CENT);
     } catch {
       // An unreadable live price keeps the stored one, same as the eSIM Access path.
     }
@@ -213,7 +215,7 @@ export async function fetchProviderBalance(
 }
 
 const TRIPO_STATUS_TO_PROFILE: Record<string, string> = {
-  ready: "GOT_RESOURCE",
+  ready: READY_TO_INSTALL,
   installed: "ENABLED",
   active: "IN_USE",
   depleted: "USED_UP",
@@ -251,6 +253,6 @@ export function iakOrderToProfileRecord(order: IakOrder): Record<string, unknown
     qrCode: order.activationCode,
     ac: order.activationCode,
     ...(smdp ? { smdpAddress: smdp } : {}),
-    esimStatus: "GOT_RESOURCE",
+    esimStatus: READY_TO_INSTALL,
   };
 }

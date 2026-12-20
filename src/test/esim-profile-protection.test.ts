@@ -29,7 +29,7 @@ describe("provider eSIM profile protection", () => {
     const profile = protectProviderProfile("order-1", {
       iccid: "8965012603310223238",
       ac: lpa,
-      esimStatus: "GOT_RESOURCE",
+      esimStatus: "READY_TO_INSTALL",
       qrCodeUrl: "https://p.qrsim.net/x.png",
     });
     expect(decryptEsimSecret(profile.qrPayloadEncrypted!)).toBe(lpa);
