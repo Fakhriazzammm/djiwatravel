@@ -1,3 +1,10 @@
+import {
+  CODE_USED,
+  EXPIRED,
+  INSTALLED_REPORTED,
+  READY_TO_INSTALL,
+  SUPERSEDED,
+} from "./esim-profile-state";
 import { formatData } from "./travel-journey";
 
 export type AdminEsimUsage = {
@@ -34,7 +41,7 @@ export function describeAdminEsimUsage(input: AdminEsimUsageInput): AdminEsimUsa
   if (status === "USED_UP") {
     return { ...base, state: "depleted", label: "Kuota habis", detail: amount, tone: "warn" };
   }
-  if (status === "USED_EXPIRED" || status === "UNUSED_EXPIRED") {
+  if (status === "USED_EXPIRED" || status === "UNUSED_EXPIRED" || status === EXPIRED) {
     return {
       ...base,
       state: "expired",
@@ -44,8 +51,32 @@ export function describeAdminEsimUsage(input: AdminEsimUsageInput): AdminEsimUsa
       tone: "danger",
     };
   }
+  if (status === SUPERSEDED) {
+    return { ...base, state: "removed", label: "Diganti", detail: amount, tone: "neutral" };
+  }
+  if (status === CODE_USED) {
+    return { ...base, state: "in_use", label: "Kode sudah terpakai", detail: amount, tone: "warn" };
+  }
+  if (status === INSTALLED_REPORTED) {
+    return {
+      ...base,
+      state: "in_use",
+      label: "Terpasang (dilaporkan pelanggan)",
+      detail: amount,
+      tone: "good",
+    };
+  }
   if (status === "IN_USE" || used > 0) {
     return { ...base, state: "in_use", label: "Sudah dipakai", detail: amount, tone: "good" };
+  }
+  if (status === READY_TO_INSTALL) {
+    return {
+      ...base,
+      state: "unused",
+      label: "Belum dipakai",
+      detail: amount ?? "Belum ada pemakaian data tercatat",
+      tone: "warn",
+    };
   }
   return {
     ...base,

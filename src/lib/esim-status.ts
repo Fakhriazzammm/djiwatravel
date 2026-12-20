@@ -1,3 +1,4 @@
+import { ESIM_PROFILE_STATE_LABEL } from "./esim-profile-state";
 import type { OrderStatus } from "./orders";
 
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
@@ -5,7 +6,7 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   WAITING_PAYMENT: "Menunggu pembayaran",
   PAID: "Pembayaran berhasil",
   PROVISIONING: "eSIM sedang diproses",
-  READY: "Siap dipasang",
+  READY: ESIM_PROFILE_STATE_LABEL.READY_TO_INSTALL,
   INSTALLED: "Sudah terpasang",
   EXPIRED: "Sudah kedaluwarsa",
   PROVISIONING_FAILED: "Pemrosesan gagal",
@@ -58,7 +59,7 @@ export function esimStatusBadge(
     case "INSTALLED":
       return { label: "Aktif", tone: "success" };
     case "READY":
-      return { label: "Siap dipasang", tone: "info" };
+      return { label: ESIM_PROFILE_STATE_LABEL.READY_TO_INSTALL, tone: "info" };
     case "ORDER_CREATED":
     case "WAITING_PAYMENT":
       return { label: "Menunggu bayar", tone: "warning" };

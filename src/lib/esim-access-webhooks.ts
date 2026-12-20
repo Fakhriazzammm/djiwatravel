@@ -1,6 +1,10 @@
 import { createHash, createHmac } from "node:crypto";
 
 export type EsimProfileStatus =
+  | "READY_TO_INSTALL"
+  | "CODE_USED"
+  | "INSTALLED_REPORTED"
+  | "SUPERSEDED"
   | "RELEASED"
   | "ENABLED"
   | "IN_USE"
@@ -51,12 +55,16 @@ const WEBHOOK_CONTENT_KEYS = [
 
 const rank: Record<EsimProfileStatus, number> = {
   UNKNOWN: 0,
+  READY_TO_INSTALL: 1,
   RELEASED: 1,
   ENABLED: 2,
   IN_USE: 3,
+  INSTALLED_REPORTED: 3,
+  CODE_USED: 3,
   USED_UP: 4,
   SUSPENDED: 4,
   EXPIRED: 5,
+  SUPERSEDED: 5,
   CANCELLED: 5,
   REVOKED: 5,
 };
@@ -120,7 +128,11 @@ export function webhookFingerprint(event: ProviderWebhook) {
 
 export function mapProviderStatus(value: unknown): EsimProfileStatus {
   const status = String(value ?? "").toUpperCase();
-  if (status === "GOT_RESOURCE") return "RELEASED";
+  // IAK and eSIM Access both call "there is an installable profile" GOT_RESOURCE. Keep that meaning
+  // without persisting or rendering the vendor token: it becomes the shared READY_TO_INSTALL state.
+  if (status === "GOT_RESOURCE" || status === "READY_TO_INSTALL") return "READY_TO_INSTALL";
+  if (status === "CODE_USED" || status === "INSTALLED_REPORTED" || status === "SUPERSEDED")
+    return status;
   if (
     status === "ENABLED" ||
     status === "IN_USE" ||

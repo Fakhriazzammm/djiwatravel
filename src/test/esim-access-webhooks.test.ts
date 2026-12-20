@@ -96,7 +96,9 @@ describe("eSIM Access webhook infrastructure", () => {
     ).toEqual({
       validityUsage: { totalDuration: 30, expiredTime: "2026-02-01T00:00:00.000Z", remain: 12 },
     });
-    expect(mapProviderStatus("GOT_RESOURCE")).toBe("RELEASED");
+    expect(mapProviderStatus("GOT_RESOURCE")).toBe("READY_TO_INSTALL");
+    expect(mapProviderStatus("READY_TO_INSTALL")).toBe("READY_TO_INSTALL");
+    expect(mapProviderStatus("RELEASED")).toBe("RELEASED");
     expect(mapProviderStatus("USED_EXPIRED")).toBe("EXPIRED");
     expect(mapProviderStatus(undefined)).toBe("UNKNOWN");
   });

@@ -157,7 +157,7 @@ async function receive(request: Request, token: string) {
       if (
         row.order_id &&
         event.notifyType === "ORDER_STATUS" &&
-        normalizedRawStatus === "GOT_RESOURCE"
+        (normalizedRawStatus === "GOT_RESOURCE" || normalizedRawStatus === "READY_TO_INSTALL")
       ) {
         await refreshTravelOrderProvisioning(row.order_id, { force: true });
       }
