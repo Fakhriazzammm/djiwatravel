@@ -39,7 +39,14 @@ export function AdminEsimQrPanel({ orderId }: { orderId: string }) {
       {data ? (
         <div className="mt-4 space-y-3 text-sm">
           <div className="flex justify-center rounded-xl bg-white p-4">
-            <QRCodeSVG value={data.lpa} size={200} />
+            <QRCodeSVG
+              value={data.lpa.trim()}
+              size={232}
+              level="M"
+              marginSize={4}
+              bgColor="#ffffff"
+              fgColor="#000000"
+            />
           </div>
           <dl className="space-y-1 break-all text-xs">
             <div>
