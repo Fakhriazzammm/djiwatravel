@@ -6,6 +6,7 @@ import { fetchIakOrder, isRealIccid } from "./iak";
 import { iakOrderToProfileRecord, tripoEsimToProfileRecord } from "./esim-provider";
 import { protectProviderProfile } from "./esim-profile-protection";
 import { mapProviderStatus } from "./esim-access-webhooks";
+import { CODE_USED, SUPERSEDED, deriveProfileState } from "./esim-profile-state";
 
 /**
  * eSIM Access only hands profiles and usage over through its own webhook, and that webhook has never
@@ -108,6 +109,25 @@ export function planIakOrderIccidMigration(input: {
 }
 
 /**
+ * The `installable` a profile row carries follows the honest state (T2), never merely "a QR exists".
+ * Once a profile is retired (superseded) or its activation code is consumed, a later provider read
+ * must never make it installable again — the same reason the upsert refuses to rewrite such rows.
+ */
+export function profileInstallable(hasQr: boolean, state: string): boolean {
+  return hasQr && state !== SUPERSEDED && state !== CODE_USED;
+}
+
+/**
+ * The `on conflict` guard for a consumed or installed profile: same provider transaction
+ * (`provider_ref_id`, `is not distinct from` so a same-but-null old ref still matches) already in a
+ * terminal state. When it holds, the activation code, QR payload, status and installable flag are
+ * kept instead of being replaced by a late provider read that would resurrect a spent code.
+ */
+export const FROZEN_PROFILE_GUARD = sql.raw(
+  `public.esim_profiles.profile_status in ('CODE_USED', 'INSTALLED_REPORTED') and public.esim_profiles.provider_ref_id is not distinct from excluded.provider_ref_id`,
+);
+
+/**
  * `force` is for the scheduled sync, which must refresh status/usage/expiry on every run. The order
  * page keeps the cheap path: once an installable profile exists it is served from our own database.
  */
@@ -125,12 +145,16 @@ export async function refreshTravelOrderProvisioning(
       ? provisioning.provider
       : "esimaccess";
   const provisioningOrderId = String(provisioning?.id ?? "");
+  // Only the ref_id this order is currently running with. Never re-derive it from the transaction
+  // history: after a re-issue the old ref_id is retired, and following it here would overwrite the
+  // new profile with the superseded order's data.
   const providerOrderNo = String(provisioning?.provider_order_no ?? "");
   if (!provisioningOrderId || !providerOrderNo)
     return { status: "NO_PROVIDER_ORDER", installable: false };
 
+  // A retired profile keeps its old ICCID row; it must never count as an installable profile again.
   const installed = await db.execute(
-    sql`select id from public.esim_profiles where provisioning_order_id = ${provisioningOrderId}::uuid and installable = true limit 1`,
+    sql`select id from public.esim_profiles where provisioning_order_id = ${provisioningOrderId}::uuid and installable = true and superseded_at is null limit 1`,
   );
   const alreadyInstallable = installed.rows.length > 0;
   if (alreadyInstallable && !options.force) return { status: "READY", installable: true };
@@ -183,7 +207,7 @@ export async function refreshTravelOrderProvisioning(
       const synthetic = `IAK-${providerRefId}`;
       const migration = await db.execute(sql`
         select
-          exists(select 1 from public.esim_profiles where provisioning_order_id = ${provisioningOrderId}::uuid and iccid = ${synthetic}) as synthetic_row_exists,
+          exists(select 1 from public.esim_profiles where provisioning_order_id = ${provisioningOrderId}::uuid and iccid = ${synthetic} and superseded_at is null) as synthetic_row_exists,
           exists(select 1 from public.esim_profiles where iccid = ${iccid}) as real_iccid_taken
       `);
       const facts = migration.rows[0] as
@@ -196,15 +220,27 @@ export async function refreshTravelOrderProvisioning(
         realIccidTakenByAnother: Boolean(facts?.real_iccid_taken),
       });
       if (plan) {
+        // A superseded placeholder is retired history; relabelling it would revive it, so skip it.
         await db.execute(sql`update public.esim_profiles
           set iccid = ${plan.to}, provider_ref_id = ${providerRefId}, updated_at = now()
           where provisioning_order_id = ${provisioningOrderId}::uuid
             and iccid = ${plan.from}
+            and superseded_at is null
             and not exists (select 1 from public.esim_profiles p2 where p2.iccid = ${plan.to})`);
       }
     }
     const protectedProfile = protectProviderProfile(provisioningOrderId, record);
     const profileStatus = mapProviderStatus(protectedProfile.status);
+    // The honest state (T2) decides installability: a QR alone is not enough once the code is spent.
+    const honestState = deriveProfileState({
+      profileStatus,
+      installable: Boolean(protectedProfile.qrPayloadEncrypted),
+      expiresAt: protectedProfile.expiresAt ?? recordExpiresAt ?? null,
+    });
+    const profileInstallableNow = profileInstallable(
+      Boolean(protectedProfile.qrPayloadEncrypted),
+      honestState,
+    );
     const providerPayload = buildProviderProfilePayload({
       provider,
       orderNo: providerOrderNo,
@@ -214,10 +250,13 @@ export async function refreshTravelOrderProvisioning(
       trId: providerTrId,
       iccidSource,
     });
+    // Guarded upsert: a superseded row is never touched, and a same-ref consumed/installed profile
+    // keeps its activation secrets instead of being turned back into a fresh, installable QR.
     await db.execute(sql`insert into public.esim_profiles(provisioning_order_id, iccid, provider_ref_id, esim_tran_no, smdp_address, activation_code_encrypted, qr_payload_encrypted, profile_status, installable, activated_at, expires_at, provider_payload, updated_at)
-      values (${provisioningOrderId}::uuid, ${protectedProfile.iccid}, ${providerRefId ?? null}, ${protectedProfile.esimTranNo ?? null}, ${protectedProfile.smdpAddress ?? null}, ${protectedProfile.activationCodeEncrypted ?? null}, ${protectedProfile.qrPayloadEncrypted ?? null}, ${profileStatus}, ${Boolean(protectedProfile.qrPayloadEncrypted)}, ${protectedProfile.activatedAt ?? null}::timestamptz, ${protectedProfile.expiresAt ?? recordExpiresAt}::timestamptz, ${JSON.stringify(providerPayload)}::jsonb, now())
-      on conflict (iccid) do update set provider_ref_id = coalesce(excluded.provider_ref_id, public.esim_profiles.provider_ref_id), esim_tran_no = coalesce(excluded.esim_tran_no, public.esim_profiles.esim_tran_no), smdp_address = coalesce(excluded.smdp_address, public.esim_profiles.smdp_address), activation_code_encrypted = excluded.activation_code_encrypted, qr_payload_encrypted = excluded.qr_payload_encrypted, installable = excluded.installable, profile_status = excluded.profile_status, activated_at = coalesce(excluded.activated_at, public.esim_profiles.activated_at), expires_at = coalesce(excluded.expires_at, public.esim_profiles.expires_at), provider_payload = excluded.provider_payload, updated_at = now()`);
-    if (protectedProfile.qrPayloadEncrypted) installable = true;
+      values (${provisioningOrderId}::uuid, ${protectedProfile.iccid}, ${providerRefId ?? null}, ${protectedProfile.esimTranNo ?? null}, ${protectedProfile.smdpAddress ?? null}, ${protectedProfile.activationCodeEncrypted ?? null}, ${protectedProfile.qrPayloadEncrypted ?? null}, ${profileStatus}, ${profileInstallableNow}, ${protectedProfile.activatedAt ?? null}::timestamptz, ${protectedProfile.expiresAt ?? recordExpiresAt}::timestamptz, ${JSON.stringify(providerPayload)}::jsonb, now())
+      on conflict (iccid) do update set provider_ref_id = coalesce(excluded.provider_ref_id, public.esim_profiles.provider_ref_id), esim_tran_no = coalesce(excluded.esim_tran_no, public.esim_profiles.esim_tran_no), smdp_address = coalesce(excluded.smdp_address, public.esim_profiles.smdp_address), activation_code_encrypted = case when ${FROZEN_PROFILE_GUARD} then public.esim_profiles.activation_code_encrypted else excluded.activation_code_encrypted end, qr_payload_encrypted = case when ${FROZEN_PROFILE_GUARD} then public.esim_profiles.qr_payload_encrypted else excluded.qr_payload_encrypted end, profile_status = case when ${FROZEN_PROFILE_GUARD} then public.esim_profiles.profile_status else excluded.profile_status end, installable = case when ${FROZEN_PROFILE_GUARD} then public.esim_profiles.installable else excluded.installable end, activated_at = coalesce(excluded.activated_at, public.esim_profiles.activated_at), expires_at = coalesce(excluded.expires_at, public.esim_profiles.expires_at), provider_payload = excluded.provider_payload, updated_at = now()
+      where public.esim_profiles.superseded_at is null`);
+    if (profileInstallableNow) installable = true;
   }
 
   if (providerStatus) {
@@ -251,7 +290,7 @@ export async function refreshTravelOrderProvisioning(
     sql`update public.esim_provisioning_orders set status = 'READY', last_provisioning_error = null, updated_at = now() where id = ${provisioningOrderId}::uuid and status in ('PROVISIONING','PENDING')`,
   );
   const becameReady = await db.execute(
-    sql`update public.customer_orders set status = 'READY', preorder_status = case when fulfillment_mode = 'preorder' then 'fulfilled' else null end, esim_activation_expires_at = coalesce(esim_activation_expires_at, ${expiresAtIso}::timestamptz, (select expires_at from public.esim_profiles where provisioning_order_id = ${provisioningOrderId}::uuid and installable = true order by created_at desc limit 1)), updated_at = now() where id = ${orderId}::uuid and status in ('PROVISIONING','PAYMENT_CONFIRMED','PROVISIONING_FAILED') returning id, customer_auth_subject, fulfillment_mode`,
+    sql`update public.customer_orders set status = 'READY', preorder_status = case when fulfillment_mode = 'preorder' then 'fulfilled' else null end, esim_activation_expires_at = coalesce(esim_activation_expires_at, ${expiresAtIso}::timestamptz, (select expires_at from public.esim_profiles where provisioning_order_id = ${provisioningOrderId}::uuid and installable = true and superseded_at is null order by created_at desc limit 1)), updated_at = now() where id = ${orderId}::uuid and status in ('PROVISIONING','PAYMENT_CONFIRMED','PROVISIONING_FAILED') returning id, customer_auth_subject, fulfillment_mode`,
   );
   const readyRow = becameReady.rows[0] as
     { customer_auth_subject?: string | null; fulfillment_mode?: string } | undefined;
