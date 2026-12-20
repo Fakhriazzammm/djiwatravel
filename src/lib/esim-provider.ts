@@ -147,7 +147,17 @@ export const queryProviderPackages = createServerFn({ method: "POST" })
       const list = data.packageCode
         ? [await fetchIakPackage(data.packageCode)].filter((pkg) => pkg !== null)
         : await fetchIakPackages(data.locationCode ? { country: data.locationCode } : {});
-      return { obj: { packageList: list } };
+      // A product IAK still lists but cannot deliver is closed through the shared `available`
+      // gate, so the catalogue, checkout and recommendations all stop offering it.
+      const { blockedIakPackageCodes } = await import("./iak-product-health.server");
+      const blocked = await blockedIakPackageCodes();
+      return {
+        obj: {
+          packageList: list.map((pkg) =>
+            blocked.has(pkg.packageCode) ? { ...pkg, available: false } : pkg,
+          ),
+        },
+      };
     }
     const wantsTripo =
       activeEsimProvider() === "triposim" ||

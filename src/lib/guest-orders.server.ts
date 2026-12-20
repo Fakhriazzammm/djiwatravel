@@ -138,6 +138,7 @@ export const createGuestOrderDraftHandler = async ({
   const live = await loadLiveResellerPackage(data.packageCode).catch(() => null);
   const pkg = live ?? catalog.packages.find((item) => item.packageCode === data.packageCode);
   if (!pkg) throw new Error("Paket eSIM tidak ditemukan atau sudah tidak tersedia");
+  if (pkg.available === false) throw new Error("Paket eSIM ini sedang tidak tersedia");
   // Authoritative gate: the catalogue badge can be seconds stale, so re-check the balance here,
   // before an order row or an invoice exists.
   const fulfillmentMode = await resolveOrderFulfillment(pkg, data.preorderRequested);

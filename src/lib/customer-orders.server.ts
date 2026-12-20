@@ -116,6 +116,7 @@ export async function createAuthenticatedOrderDraftHandler({
   const catalog = await getResellerCatalog();
   const pkg = live ?? catalog.packages.find((item) => item.packageCode === data.packageCode);
   if (!pkg) throw new Error("Paket eSIM tidak ditemukan atau sudah tidak tersedia");
+  if (pkg.available === false) throw new Error("Paket eSIM ini sedang tidak tersedia");
   const fulfillmentMode = await resolveOrderFulfillment(pkg, data.preorderRequested ?? false);
   if (fulfillmentMode === "preorder" && data.paymentMethod !== "qris")
     throw new Error("Pre-order wajib dibayar penuh lewat QRIS.");
