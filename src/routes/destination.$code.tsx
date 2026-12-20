@@ -316,18 +316,18 @@ function PlanRow({
           )}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block break-words text-[13.5px] font-semibold leading-snug">
-            {showCoverage ? packageCoverageLabel(pkg) : isDailyQuota(pkg) ? "Harian" : "Total"}
-            <span className="ml-1.5 align-[1px]">
-              <StockPill pkg={pkg} />
+          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13.5px] font-semibold leading-snug">
+            <span>
+              {showCoverage ? packageCoverageLabel(pkg) : isDailyQuota(pkg) ? "Harian" : "Total"}
             </span>
+            <StockPill pkg={pkg} />
             {tag === "best_seller" && (
-              <span className="ml-1.5 rounded-full bg-brand-red px-1.5 py-0.5 align-[1px] text-[9.5px] font-bold text-white">
+              <span className="whitespace-nowrap rounded-full bg-brand-red px-1.5 py-0.5 text-[9.5px] font-bold text-white">
                 Terlaris
               </span>
             )}
             {tag === "best_deal" && (
-              <span className="ml-1.5 rounded-full bg-emerald-100 px-1.5 py-0.5 align-[1px] text-[9.5px] font-bold text-emerald-700">
+              <span className="whitespace-nowrap rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9.5px] font-bold text-emerald-700">
                 Best Deal
               </span>
             )}
@@ -915,6 +915,7 @@ function Destination() {
               </p>
             </div>
             <AffiliateShareButton
+              packageCode={selected.packageCode}
               path={`/plan/${selected.packageCode}`}
               title={`eSIM ${destination.nameId} ${shortData(selected)}`}
             />

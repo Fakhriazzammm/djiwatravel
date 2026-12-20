@@ -61,3 +61,10 @@ export const saveAdminAffiliateConfig = createServerFn({ method: "POST" })
     const { saveAffiliateConfigHandler } = await import("./affiliate.server");
     return saveAffiliateConfigHandler({ data });
   });
+
+export const getAffiliateShareOffer = createServerFn({ method: "GET" })
+  .validator(passthrough)
+  .handler(async ({ data }) => {
+    const { getAffiliateShareOfferHandler } = await import("./affiliate.server");
+    return getAffiliateShareOfferHandler({ data });
+  });

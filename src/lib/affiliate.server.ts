@@ -1,6 +1,7 @@
 import { createHash, randomInt } from "node:crypto";
 import { z } from "zod";
 import { pool } from "../db/client.server";
+import { getResellerCatalog } from "./reseller-catalog-cache";
 import { requireAdmin } from "./admin-guard";
 import { getAdminEmailHandler } from "./admin-guard.server";
 import { recordAdminAction } from "./admin-audit.server";
@@ -8,6 +9,7 @@ import { maskEmail } from "./admin-display";
 import {
   AFFILIATE_SETTING_KEY,
   DEFAULT_AFFILIATE_CONFIG,
+  computeCommissionIdr,
   generateAffiliateCode,
   maskAccountNumber,
   maskedReferee,
@@ -518,6 +520,55 @@ export async function getAffiliateDashboardHandler(): Promise<AffiliateDashboard
 }
 
 /* --------------------------------------------------- customer: mutations */
+
+export type AffiliateShareOffer =
+  | { state: "signed_out" }
+  | {
+      state: "ready";
+      enabled: boolean;
+      code: string | null;
+      percent: number;
+      /** Commission on one purchase of this package, from its markup; 0 when unknown. */
+      estimateIdr: number;
+      holdDays: number;
+      minPayoutIdr: number;
+    };
+
+/** What a member earns when a friend buys this package, shown before they share. */
+export async function getAffiliateShareOfferHandler({
+  data,
+}: {
+  data: unknown;
+}): Promise<AffiliateShareOffer> {
+  const { packageCode } = z.object({ packageCode: z.string().min(1).max(120) }).parse(data);
+  let user: { id: string };
+  try {
+    user = await currentUser();
+  } catch {
+    return { state: "signed_out" };
+  }
+  const { config } = await readAffiliateConfig();
+  const account = await pool.query(
+    "select code, commission_percent_override from affiliate_accounts where customer_auth_subject = $1 and status = 'active'",
+    [user.id],
+  );
+  const row = account.rows[0];
+  const percent =
+    row?.commission_percent_override == null
+      ? config.commissionPercent
+      : Number(row.commission_percent_override);
+  const catalog = await getResellerCatalog();
+  const pkg = catalog.packages.find((item) => item.packageCode === packageCode);
+  return {
+    state: "ready",
+    enabled: config.enabled,
+    code: (row?.code as string | undefined) ?? null,
+    percent,
+    estimateIdr: pkg ? computeCommissionIdr(pkg.sellingPrice.markupIdr, percent) : 0,
+    holdDays: config.holdDays,
+    minPayoutIdr: config.minPayoutIdr,
+  };
+}
 
 export async function activateAffiliateHandler({ data }: { data: unknown }) {
   z.object({ acceptTerms: z.literal(true) }).parse(data);

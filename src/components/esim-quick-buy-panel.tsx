@@ -225,9 +225,10 @@ export function EsimQuickBuyPanel({
           </button>
           {chosen ? (
             <AffiliateShareButton
+              packageCode={chosen.packageCode}
+              label="Bagikan & dapat komisi"
               path={`/plan/${chosen.packageCode}`}
               title={`eSIM ${destination.nameId} ${packageDataLabel(chosen)}`}
-              label="Bagikan & dapat komisi"
               className="tap mt-1 flex min-h-11 w-full items-center justify-center gap-1.5 text-[13px] font-semibold text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           ) : null}
