@@ -18,6 +18,7 @@ import {
 import { loadLiveResellerPackage } from "./esim-access-catalog";
 import { getResellerCatalog } from "./reseller-catalog-cache";
 import { resolveOrderFulfillment } from "./sellability.server";
+import { sanitizeDeviceSignature } from "./device-signature.server";
 
 export const AUTH_PAYMENT_METHODS = ["qris", "djiwa_pay"] as const;
 
@@ -26,6 +27,7 @@ export const createAuthenticatedOrderSchema = z.object({
   paymentMethod: z.enum(AUTH_PAYMENT_METHODS),
   idempotencyKey: z.string().uuid(),
   preorderRequested: z.boolean().optional().default(false),
+  deviceSignature: z.unknown().optional(),
 });
 
 export type CreateAuthenticatedOrderInput = z.input<typeof createAuthenticatedOrderSchema>;
@@ -140,6 +142,7 @@ export async function createAuthenticatedOrderDraftHandler({
       // Ownership is set at creation and never left null.
       customerAuthSubject: user.id,
       customerAuthLinkedAt: new Date().toISOString(),
+      ...sanitizeDeviceSignature(data.deviceSignature),
     });
     await tx.insert(customerOrderItems).values({
       orderId: id,

@@ -258,6 +258,9 @@ export const customerOrders = pgTable(
     refundReference: text("refund_reference"),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true, mode: "string" }),
     refundedAt: timestamp("refunded_at", { withTimezone: true, mode: "string" }),
+    devicePlatform: text("device_platform"),
+    deviceBrowser: text("device_browser"),
+    deviceModel: text("device_model"),
   },
   (table) => [
     index("customer_orders_customer_auth_idx").using(

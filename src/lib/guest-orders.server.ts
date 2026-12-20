@@ -20,6 +20,7 @@ import { normalizeWhatsapp, WHATSAPP_PATTERN } from "./phone";
 import { getResellerCatalog } from "./reseller-catalog-cache";
 import { loadLiveResellerPackage } from "./esim-access-catalog";
 import { resolveOrderFulfillment } from "./sellability.server";
+import { sanitizeDeviceSignature } from "./device-signature.server";
 import { decryptEsimSecret } from "./esim-secret-crypto";
 import { bareActivationCode } from "./esim-install-link";
 import { readMayarSnapshot } from "./payment-snapshot";
@@ -68,6 +69,7 @@ const createGuestOrderSchema = z.object({
   idempotencyKey: z.string().uuid(),
   accessToken: z.string().min(32).max(256),
   preorderRequested: z.boolean().optional().default(false),
+  deviceSignature: z.unknown().optional(),
 });
 
 export const createGuestOrderDraftInput = (data: z.input<typeof createGuestOrderSchema>) =>
@@ -188,6 +190,7 @@ export const createGuestOrderDraftHandler = async ({
       },
       expiresAt: null,
       paymentExpiresAt: expiresAt.toISOString(),
+      ...sanitizeDeviceSignature(data.deviceSignature),
     });
     await tx.insert(customerOrderItems).values({
       orderId: id,

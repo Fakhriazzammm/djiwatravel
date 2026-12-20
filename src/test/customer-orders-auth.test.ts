@@ -182,6 +182,27 @@ describe("createAuthenticatedOrderDraftHandler", () => {
     });
   });
 
+  it("sanitises a raw device signature without touching ownership", async () => {
+    await createAuthenticatedOrderDraftHandler({
+      data: {
+        packageCode: "PKG-1",
+        paymentMethod: "qris",
+        idempotencyKey: KEY,
+        deviceSignature: {
+          platform: "iOS",
+          browser: "<script>",
+          model: "iPhone 15",
+          customerAuthSubject: "attacker",
+        },
+      },
+    });
+    const order = state.inserted.find((row) => row.table === "customer_orders");
+    expect(order?.values["customerAuthSubject"]).toBe("subject-a");
+    expect(order?.values["devicePlatform"]).toBe("ios");
+    expect(order?.values["deviceBrowser"]).toBe("script");
+    expect(order?.values["deviceModel"]).toBe("iPhone 15");
+  });
+
   it("records preorder intent only after the server classifies it as preorder", async () => {
     state.fulfillmentMode = "preorder";
     await createAuthenticatedOrderDraftHandler({

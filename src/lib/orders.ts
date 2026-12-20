@@ -13,6 +13,7 @@ import { mapGuestOrderRecord } from "./guest-order-view";
 import { effectivePaymentStatus } from "./payment-expiry";
 import { guestOrderClaimCandidates } from "./travel-order-identity";
 import { chargeTravelOrderWithDjiwaPay } from "./djiwa-pay-payment.fn";
+import { collectDeviceSignature } from "./device-signature";
 import type { NewCheckoutPaymentMethod, StoredPaymentMethod } from "./travel-payment-method";
 
 export type OrderStatus =
@@ -348,6 +349,14 @@ export async function createOrder(
     createdAt: Date.now(),
   };
   sessionStorage.setItem("djiwa.pending-order", JSON.stringify(nextPending));
+  // One coarse device signature for the whole checkout. Detection failure is never fatal.
+  // Deliberately kept out of the idempotency key and `djiwa.pending-order`.
+  let deviceSignature: Awaited<ReturnType<typeof collectDeviceSignature>> | undefined;
+  try {
+    deviceSignature = await collectDeviceSignature();
+  } catch {
+    deviceSignature = undefined;
+  }
   const saved = guestCheckout
     ? await createGuestOrderDraft({
         data: {
@@ -358,6 +367,7 @@ export async function createOrder(
           email: o.email,
           whatsapp: o.whatsapp,
           preorderRequested: o.preorderRequested ?? false,
+          deviceSignature,
         },
       })
     : await createAuthenticatedOrder({
@@ -366,6 +376,7 @@ export async function createOrder(
           paymentMethod: o.method,
           idempotencyKey,
           preorderRequested: o.preorderRequested ?? false,
+          deviceSignature,
         },
       });
   sessionStorage.removeItem("djiwa.pending-order");

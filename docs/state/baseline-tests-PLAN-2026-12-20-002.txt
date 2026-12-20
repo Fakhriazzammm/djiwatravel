@@ -1,0 +1,16 @@
+BASELINE TESTS — PLAN-2026-12-20-002 (branch feat/order-device-info)
+Captured: 2026-12-20 on base fdc10f8 (= origin/main = deployed)
+Command: bun run test   (vitest run)
+Result: Test Files 6 failed | 298 passed | 6 skipped (310)
+        Tests      6 failed | 2212 passed | 137 skipped (2355)
+Duration: 296.58s
+
+Known failing files (PRE-EXISTING, unrelated to this plan — do NOT fix):
+  1. src/test/destination-page-slider.test.tsx      (1 failed of 5)
+  2. src/test/esim-home-summary-card.test.tsx       (1 failed of 22)
+  3. src/test/home-esim-events.test.ts              (1 failed of 3)
+  4. src/test/mobile-compact-scale.test.ts          (1 failed of 165)
+  5. src/test/public-prices.test.ts                 (1 failed of 6)
+  6. src/test/travel-services.test.ts               (1 failed of 2)
+
+Gate for PLAN-2026-12-20-002: no NEW failing files vs this list.

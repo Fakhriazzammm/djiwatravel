@@ -284,6 +284,7 @@ export const getAdminOrderDetailHandler = async ({
       select o.id, o.public_order_code, o.status, o.currency_code, o.total_amount,
              o.payment_provider, coalesce(a.payment_method, pd.payment_method) as payment_method, o.payment_reference, o.paid_at, o.created_at, o.updated_at,
              o.payment_expires_at, o.esim_activation_expires_at,
+             o.device_platform, o.device_browser, o.device_model,
              p.status as provisioning_status,
              coalesce(p.provider, case when (select i.provider_package_code from public.customer_order_items i where i.order_id = o.id order by i.id limit 1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then 'triposim' when (select i.provider_package_code from public.customer_order_items i where i.order_id = o.id order by i.id limit 1) like 'iak:%' then 'iak' else 'esimaccess' end) as esim_provider,
              p.attempt_count, p.provisioning_attempts,
@@ -363,6 +364,11 @@ export const getAdminOrderDetailHandler = async ({
       updatedAt: text(row, "provisioning_updated_at"),
     },
     usage: usageFromRow(row),
+    device: {
+      platform: text(row, "device_platform"),
+      browser: text(row, "device_browser"),
+      model: text(row, "device_model"),
+    },
     items: (itemsResult.rows as Row[]).map((item) => ({
       packageName: text(item, "package_name_snapshot") ?? "Paket belum tersedia",
       quantity: number(item, "quantity"),

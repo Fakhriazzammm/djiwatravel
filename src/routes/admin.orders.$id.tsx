@@ -101,6 +101,23 @@ function AdminOrderDetail() {
   const customer = projectAdminCustomer(order.customer, privateMode);
   const failed = order.provisioning.status === "FAILED" || order.status === "PROVISIONING_FAILED";
   const rowCls = "flex justify-between gap-3";
+  const devicePlatformLabels: Record<string, string> = {
+    ios: "iOS",
+    android: "Android",
+    desktop: "Desktop",
+    tablet: "Tablet",
+    other: "Lainnya",
+  };
+  const deviceLabel =
+    order.device.platform === null
+      ? "—"
+      : [
+          devicePlatformLabels[order.device.platform] ?? order.device.platform,
+          order.device.browser,
+          order.device.model,
+        ]
+          .filter(Boolean)
+          .join(" · ");
   return (
     <AdminShell
       title="Detail order"
@@ -311,6 +328,10 @@ function AdminOrderDetail() {
                     ? humanizeAdminStatus(order.provisioning.status)
                     : "Belum dimulai"}
                 </dd>
+              </div>
+              <div className={rowCls}>
+                <dt>Perangkat</dt>
+                <dd>{deviceLabel}</dd>
               </div>
             </dl>
             {failed && (

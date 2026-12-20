@@ -1,0 +1,114 @@
+{
+  "plan_id": "PLAN-2026-12-20-002",
+  "goal": "Simpan tanda tangan perangkat kasar non-PII (platform, browser, model) per order eSIM dan tampilkan hanya di admin agar support bisa memberi panduan pemasangan iOS vs Android yang tepat",
+  "created_by": "claude-code",
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Migrasi 094: kolom device_platform/device_browser/device_model di customer_orders",
+      "type": "db",
+      "spec_file": "docs/tasks/T1.md",
+      "acceptance": [
+        "migrations/094_customer_order_device_signature.sql aditif dan idempoten (add column if not exists), tanpa drop/rename/truncate/delete",
+        "customer_orders punya device_platform, device_browser, device_model bertipe text nullable tanpa default/check",
+        "drizzle/schema.ts customerOrders memuat tiga kolom baru (devicePlatform, deviceBrowser, deviceModel)",
+        "tes statis menegaskan tidak ada statement destruktif dan semua add column memakai if not exists"
+      ],
+      "files_hint": [
+        "migrations/094_customer_order_device_signature.sql",
+        "migrations/093_esim_iak_reissue_telemetry.sql",
+        "drizzle/schema.ts",
+        "src/test/customer-order-device-migration.test.ts",
+        "src/test/esim-iak-reissue-migration.test.ts"
+      ],
+      "depends_on": [],
+      "size": "S",
+      "risk": "med",
+      "requires_approval": true,
+      "executor": "pi",
+      "status": "todo"
+    },
+    {
+      "id": "T2",
+      "title": "Helper klien device-signature.ts (client hints + fallback UA) dan tes parser",
+      "type": "feature",
+      "spec_file": "docs/tasks/T2.md",
+      "acceptance": [
+        "src/lib/device-signature.ts mengekspor tipe DeviceSignature, deriveDeviceSignature(env) sinkron-murni, dan collectDeviceSignature() async",
+        "SSR-safe: typeof navigator === 'undefined' mengembalikan {platform:'other', browser:null, model:null}; tidak pernah melempar",
+        "client hints (brands, mobile, platform, model via getHighEntropyValues) dipakai lebih dulu; fallback parse userAgent untuk iOS/Safari/Firefox",
+        "iPadOS yang menyamar Mac terdeteksi sebagai tablet/ios lewat maxTouchPoints; platform tak dikenal = 'other'",
+        "tes mencakup iOS Safari UA, Android Chrome client-hints, desktop, unknown, SSR, dan getHighEntropyValues yang gagal/timeout"
+      ],
+      "files_hint": [
+        "src/lib/device-signature.ts",
+        "src/test/device-signature.test.ts"
+      ],
+      "depends_on": [],
+      "size": "S",
+      "risk": "low",
+      "requires_approval": false,
+      "executor": "pi",
+      "status": "todo"
+    },
+    {
+      "id": "T3",
+      "title": "Sanitiser server, kirim signature dari createOrder, simpan di kedua insert order, tampil di admin",
+      "type": "feature",
+      "spec_file": "docs/tasks/T3.md",
+      "acceptance": [
+        "src/lib/device-signature.server.ts mengekspor sanitizeDeviceSignature(input: unknown) murni: platform dijepit ke ios|android|desktop|tablet|other, browser<=40 dan model<=60 karakter, karakter di luar whitelist dibuang, tipe salah menjadi null, tidak pernah melempar",
+        "createOrder() di src/lib/orders.ts menyertakan deviceSignature ke createGuestOrderDraft dan createAuthenticatedOrder; kegagalan deteksi tidak menggagalkan order",
+        "createGuestOrderSchema dan createAuthenticatedOrderSchema menerima deviceSignature opsional; kedua insert(customerOrders) menulis hasil sanitiser; retry idempotent tidak menimpa",
+        "signature tidak dipakai untuk identitas pelanggan, kepemilikan, idempotency, atau harga",
+        "getAdminOrderDetailHandler mengembalikan field device dan admin.orders.$id.tsx menampilkan baris Perangkat (mis. 'iOS · Safari 18'); order lama menampilkan '—'",
+        "tidak ada perubahan pada orderSummaryColumns, toClientOrder, tipe Order klien, receipt, atau halaman order pelanggan",
+        "tes sanitiser lulus; tidak ada kegagalan tes baru dibanding baseline"
+      ],
+      "files_hint": [
+        "src/lib/device-signature.server.ts",
+        "src/lib/orders.ts",
+        "src/lib/customer-orders.server.ts",
+        "src/lib/guest-orders.server.ts",
+        "src/lib/admin-read-model.server.ts",
+        "src/routes/admin.orders.$id.tsx",
+        "src/test/device-signature-server.test.ts",
+        "src/test/customer-orders-auth.test.ts"
+      ],
+      "depends_on": [
+        "T1",
+        "T2"
+      ],
+      "size": "M",
+      "risk": "med",
+      "requires_approval": false,
+      "executor": "pi",
+      "status": "todo"
+    },
+    {
+      "id": "T4",
+      "title": "Release: branch + review, merge ke main, verifikasi migrasi 094 dan health di djiwatravel",
+      "type": "ops",
+      "spec_file": "docs/tasks/T4.md",
+      "acceptance": [
+        "perubahan masuk lewat branch dan review, bukan push langsung ke main",
+        "npx vitest run: tidak ada berkas gagal baru dibanding baseline sebelum perubahan",
+        "autodeploy djiwatravel menerapkan 094 tanpa error; deploy_schema_migrations mencatat 094_customer_order_device_signature.sql",
+        "order uji baru (guest dan member) memiliki device_platform terisi dan tampil di admin; halaman pelanggan tidak menampilkannya",
+        "status local/commit/push/deploy/health dilaporkan terpisah sesuai AGENTS.md"
+      ],
+      "files_hint": [
+        "scripts/apply-migrations.sh",
+        "migrations/094_customer_order_device_signature.sql"
+      ],
+      "depends_on": [
+        "T3"
+      ],
+      "size": "S",
+      "risk": "med",
+      "requires_approval": true,
+      "executor": "human",
+      "status": "todo"
+    }
+  ]
+}
