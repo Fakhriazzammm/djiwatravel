@@ -7,7 +7,11 @@ import {
 import { sweepPendingProviderPayments } from "@/lib/mayar-settlement-sweep.server";
 import { drainFinanceOutbox } from "@/lib/finance-outbox.server";
 import { sweepExpiredOrders } from "@/lib/order-expiry-worker.server";
-import { processPreorderQueue, sweepExpiredPreorders } from "@/lib/esim-preorder-queue.server";
+import {
+  processPreorderQueue,
+  recoverStalledInstantOrders,
+  sweepExpiredPreorders,
+} from "@/lib/esim-preorder-queue.server";
 import {
   drainTravelEmailOutbox,
   repairPreorderNotifications,
@@ -75,6 +79,13 @@ async function run(request: Request) {
       reason: error instanceof Error ? error.message.slice(0, 200) : "unknown",
     });
     return { checked: 0, started: 0, waitingBalance: 0, busy: false, failed: ["queue"] };
+  });
+
+  const recovered = await recoverStalledInstantOrders(10).catch((error) => {
+    console.error("[travel] stalled order recovery failed", {
+      reason: error instanceof Error ? error.message.slice(0, 200) : "unknown",
+    });
+    return { checked: 0, started: 0, failed: ["recovery"] };
   });
 
   const orderIds = await activeProvisioningOrderIds(50);
@@ -171,7 +182,12 @@ async function run(request: Request) {
     });
   });
 
-  const workerFailures = failed.length + preorders.failed.length + email.failed + shopping.failed;
+  const workerFailures =
+    failed.length +
+    preorders.failed.length +
+    recovered.failed.length +
+    email.failed +
+    shopping.failed;
 
   // Liveness last, and only on a clean run: a heartbeat written by a failing worker would claim
   // health it does not have.
@@ -186,6 +202,7 @@ async function run(request: Request) {
     settlement,
     preorderExpiry,
     preorders,
+    recovered,
     checked: orderIds.length,
     ready,
     pending,

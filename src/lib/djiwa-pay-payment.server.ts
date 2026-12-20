@@ -10,6 +10,7 @@ import {
   type DjiwaPayChargeOutcome,
 } from "./djiwa-pay-payment-contract";
 import { djiwaPayOrderOwnedBy, walletPaymentInputSchema } from "./travel-payment-method";
+import { provisionSettledTravelOrder } from "./mayar-provisioning.server";
 
 const DJIWA_PAY_TRAVEL_WALLET_ENDPOINT =
   "https://api.djiwatentram.web.id/api/customer/travel-wallet-payment";
@@ -292,6 +293,9 @@ export async function chargeTravelOrderWithDjiwaPayHandler({
   if (outcome.kind === "paid") {
     try {
       await recordConfirmedWalletPayment(orderId, user.id, outcome.transactionId);
+      // Wallet payment has no provider callback, so start the eSIM purchase here. A failure is
+      // not the customer's problem: the order stays PAYMENT_CONFIRMED and the sweep retries it.
+      await provisionSettledTravelOrder(orderId).catch(() => undefined);
       return { status: "paid", transactionId: outcome.transactionId };
     } catch {
       await recordWalletOutcome(orderId, user.id, { kind: "pending" }).catch(() => undefined);
