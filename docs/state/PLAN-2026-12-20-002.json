@@ -5,39 +5,46 @@
   "branch": "feat/order-device-info",
   "base_main_sha": "fdc10f8",
   "created_by": "claude-code",
-  "updated_at": "2026-12-20T15:50+08:00",
+  "updated_at": "2026-12-20T16:00+08:00",
   "deploy_target": "djiwatravel (43.173.37.168) via merge to main -> djiwa-autodeploy (apply-migrations.sh)",
   "approach": "Opsi A - logging fungsional/dukungan, tanpa consent baru",
   "gate": "no NEW test failures vs baseline",
   "baseline_tests": "6 failed files / 298 passed (docs/state/baseline-tests-PLAN-2026-12-20-002.txt)",
   "after_tests": "6 failed files (IDENTICAL list) / 301 passed - no new failures; +3 new test files, 48 new tests pass",
   "typecheck": "24 pre-existing tsc errors, none in changed files (box OOMs at default heap; use NODE_OPTIONS=--max-old-space-size=3072)",
-  "commit": "af7592e (local only, not pushed)",
+  "released": {
+    "commit": "bd39665",
+    "pushed_to_main": "2026-12-20 ~15:50",
+    "deployed_sha_vps": "bd39665711dee6366765c62097d8d2a1dcbf4370",
+    "migration_094_applied_at": "2026-12-20 15:54:05 +08",
+    "health": "djiwatravel.service active, djiwasocial.service active, local:3000 -> 200, https://djiwatravel.com -> 200, autodeploy log '=== OK bd39665...'",
+    "bundle_check": "device_platform in server bundles; userAgentData/getHighEntropyValues in public/assets/orders-*.js"
+  },
   "tasks": {
     "T1": {
-      "status": "done_local",
+      "status": "done_deployed",
       "title": "Migrasi 094: kolom device_platform/device_browser/device_model di customer_orders",
       "executor": "pi",
       "requires_approval": true
     },
     "T2": {
-      "status": "done_local",
+      "status": "done_deployed",
       "title": "Helper klien device-signature.ts (client hints + fallback UA) dan tes parser",
       "executor": "pi",
       "requires_approval": false
     },
     "T3": {
-      "status": "done_local",
+      "status": "done_deployed",
       "title": "Sanitiser server, kirim signature dari createOrder, simpan di kedua insert order, tampil di admin",
       "executor": "pi",
       "requires_approval": false
     },
     "T4": {
-      "status": "todo",
+      "status": "done_deployed",
       "title": "Release: branch + review, merge ke main, verifikasi migrasi 094 dan health di djiwatravel",
       "executor": "human",
-      "requires_approval": true,
-      "note": "WAITING ON USER APPROVAL - push to main triggers autodeploy"
+      "requires_approval": true
     }
-  }
+  },
+  "note": "Belum ada order nyata dibuat di produksi untuk uji end-to-end (menghindari polusi data). Order baru berikutnya otomatis mencatat device; cek baris Perangkat di admin detail order."
 }
