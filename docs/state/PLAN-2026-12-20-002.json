@@ -5,24 +5,29 @@
   "branch": "feat/order-device-info",
   "base_main_sha": "fdc10f8",
   "created_by": "claude-code",
-  "updated_at": "2026-12-20T15:40+08:00",
+  "updated_at": "2026-12-20T15:50+08:00",
   "deploy_target": "djiwatravel (43.173.37.168) via merge to main -> djiwa-autodeploy (apply-migrations.sh)",
   "approach": "Opsi A - logging fungsional/dukungan, tanpa consent baru",
+  "gate": "no NEW test failures vs baseline",
+  "baseline_tests": "6 failed files / 298 passed (docs/state/baseline-tests-PLAN-2026-12-20-002.txt)",
+  "after_tests": "6 failed files (IDENTICAL list) / 301 passed - no new failures; +3 new test files, 48 new tests pass",
+  "typecheck": "24 pre-existing tsc errors, none in changed files (box OOMs at default heap; use NODE_OPTIONS=--max-old-space-size=3072)",
+  "commit": "af7592e (local only, not pushed)",
   "tasks": {
     "T1": {
-      "status": "todo",
+      "status": "done_local",
       "title": "Migrasi 094: kolom device_platform/device_browser/device_model di customer_orders",
       "executor": "pi",
       "requires_approval": true
     },
     "T2": {
-      "status": "todo",
+      "status": "done_local",
       "title": "Helper klien device-signature.ts (client hints + fallback UA) dan tes parser",
       "executor": "pi",
       "requires_approval": false
     },
     "T3": {
-      "status": "todo",
+      "status": "done_local",
       "title": "Sanitiser server, kirim signature dari createOrder, simpan di kedua insert order, tampil di admin",
       "executor": "pi",
       "requires_approval": false
@@ -31,8 +36,8 @@
       "status": "todo",
       "title": "Release: branch + review, merge ke main, verifikasi migrasi 094 dan health di djiwatravel",
       "executor": "human",
-      "requires_approval": true
+      "requires_approval": true,
+      "note": "WAITING ON USER APPROVAL - push to main triggers autodeploy"
     }
-  },
-  "gate": "no NEW test failures vs baseline in docs/state (main carries ~5 pre-existing failing files)"
+  }
 }
