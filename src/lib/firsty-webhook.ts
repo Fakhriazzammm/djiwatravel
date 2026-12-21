@@ -47,6 +47,8 @@ export type FirstyWebhookEvent = {
   iccid: string | null;
   /** Our own id (provider_transaction_id): externalTransactionId on package events, externalProfileId otherwise. */
   externalId: string | null;
+  profileReference: string | null;
+  subscriptionReference: string | null;
 };
 
 const text = (value: unknown): string | null =>
@@ -73,6 +75,8 @@ export function normalizeFirstyEvent(body: unknown, webhookId: string): FirstyWe
     esimReference: text(data["esimReference"]),
     iccid: text(data["iccid"]),
     externalId: text(data["externalTransactionId"]) ?? text(data["externalProfileId"]),
+    profileReference: text(data["profileReference"]),
+    subscriptionReference: text(data["subscriptionReference"]),
   };
 }
 

@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db } from "@/db/client.server";
+import { isFirstySubscriptionEvent } from "@/lib/firsty-subscriptions";
+import { syncFirstySubscription } from "@/lib/firsty-subscriptions.server";
 import { isFirstyPackageEvent, isMissingTableError } from "@/lib/firsty-packages";
 import { syncFirstyPackages } from "@/lib/firsty-packages.server";
 import { refreshTravelOrderProvisioning } from "@/lib/esim-provisioning-refresh.server";
@@ -68,6 +70,14 @@ export async function receiveFirstyWebhook(request: Request): Promise<Response> 
     );
     if (seen.rows.length > 0) return json({ ok: true, duplicate: true });
 
+    if (isFirstySubscriptionEvent(event.type)) {
+      // Nudge only: re-read the subscription. Unknown ones (not started from Admin) are ignored with 200.
+      if (event.profileReference && event.subscriptionReference) {
+        await syncFirstySubscription(event.profileReference, event.subscriptionReference).catch((error: unknown) => {
+          if (!isMissingTableError(error)) throw error;
+        });
+      }
+    }
     const orderId = await findOrderId(event);
     // Our own id but no order yet: the event beat the order response. Answer 503 without recording
     // it, so Firsty retries after the order is stored.

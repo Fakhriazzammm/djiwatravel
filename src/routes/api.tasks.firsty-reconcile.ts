@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
 import { reconcileFirstyOrders } from "@/lib/firsty-packages.server";
+import { reconcileFirstySubscriptions } from "@/lib/firsty-subscriptions.server";
 
 /**
  * Scheduled Firsty reconciliation: re-reads open and stale Firsty orders (eSIM, packages, usage)
@@ -32,7 +33,8 @@ async function run(request: Request) {
 
   try {
     const report = await reconcileFirstyOrders();
-    return json({ ok: true, ...report });
+    const subscriptions = await reconcileFirstySubscriptions().catch(() => ({ checked: 0, failed: -1 }));
+    return json({ ok: true, ...report, subscriptions });
   } catch (error) {
     console.error("[firsty] reconcile task failed", {
       reason: error instanceof Error ? error.message.slice(0, 200) : "unknown",

@@ -25,6 +25,7 @@ import {
   StatusPill,
 } from "@/components/admin-shell";
 import { AdminEsimSharePanel } from "@/components/admin-esim-share-panel";
+import { AdminFirstySubscription } from "@/components/admin-firsty-subscription";
 import { AdminFirstyEsimActions } from "@/components/admin-firsty-esim-actions";
 import { AdminEsimQrPanel } from "@/components/admin-esim-qr-panel";
 
@@ -220,7 +221,10 @@ function AdminOrderDetail() {
                 </p>
               )}
               {order.provisioning.esimSupplier === "firsty" && (
-                <AdminFirstyEsimActions orderId={id} packages={order.firstyPackages} />
+                <>
+                  <AdminFirstyEsimActions orderId={id} packages={order.firstyPackages} />
+                  <AdminFirstySubscription orderId={id} />
+                </>
               )}
               {order.firstyPackages.length > 0 && (
                 <ul className="mt-3 divide-y text-[13px]">

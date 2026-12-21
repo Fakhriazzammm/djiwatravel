@@ -12,6 +12,7 @@ import { SUPPORT_WHATSAPP_URL } from "@/lib/support-contact";
 import { effectiveOrderStatus, ORDER_STATUS_LABEL } from "@/lib/esim-status";
 import { snapshotAgeLabel } from "@/lib/offline-travel-snapshot";
 import { TravelChecklist } from "@/components/travel-checklist";
+import { EsimSubscriptionNote } from "@/components/esim-subscription-note";
 import { TravelUsageCard } from "@/components/travel-usage-card";
 import { TravelSupportDialog } from "@/components/travel-support-dialog";
 import { EsimShareSheet } from "@/components/esim-share-sheet";
@@ -242,6 +243,8 @@ function Detail() {
       >
         {cardActions}
       </EsimDetailCard>
+
+      {isFirstyPackageId(o.packageId) && <EsimSubscriptionNote orderId={o.id} />}
 
       {isFirstyPackageId(o.packageId) && (status === "READY" || status === "INSTALLED") && usage.low && (
         <Link
