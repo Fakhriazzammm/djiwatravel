@@ -2,7 +2,7 @@ import logoUrl from "@/assets/logo.png";
 import { SocialShare } from "@/components/social-share";
 import { renderBrandCard } from "@/lib/share-card";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BackBar, Page, btnPrimary } from "@/components/shell";
 import { CustomerAuth } from "@/components/customer-auth";
 import {
@@ -112,6 +112,19 @@ function AffiliatePage() {
   const [terms, setTerms] = useState(false);
   const [editCode, setEditCode] = useState(false);
   const [newCode, setNewCode] = useState("");
+
+  // Keep commission figures fresh: poll while visible and refresh on tab focus.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") void router.invalidate();
+    };
+    const timer = window.setInterval(refresh, 30_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [router]);
   const [payoutOpen, setPayoutOpen] = useState(false);
   const [method, setMethod] = useState<"djiwa_pay" | "bank">("djiwa_pay");
   const [bank, setBank] = useState({ bankName: "", accountName: "", accountNumber: "" });
