@@ -96,68 +96,90 @@ export function HomeEsimPasses({
             <motion.article
               key={card.id}
               onClick={() => cards.length > 1 && !open && setOpen(true)}
-              initial={{ opacity: 0, y: 18, scale: 0.97 }}
+              initial={{ opacity: 0, y: 24, rotateX: -12 }}
               animate={{
                 opacity: 1,
                 y: 0,
-                scale: 1,
-                marginTop: index === 0 ? 0 : fanned ? 8 : -100,
+                rotateX: 0,
+                marginTop: index === 0 ? 0 : fanned ? 12 : -142,
               }}
-              transition={{ type: "spring", stiffness: 320, damping: 28, delay: index * 0.06 }}
+              transition={{ type: "spring", stiffness: 300, damping: 28, delay: index * 0.07 }}
               whileTap={{ scale: 0.985 }}
-              className={`relative block min-h-[150px] w-full overflow-hidden rounded-3xl bg-gradient-to-br p-3.5 text-left text-white shadow-[0_-4px_14px_rgb(0_0_0/0.18)] ${SKIN[card.kind]}`}
+              style={{ transformPerspective: 900 }}
+              className={`relative block h-[196px] w-full overflow-hidden rounded-[20px] bg-gradient-to-br p-4 text-left text-white shadow-[0_-6px_18px_rgb(0_0_0/0.22)] ring-1 ring-inset ring-white/25 ${SKIN[card.kind]}`}
             >
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute -right-10 -top-12 size-44 rounded-full bg-white/15 blur-2xl"
+                className="pointer-events-none absolute inset-0 bg-[linear-gradient(115deg,transparent_30%,rgb(255_255_255/0.22)_45%,transparent_60%)]"
               />
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 opacity-[0.12] [background:radial-gradient(circle_at_1px_1px,#fff_1px,transparent_0)_0_0/10px_10px]"
+                className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full border-[28px] border-white/10"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-4 -top-8 size-40 rounded-full border-[18px] border-white/10"
               />
               <motion.img
                 src={mascotArt(card.kind)}
                 alt=""
                 aria-hidden="true"
                 draggable={false}
-                animate={{ y: [0, -7, 0], rotate: [-4, 3, -4] }}
+                animate={{ y: [0, -5, 0], rotate: [-3, 3, -3] }}
                 transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                className="pointer-events-none absolute -bottom-2 -right-3 h-[112px] w-[124px] select-none object-contain drop-shadow-[0_10px_12px_rgb(0_0_0/0.35)]"
+                className="pointer-events-none absolute right-3 top-[58px] h-[84px] w-[92px] select-none object-contain drop-shadow-[0_8px_10px_rgb(0_0_0/0.35)]"
               />
-              <div className="relative flex items-center gap-2 pr-1">
-                <span className="grid size-7 place-items-center rounded-full bg-white/20 text-[15px] backdrop-blur">
-                  <span aria-hidden="true">{card.flag}</span>
+              <div className="relative flex h-7 items-center gap-2">
+                <span aria-hidden="true" className="text-[18px] leading-none">
+                  {card.flag}
                 </span>
-                <span className="min-w-0 truncate text-[14px] font-bold">{card.location}</span>
-                <span className="ml-auto shrink-0 rounded-full bg-black/20 px-2 py-0.5 text-[11px] font-semibold backdrop-blur">
+                <span className="min-w-0 truncate text-[13px] font-bold uppercase tracking-[0.08em]">
+                  {card.location}
+                </span>
+                <span className="ml-auto shrink-0 rounded-full bg-black/25 px-2.5 py-0.5 text-[11px] font-semibold">
                   {STATUS[card.kind]}
                   {card.timeLabel ? ` · ${card.timeLabel}` : ""}
                 </span>
               </div>
-              <div className="relative mt-2.5 pr-[112px]">
-                <b className="block text-[22px] font-extrabold leading-none tracking-tight tabular-nums">
-                  {card.headline}
-                </b>
-                <span className="mt-1 block truncate text-xs opacity-90">{card.caption}</span>
+              <div className="relative mt-3 flex items-center gap-2.5" aria-hidden="true">
+                <span className="relative grid h-[30px] w-[42px] place-items-center overflow-hidden rounded-md bg-gradient-to-br from-[#f6e3a1] to-[#c9a24a] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.2)]">
+                  <i className="absolute inset-x-0 top-1/2 h-px bg-black/25" />
+                  <i className="absolute inset-y-0 left-1/3 w-px bg-black/25" />
+                  <i className="absolute inset-y-0 left-2/3 w-px bg-black/25" />
+                  <i className="size-3 rounded-[3px] border border-black/30" />
+                </span>
+                <span className="text-[11px] font-bold uppercase tracking-[0.2em] opacity-80">
+                  eSIM
+                </span>
               </div>
-              {card.percent !== null && (
-                <div
-                  role="progressbar"
-                  aria-valuenow={card.percent}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label={`Sisa kuota eSIM ${card.location}`}
-                  className="relative mr-[112px] mt-2.5 h-1.5 overflow-hidden rounded-full bg-black/20"
-                >
-                  <motion.i
-                    className="block h-full rounded-full bg-white shadow-[0_0_8px_rgb(255_255_255/0.7)]"
-                    initial={{ width: 0 }}
-                    animate={{ width: `${card.percent}%` }}
-                    transition={{ duration: 0.9, ease: "easeOut", delay: 0.2 }}
-                  />
+              <div className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-3">
+                <div className="min-w-0">
+                  <b className="block text-[26px] font-extrabold leading-none tracking-[0.04em] tabular-nums [text-shadow:0_1px_0_rgb(0_0_0/0.25)]">
+                    {card.headline}
+                  </b>
+                  <span className="mt-1 block truncate text-[11px] font-medium uppercase tracking-[0.12em] opacity-85">
+                    {card.caption}
+                  </span>
+                  {card.percent !== null && (
+                    <div
+                      role="progressbar"
+                      aria-valuenow={card.percent}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label={`Sisa kuota eSIM ${card.location}`}
+                      className="mt-2 h-1 w-32 overflow-hidden rounded-full bg-black/25"
+                    >
+                      <motion.i
+                        className="block h-full rounded-full bg-white"
+                        initial={{ width: 0 }}
+                        animate={{ width: `${card.percent}%` }}
+                        transition={{ duration: 0.9, ease: "easeOut", delay: 0.2 }}
+                      />
+                    </div>
+                  )}
                 </div>
-              )}
-              <div className="relative mt-3">{action(card)}</div>
+                {action(card)}
+              </div>
             </motion.article>
           ))}
         </div>
