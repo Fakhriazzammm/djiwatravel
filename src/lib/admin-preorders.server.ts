@@ -13,6 +13,21 @@ import { createTripoWalletTopup } from "./triposim";
 import { provisionSettledTravelOrder } from "./mayar-provisioning.server";
 import { refreshTravelOrderProvisioning } from "./esim-provisioning-refresh.server";
 import { getBalanceSnapshot } from "./sellability.server";
+import { RESELLER_CONFIG } from "./reseller-config";
+
+/** Provider units are 1/10,000 USD at the fixed internal rate; Admin reads Rupiah. */
+const unitsToIdr = (units: number) => Math.round((units * RESELLER_CONFIG.usdToIdr) / 10_000);
+
+export type AdminPreorderActivity = {
+  id: string;
+  orderCode: string;
+  packageName: string;
+  provider: "esimaccess" | "triposim" | "iak" | "firsty";
+  amountIdr: number;
+  paidAt: string | null;
+  fulfilledAt: string | null;
+  providerOrderNo: string | null;
+};
 
 const actionSchema = z.object({
   orderId: z.string().uuid(),
@@ -35,13 +50,17 @@ export type AdminPreorderRow = {
   customerWhatsapp: string | null;
   providerOrderNo: string | null;
   providerCostUnits: number | null;
+  providerCostIdr: number | null;
   balanceUnits: number | null;
   shortfallUnits: number | null;
+  shortfallIdr: number | null;
+  /** A preorder only exists after settlement, which requires the exact order total. */
+  paidInFull: boolean;
 };
 
 export async function readAdminPreordersHandler() {
   await requireAdmin();
-  const [orders, balance, emailStats, deliveryStats] = await Promise.all([
+  const [orders, balance, emailStats, deliveryStats, recent] = await Promise.all([
     pool.query(
       `select o.id, o.public_order_code, o.status, o.preorder_status, o.total_amount,
               o.paid_at::text as paid_at, o.preorder_deadline_at::text as deadline_at,
@@ -74,6 +93,18 @@ export async function readAdminPreordersHandler() {
           group by 1`,
       )
       .catch(() => ({ rows: [] as Array<Record<string, unknown>> })),
+    pool.query(
+      `select o.id, o.public_order_code, o.total_amount, o.paid_at::text as paid_at,
+              o.updated_at::text as fulfilled_at, i.provider_package_code, i.package_name_snapshot,
+              p.provider_order_no
+         from public.customer_orders o
+         join public.customer_order_items i on i.order_id = o.id
+         left join public.esim_provisioning_orders p on p.order_id = o.id
+        where o.fulfillment_mode = 'preorder' and o.preorder_status = 'fulfilled'
+          and o.updated_at > now() - interval '14 days'
+        order by o.updated_at desc
+        limit 30`,
+    ),
   ]);
   const rawRows = orders.rows as Array<Record<string, unknown>>;
   const packageCodes = [
@@ -109,10 +140,25 @@ export async function readAdminPreordersHandler() {
       customerWhatsapp: row["customer_whatsapp"] ? String(row["customer_whatsapp"]) : null,
       providerOrderNo: row["provider_order_no"] ? String(row["provider_order_no"]) : null,
       providerCostUnits: cost,
+      providerCostIdr: cost === null ? null : unitsToIdr(cost),
       balanceUnits: balance.balanceUnits,
       shortfallUnits: shortfall,
+      shortfallIdr: shortfall === null ? null : unitsToIdr(shortfall),
+      paidInFull: Boolean(row["paid_at"]),
     };
   });
+  const activity: AdminPreorderActivity[] = (recent.rows as Array<Record<string, unknown>>).map(
+    (row) => ({
+      id: String(row["id"]),
+      orderCode: String(row["public_order_code"] ?? ""),
+      packageName: String(row["package_name_snapshot"] ?? row["provider_package_code"] ?? ""),
+      provider: providerForPackageCode(String(row["provider_package_code"] ?? "")),
+      amountIdr: Number(row["total_amount"] ?? 0),
+      paidAt: row["paid_at"] ? String(row["paid_at"]) : null,
+      fulfilledAt: row["fulfilled_at"] ? String(row["fulfilled_at"]) : null,
+      providerOrderNo: row["provider_order_no"] ? String(row["provider_order_no"]) : null,
+    }),
+  );
   const undeliveredEmailCount = (emailStats.rows as Array<{ count?: number }>).reduce(
     (sum, row) => sum + Number(row.count ?? 0),
     0,
@@ -129,15 +175,21 @@ export async function readAdminPreordersHandler() {
     : automaticCosts.reduce<number>((sum, cost) => sum + Number(cost), 0);
   return {
     rows,
+    activity,
     queueSummary: {
       count: rows.filter((row) => row.preorderStatus !== "refund_review" && !row.providerOrderNo)
         .length,
       reviewCount: rows.filter((row) => row.preorderStatus === "refund_review").length,
       providerCostUnits: automaticCost,
+      providerCostIdr: automaticCost === null ? null : unitsToIdr(automaticCost),
       shortfallUnits:
         automaticCost === null || balance.balanceUnits === null
           ? null
           : Math.max(0, automaticCost - balance.balanceUnits),
+      shortfallIdr:
+        automaticCost === null || balance.balanceUnits === null
+          ? null
+          : unitsToIdr(Math.max(0, automaticCost - balance.balanceUnits)),
     },
     providerLabel: PROVIDER_LABEL[activeEsimProvider()],
     canTopUp: activeEsimProvider() === "triposim",
@@ -145,6 +197,7 @@ export async function readAdminPreordersHandler() {
       known: balance.balanceUnits !== null,
       units: balance.balanceUnits,
       usd: balance.balanceUnits === null ? null : balance.balanceUnits / 10_000,
+      idr: balance.balanceUnits === null ? null : unitsToIdr(balance.balanceUnits),
       capturedAt:
         balance.capturedAtMs === null ? null : new Date(balance.capturedAtMs).toISOString(),
       source: balance.source,

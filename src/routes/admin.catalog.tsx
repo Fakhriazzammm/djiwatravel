@@ -30,7 +30,9 @@ import { FixedLayer } from "@/components/motion-primitives";
 import { useTypingPlaceholder } from "@/hooks/use-typing-placeholder";
 import { formatAdminDateTime } from "@/lib/admin-display";
 import { BYTES_PER_GB, BYTES_PER_MB, isUnlimitedVolume } from "@/lib/data-allowance";
+import { AdminFirstyPanel } from "@/components/admin-firsty-panel";
 import { readAdminCatalogPage } from "@/lib/admin-catalog.fn";
+import { readAdminFirstyOps } from "@/lib/admin-preorders.fn";
 import { validatePriceRuleInput } from "@/lib/price-rules";
 import {
   applyCataloguePricing,
@@ -58,16 +60,21 @@ export const Route = createFileRoute("/admin/catalog")({
   head: () => ({ meta: [{ name: "robots", content: "noindex" }] }),
   validateSearch: searchSchema,
   loaderDeps: ({ search }) => search,
-  loader: ({ deps }) =>
-    readAdminCatalogPage({
-      data: {
-        page: deps.page,
-        pageSize: deps.pageSize,
-        filter: { q: deps.q, status: deps.status },
-        sortKey: deps.sortKey,
-        sortDir: deps.sortDir,
-      },
-    }),
+  loader: async ({ deps }) => {
+    const [page, firsty] = await Promise.all([
+      readAdminCatalogPage({
+        data: {
+          page: deps.page,
+          pageSize: deps.pageSize,
+          filter: { q: deps.q, status: deps.status },
+          sortKey: deps.sortKey,
+          sortDir: deps.sortDir,
+        },
+      }),
+      readAdminFirstyOps(),
+    ]);
+    return { ...page, firsty };
+  },
   component: AdminCatalogPage,
   pendingComponent: () => <AdminPendingScreen title="Katalog & Pricing" label="Memuat katalog…" />,
   errorComponent: () => (
@@ -328,6 +335,7 @@ function AdminCatalogPage() {
   return (
     <AdminShell title="Katalog & Pricing" subtitle="Monitor katalog provider, saldo, dan profit">
       <div className={`space-y-2 ${editorOpen ? "pb-72" : ""}`}>
+        <AdminFirstyPanel ops={data.firsty} />
         <AdminStatStrip
           columns={3}
           items={[

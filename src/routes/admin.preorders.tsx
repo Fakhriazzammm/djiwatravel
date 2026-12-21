@@ -11,7 +11,9 @@ import {
 } from "@/components/admin-shell";
 import { requireAdmin } from "@/lib/admin-guard";
 import { formatAdminDateTime, humanizeAdminStatus } from "@/lib/admin-display";
+import { AdminFirstyPanel } from "@/components/admin-firsty-panel";
 import {
+  readAdminFirstyOps,
   readAdminPreorders,
   runAdminPreorderAction,
   startAdminWalletTopUp,
@@ -20,13 +22,15 @@ import {
 export const Route = createFileRoute("/admin/preorders")({
   beforeLoad: () => requireAdmin(),
   head: () => ({ meta: [{ name: "robots", content: "noindex" }] }),
-  loader: () => readAdminPreorders(),
+  loader: async () => {
+    const [preorders, firsty] = await Promise.all([readAdminPreorders(), readAdminFirstyOps()]);
+    return { ...preorders, firsty };
+  },
   component: AdminPreorders,
 });
 
-const usd = (units: number | null) =>
-  units === null ? "Belum diketahui" : `US$${(units / 10_000).toFixed(2)}`;
 const idr = (amount: number) => `Rp${Math.round(amount).toLocaleString("id-ID")}`;
+const rupiah = (amount: number | null) => (amount === null ? "Belum diketahui" : idr(amount));
 
 function AdminPreorders() {
   const data = Route.useLoaderData();
@@ -142,12 +146,13 @@ function AdminPreorders() {
               </button>
             </div>
           ) : null}
+          <AdminFirstyPanel ops={data.firsty} />
           <AdminStatStrip
             className="mt-3"
             items={[
               {
                 label: "Saldo tersedia",
-                value: usd(data.balance.units),
+                value: rupiah(data.balance.idr),
                 detail: data.balance.capturedAt
                   ? formatAdminDateTime(data.balance.capturedAt)
                   : "Pembacaan gagal",
@@ -155,8 +160,8 @@ function AdminPreorders() {
               },
               {
                 label: "Kebutuhan antrean otomatis",
-                value: usd(data.queueSummary.providerCostUnits),
-                detail: `Kekurangan untuk seluruh antrean: ${usd(data.queueSummary.shortfallUnits)}`,
+                value: rupiah(data.queueSummary.providerCostIdr),
+                detail: `Kekurangan untuk seluruh antrean: ${rupiah(data.queueSummary.shortfallIdr)}`,
                 tone: data.queueSummary.shortfallUnits ? "warn" : "neutral",
               },
               {
@@ -256,15 +261,20 @@ function AdminPreorders() {
                     <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs sm:grid-cols-4">
                       <div>
                         <p className="text-muted-foreground">Pembayaran customer</p>
-                        <p className="mt-0.5 font-semibold">{idr(row.amountIdr)}</p>
+                        <p className="mt-0.5 font-semibold">
+                          {idr(row.amountIdr)}{" "}
+                          <span className={row.paidInFull ? "text-[#0b7a3b]" : "text-destructive"}>
+                            {row.paidInFull ? "Lunas" : "Belum lunas"}
+                          </span>
+                        </p>
                       </div>
                       <div>
                         <p className="text-muted-foreground">Estimasi biaya provider</p>
-                        <p className="mt-0.5 font-semibold">{usd(row.providerCostUnits)}</p>
+                        <p className="mt-0.5 font-semibold">{rupiah(row.providerCostIdr)}</p>
                       </div>
                       <div>
                         <p className="text-muted-foreground">Kekurangan saldo</p>
-                        <p className="mt-0.5 font-semibold">{usd(row.shortfallUnits)}</p>
+                        <p className="mt-0.5 font-semibold">{rupiah(row.shortfallIdr)}</p>
                       </div>
                       <div>
                         <p className="text-muted-foreground">Tenggat preorder</p>
@@ -324,6 +334,37 @@ function AdminPreorders() {
                 );
               })}
             </div>
+          )}
+        </AdminSurface>
+
+        <AdminSurface className="p-4">
+          <SectionHeading
+            title="Aktivitas selesai (14 hari)"
+            detail="Preorder yang sudah dibeli dari provider dan diterbitkan ke pelanggan."
+          />
+          {!data.activity.length ? (
+            <p className="mt-3 text-xs text-muted-foreground">Belum ada preorder selesai.</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-border/60">
+              {data.activity.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <Link to={`/admin/orders/${item.id}` as never} className="font-semibold">
+                      {item.orderCode}
+                    </Link>
+                    <span className="ml-2">{item.packageName}</span>{" "}
+                    <ProviderPill provider={item.provider} />
+                  </div>
+                  <span className="text-muted-foreground">
+                    {idr(item.amountIdr)} · dibayar {formatAdminDateTime(item.paidAt)} · selesai{" "}
+                    {formatAdminDateTime(item.fulfilledAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
         </AdminSurface>
       </div>

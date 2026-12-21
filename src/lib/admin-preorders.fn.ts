@@ -24,3 +24,8 @@ export const runAdminPreorderAction =createServerFn({ method: "POST" })
     const { runAdminPreorderActionHandler } = await import("./admin-preorders.server");
     return runAdminPreorderActionHandler({ data });
   });
+
+export const readAdminFirstyOps = createServerFn({ method: "GET" }).handler(async () => {
+  const { readAdminFirstyOpsHandler } = await import("./admin-firsty.server");
+  return readAdminFirstyOpsHandler();
+});
