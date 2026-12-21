@@ -233,6 +233,7 @@ export const customerOrders = pgTable(
     paymentReference: text("payment_reference"),
     paidAt: timestamp("paid_at", { withTimezone: true, mode: "string" }),
     idempotencyKey: text("idempotency_key").notNull(),
+    topupForOrderId: uuid("topup_for_order_id"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
       .defaultNow()
       .notNull(),

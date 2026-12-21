@@ -283,6 +283,11 @@ const TAG_BADGE: Record<RowTag, { label: string; className: string }> = {
   biggest: { label: "🚀 Kuota terbesar", className: "bg-violet-100 text-violet-700" },
 };
 
+function perGbLabel(pkg: ViewPackage): string {
+  if (pkg.unlimited || pkg.volumeBytes <= 0) return "";
+  return `≈ ${rupiah(Math.round(pkg.priceIdr / (pkg.volumeBytes / 1024 ** 3)))}/GB`;
+}
+
 /** One package: big quota left, kind and validity in the middle, price and price per day right. */
 function PlanRow({
   pkg,
@@ -291,6 +296,7 @@ function PlanRow({
   tag,
   note,
   showCoverage,
+  bonusDays,
   onSelect,
 }: {
   pkg: ViewPackage;
@@ -299,6 +305,8 @@ function PlanRow({
   tag: PackageTag;
   note: string | null;
   showCoverage: boolean;
+  /** Validity every package shares, shown as a bonus instead of a duration to pick. */
+  bonusDays: number | null;
   onSelect: () => void;
 }) {
   const { amount, unit } = splitData(shortData(pkg));
@@ -338,7 +346,7 @@ function PlanRow({
             )}
           </span>
           <span className="mt-0.5 block truncate text-[11.5px] text-muted-foreground">
-            {pkg.durationDays} hari
+            {bonusDays ? `🎁 Bonus aktif ${bonusDays} hari` : `${pkg.durationDays} hari`}
             {isDailyQuota(pkg) ? " · tiap hari" : ""}
             {note ? ` · ${note}` : ""}
           </span>
@@ -346,7 +354,11 @@ function PlanRow({
         <span className="shrink-0 text-right">
           <b className="block text-[14.5px] font-bold tracking-tight">{rupiah(pkg.priceIdr)}</b>
           <span className="text-[10.5px] text-muted-foreground">
-            {Number.isFinite(perDay) ? `≈ ${rupiah(Math.round(perDay))}/hari` : ""}
+            {bonusDays
+              ? perGbLabel(pkg)
+              : Number.isFinite(perDay)
+                ? `≈ ${rupiah(Math.round(perDay))}/hari`
+                : ""}
           </span>
         </span>
         <span
@@ -461,7 +473,7 @@ function Destination() {
     network,
     stale,
     stockPending,
-    daySlider,
+    daySlider: daySliderConfig,
     priceCurrent,
     syncedAt,
   } = Route.useLoaderData();
@@ -495,6 +507,13 @@ function Destination() {
     ? []
     : byAvailability.filter((pkg) => isMultiCountry(pkg) && (isBuyable(pkg) || stockPending));
 
+  // Firsty sells every package with the same long validity: that is a bonus to market, not a
+  // choice, so the trip-length slider and duration tabs give way to one banner.
+  const uniformDays =
+    livePool.length > 0 && livePool.every((pkg) => pkg.durationDays === livePool[0]!.durationDays)
+      ? livePool[0]!.durationDays
+      : null;
+  const daySlider = daySliderConfig && uniformDays === null;
   const maxDays = sliderMaxDays(livePool);
   const seller = picks.find((pick) => pick.tag === "best_seller") ?? picks[0];
   const [chosenDays, setChosenDays] = useState<number | null>(null);
@@ -568,6 +587,7 @@ function Destination() {
       tag={tagOf(pkg)}
       note={daySlider && index === 0 && match.fit[0] === pkg ? "paling pas" : null}
       showCoverage={coverage}
+      bonusDays={uniformDays}
       onSelect={() => choose(pkg)}
     />
   );
@@ -713,6 +733,21 @@ function Destination() {
                     </>
                   )}
                 </p>
+              </div>
+            ) : uniformDays ? (
+              <div className="flex items-center gap-3 rounded-2xl bg-[linear-gradient(135deg,#fff4f2,#fdeccb)] px-3.5 py-3 shadow-[0_1px_3px_rgb(0_0_0/0.06)]">
+                <span className="text-[26px]" aria-hidden="true">
+                  🎁
+                </span>
+                <div className="min-w-0">
+                  <h2 id="trip-length" className="text-[14px] font-bold leading-tight">
+                    Bonus: aktif {uniformDays} hari
+                  </h2>
+                  <p className="text-[11.5px] leading-snug text-muted-foreground">
+                    Semua paket berlaku {uniformDays} hari. Kuota tidak hangus sebelum waktunya,
+                    pakai kapan saja.
+                  </p>
+                </div>
               </div>
             ) : (
               <>

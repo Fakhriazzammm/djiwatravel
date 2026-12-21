@@ -1,3 +1,4 @@
+import { validityLabel } from "@/lib/package-view";
 import { AffiliateShareButton } from "@/components/affiliate-share-button";
 import { ChevronRight } from "lucide-react";
 import { Link } from "@tanstack/react-router";
@@ -179,7 +180,7 @@ export function EsimQuickBuyPanel({
                       {packageDataLabel(pick.pkg).replace(/ data$/, "")}
                     </span>
                     <span className="mt-1 block text-[12px] text-muted-foreground">
-                      {pick.pkg.durationDays} hari
+                      {validityLabel(pick.pkg.durationDays)}
                     </span>
                     <span className="mt-1.5 block text-[15px] font-extrabold tabular-nums leading-tight">
                       {rupiah(pick.pkg.priceIdr)}
@@ -204,7 +205,7 @@ export function EsimQuickBuyPanel({
                     <span className="mr-1.5">
                       <StockPill pkg={pkg} />
                     </span>
-                    {packageDataLabel(pkg)} · {pkg.durationDays} hari
+                    {packageDataLabel(pkg)} · {validityLabel(pkg.durationDays)}
                   </span>
                   <span className="shrink-0 font-bold tabular-nums">{rupiah(pkg.priceIdr)}</span>
                 </button>

@@ -60,6 +60,8 @@ export const Route = createFileRoute("/my-esim/$id")({
   component: Detail,
 });
 
+const isFirstyPackageId = (id: string) => id.trim().startsWith("firsty:");
+
 function Detail() {
   const homeConfig = useHomeEsimConfig();
   const { id } = Route.useParams();
@@ -231,6 +233,18 @@ function Detail() {
       >
         {cardActions}
       </EsimDetailCard>
+
+      {isFirstyPackageId(o.packageId) && (status === "READY" || status === "INSTALLED") && usage.low && (
+        <Link
+          to="/checkout/$id"
+          params={{ id: o.packageId }}
+          search={{ topup: o.id }}
+          className={statusPrimary}
+          data-testid="esim-topup"
+        >
+          Tambah data
+        </Link>
+      )}
 
       {claimedLink && status === "READY" && <OwnerShareNotice link={claimedLink} />}
 

@@ -194,12 +194,19 @@ function AdminCatalogPage() {
     const timer = setTimeout(async () => {
       try {
         const result = await previewCataloguePricing({
-          data: { selection: selectionPayload(), markup: markupInput, scopeTarget: "auto" } as never,
+          data: {
+            selection: selectionPayload(),
+            markup: markupInput,
+            scopeTarget: "auto",
+          } as never,
         });
         if (!cancelled) setPreview(result);
       } catch (error) {
         if (!cancelled)
-          setNotice({ tone: "danger", text: error instanceof Error ? error.message : "Preview gagal." });
+          setNotice({
+            tone: "danger",
+            text: error instanceof Error ? error.message : "Preview gagal.",
+          });
       } finally {
         if (!cancelled) setPreviewing(false);
       }
@@ -349,7 +356,9 @@ function AdminCatalogPage() {
     <AdminShell title="Katalog & Pricing" subtitle="Monitor katalog provider, saldo, dan profit">
       <div className={`space-y-2 ${editorOpen ? "pb-72" : ""}`}>
         <div className="h-[3px]" aria-hidden={!working}>
-          {working ? <div className="admin-progress" role="progressbar" aria-label="Memproses" /> : null}
+          {working ? (
+            <div className="admin-progress" role="progressbar" aria-label="Memproses" />
+          ) : null}
         </div>
         <AdminStatStrip
           columns={firstyOps ? 4 : 3}
@@ -501,8 +510,8 @@ function AdminCatalogPage() {
             {meta.stale ? "Stale" : "Live"}
           </StatusPill>
           <span>
-            Sinkron {meta.syncedAt ? formatAdminDateTime(meta.syncedAt) : "—"} · hal.{" "}
-            {slice.page}/{slice.pageCount}
+            Sinkron {meta.syncedAt ? formatAdminDateTime(meta.syncedAt) : "—"} · hal. {slice.page}/
+            {slice.pageCount}
           </span>
           {balance.state !== "ok" && (
             <span className="font-semibold text-[#9a6100]">
@@ -523,7 +532,8 @@ function AdminCatalogPage() {
             <ul className="mt-1 list-disc pl-4 text-[12px]">
               {shortageAlerts.slice(0, 5).map((alert) => (
                 <li key={alert.id}>
-                  {alert.label} · {alert.attempts}x · terakhir {formatAdminDateTime(alert.lastSeenAt)}
+                  {alert.label} · {alert.attempts}x · terakhir{" "}
+                  {formatAdminDateTime(alert.lastSeenAt)}
                 </li>
               ))}
             </ul>
@@ -686,7 +696,10 @@ function AdminCatalogPage() {
                       </p>
                     </td>
                     <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">
-                      {dataLabel(row.volumeBytes)} · {row.durationDays} hr
+                      {dataLabel(row.volumeBytes)} ·{" "}
+                      {row.durationDays >= 180
+                        ? `🎁 ${row.durationDays} hr`
+                        : `${row.durationDays} hr`}
                     </td>
                     <td className="px-2 py-1.5 text-right tabular-nums">
                       {idr(row.providerCostIdr)}
@@ -812,7 +825,10 @@ function AdminCatalogPage() {
                   >
                     <p className="truncate text-[13px] font-semibold">{row.name}</p>
                     <p className="truncate text-[11px] text-muted-foreground">
-                      {row.packageCode} · {dataLabel(row.volumeBytes)} · {row.durationDays} hari
+                      {row.packageCode} · {dataLabel(row.volumeBytes)} ·{" "}
+                      {row.durationDays >= 180
+                        ? `🎁 bonus ${row.durationDays} hari`
+                        : `${row.durationDays} hari`}
                     </p>
                   </button>
                   {inline?.packageCode === row.packageCode ? (
@@ -1044,7 +1060,9 @@ function AdminCatalogPage() {
               aria-label="Ubah profit"
               className="pointer-events-auto w-full max-w-xl space-y-2.5 rounded-2xl border border-border bg-surface p-3 shadow-[0_8px_32px_rgba(0,0,0,0.18)]"
             >
-              {busy || previewing ? <div className="admin-progress" role="progressbar" aria-label="Memproses" /> : null}
+              {busy || previewing ? (
+                <div className="admin-progress" role="progressbar" aria-label="Memproses" />
+              ) : null}
               <div className="flex items-center justify-between gap-2">
                 <p className="min-w-0 truncate text-[13px] font-semibold">
                   {editing ? editing.packageCode : `${selectionCount} paket dipilih`}
@@ -1113,7 +1131,8 @@ function AdminCatalogPage() {
                 <p className="text-[11.5px] text-destructive">{markupProblems.join(" ")}</p>
               ) : !touched ? (
                 <p className="text-[11.5px] text-muted-foreground">
-                  Isi profit persen atau pilih salah satu angka di atas. Dampaknya langsung dihitung.
+                  Isi profit persen atau pilih salah satu angka di atas. Dampaknya langsung
+                  dihitung.
                 </p>
               ) : previewing ? (
                 <p className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
@@ -1185,7 +1204,8 @@ function AdminCatalogPage() {
               >
                 {busy ? (
                   <span className="inline-flex items-center justify-center gap-2">
-                    <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" /> Menyimpan…
+                    <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />{" "}
+                    Menyimpan…
                   </span>
                 ) : (
                   `Terapkan ke ${selectionCount.toLocaleString("id-ID")} paket`

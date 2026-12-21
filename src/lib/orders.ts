@@ -272,6 +272,7 @@ type PendingOrder = {
   method: NewCheckoutPaymentMethod;
   guestCheckout: boolean;
   preorderRequested: boolean;
+  topupForOrderId?: string;
   idempotencyKey: string;
   accessToken?: string;
   createdAt: number;
@@ -308,6 +309,7 @@ export async function createOrder(
     method: NewCheckoutPaymentMethod;
     guestCheckout?: boolean;
     preorderRequested?: boolean;
+    topupForOrderId?: string;
   },
 ): Promise<Order> {
   let pending: PendingOrder | undefined;
@@ -326,7 +328,8 @@ export async function createOrder(
     pending.whatsapp === o.whatsapp &&
     pending.method === o.method &&
     pending.guestCheckout === (o.guestCheckout ?? false) &&
-    pending.preorderRequested === (o.preorderRequested ?? false)
+    pending.preorderRequested === (o.preorderRequested ?? false) &&
+    pending.topupForOrderId === o.topupForOrderId
       ? pending
       : undefined;
   const idempotencyKey = matchingPending?.idempotencyKey ?? crypto.randomUUID();
@@ -344,6 +347,7 @@ export async function createOrder(
     method: o.method,
     guestCheckout,
     preorderRequested: o.preorderRequested ?? false,
+    ...(o.topupForOrderId ? { topupForOrderId: o.topupForOrderId } : {}),
     idempotencyKey,
     ...(accessToken ? { accessToken } : {}),
     createdAt: Date.now(),
@@ -376,6 +380,7 @@ export async function createOrder(
           paymentMethod: o.method,
           idempotencyKey,
           preorderRequested: o.preorderRequested ?? false,
+          ...(o.topupForOrderId ? { topupForOrderId: o.topupForOrderId } : {}),
           deviceSignature,
         },
       });

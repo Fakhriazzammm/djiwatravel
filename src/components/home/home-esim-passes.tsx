@@ -2,7 +2,7 @@ import { ChevronRight } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { motion, MotionConfig } from "motion/react";
 import { useState } from "react";
-import { orderStatusArt } from "@/lib/destination-art";
+import { mascotArt } from "@/lib/destination-art";
 import { EsimTargetLink } from "@/components/esim-target-link";
 import {
   buildEsimWalletCards,
@@ -108,22 +108,22 @@ export function HomeEsimPasses({
               className={`relative block min-h-[112px] w-full overflow-hidden rounded-2xl bg-gradient-to-br p-3 text-left text-white shadow-[0_-4px_14px_rgb(0_0_0/0.18)] ${SKIN[card.kind]}`}
             >
               <motion.img
-                src={orderStatusArt(card.status)}
+                src={mascotArt(card.kind)}
                 alt=""
                 aria-hidden="true"
                 draggable={false}
-                animate={{ y: [0, -5, 0], rotate: [-4, 2, -4] }}
-                transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
-                className="pointer-events-none absolute -right-2 top-5 size-[84px] select-none opacity-90 drop-shadow-[0_6px_10px_rgb(0_0_0/0.25)]"
+                animate={{ y: [0, -6, 0], rotate: [-3, 3, -3] }}
+                transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+                className="pointer-events-none absolute -right-1 top-1/2 h-[84px] w-[92px] -translate-y-1/2 select-none object-contain drop-shadow-[0_8px_10px_rgb(0_0_0/0.3)]"
               />
               <span
                 aria-hidden="true"
                 className="pointer-events-none absolute -left-8 -top-10 size-28 rounded-full bg-white/10 blur-xl"
               />
-              <div className="flex h-6 items-center gap-2 text-[14px] font-bold">
+              <div className="flex h-6 items-center gap-2 pr-[84px] text-[14px] font-bold">
                 <span aria-hidden="true">{card.flag}</span>
                 <span className="truncate">{card.location}</span>
-                <span className="ml-auto shrink-0 text-xs font-semibold opacity-90">
+                <span className="ml-auto min-w-0 truncate text-xs font-semibold opacity-90">
                   {STATUS[card.kind]}
                   {card.timeLabel ? ` · ${card.timeLabel}` : ""}
                 </span>
@@ -135,7 +135,7 @@ export function HomeEsimPasses({
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-label={`Sisa kuota eSIM ${card.location}`}
-                  className="relative mt-3.5 h-[5px] overflow-hidden rounded-full bg-white/30"
+                  className="relative mr-[84px] mt-3.5 h-[5px] overflow-hidden rounded-full bg-white/30"
                 >
                   <motion.i
                     className="block h-full rounded-full bg-white"
@@ -146,7 +146,7 @@ export function HomeEsimPasses({
                 </div>
               )}
               <div
-                className={`flex items-center justify-between gap-2 text-xs ${card.percent === null ? "mt-4" : "mt-1.5"}`}
+                className={`flex items-center justify-between gap-2 pr-[84px] text-xs ${card.percent === null ? "mt-4" : "mt-1.5"}`}
               >
                 <span className="min-w-0 truncate">
                   <b className="text-[14px] font-bold tabular-nums">{card.headline}</b>{" "}

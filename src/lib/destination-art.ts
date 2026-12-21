@@ -80,3 +80,16 @@ const ORDER_STATUS_ART: Record<OrderStatus, string> = {
 export function orderStatusArt(status: OrderStatus): string {
   return ORDER_STATUS_ART[status];
 }
+
+const MASCOT_ART: Record<string, string> = {
+  ready: "/assets/esim/mascot-ready-v1.png",
+  pending: "/assets/esim/mascot-processing-v1.png",
+  active: "/assets/esim/mascot-active-v1.png",
+  low: "/assets/esim/mascot-low-v1.png",
+  expired: "/assets/esim/mascot-expired-v1.png",
+};
+
+/** The Djiwa mascot acting out an eSIM state (ready, pending, active, low, expired). */
+export function mascotArt(kind: string): string | undefined {
+  return MASCOT_ART[kind];
+}

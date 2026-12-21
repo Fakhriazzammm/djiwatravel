@@ -1,3 +1,4 @@
+import { validityLabel } from "@/lib/package-view";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
@@ -100,7 +101,7 @@ export function EsimPackagePicker({
                     )}
                   </span>
                   <span className="block text-[12px] text-muted-foreground">
-                    {pkg.durationDays} hari
+                    {validityLabel(pkg.durationDays)}
                     {!pkg.sellable
                       ? pkg.preorderAvailable
                         ? " · Pre-order"

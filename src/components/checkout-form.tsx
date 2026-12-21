@@ -1,3 +1,4 @@
+import { validityLabel } from "@/lib/package-view";
 import { QrCode, WalletCards, Check } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
@@ -71,7 +72,8 @@ export function CheckoutForm({
   pkg,
   djiwaPayEnabled,
   variant = "page",
-}: CheckoutFormData & { variant?: "page" | "sheet" }) {
+  topupForOrderId,
+}: CheckoutFormData & { variant?: "page" | "sheet"; topupForOrderId?: string }) {
   const price = pkg.priceIdr;
   const nav = useNavigate();
   const [email, setEmail] = useState("");
@@ -165,6 +167,7 @@ export function CheckoutForm({
         method,
         guestCheckout: !user,
         preorderRequested: Boolean(pkg.preorderAvailable && !pkg.sellable),
+        ...(topupForOrderId && user ? { topupForOrderId } : {}),
       });
       trackOrderStart(`/plan/${pkg.packageCode}`, o.id);
       // Go straight to the payment page: leaving the customer on the order screen when a
@@ -215,7 +218,10 @@ export function CheckoutForm({
           <p className="text-xs font-medium text-muted-foreground">Paket internet</p>
           <p className="font-semibold">{packageDestinationLabel(pkg)}</p>
           <p className="text-sm text-muted-foreground">
-            {packageDataLabel(pkg)} · {pkg.durationDays} hari masa aktif
+            {packageDataLabel(pkg)} ·{" "}
+            {pkg.durationDays >= 180
+              ? validityLabel(pkg.durationDays)
+              : `${pkg.durationDays} hari masa aktif`}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">Cakupan: {packageCoverageLabel(pkg)}</p>
         </div>

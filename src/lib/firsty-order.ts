@@ -114,3 +114,25 @@ export function firstyEsimToProfileRecord(esim: FirstyEsim): Record<string, unkn
     ...(used !== null ? { orderUsage: used } : {}),
   };
 }
+
+/**
+ * Puts one more package on an eSIM the customer already has (top-up). The Djiwa transaction id is
+ * the idempotency key and the package's externalTransactionId, so a retry returns the first answer.
+ */
+export async function placeFirstyTopup(input: {
+  transactionId: string;
+  orderNo: string;
+  packageCode: string;
+}): Promise<{ packageReference: string | null }> {
+  const refs = parseFirstyOrderNo(input.orderNo);
+  if (!refs) throw new Error("firsty_topup_bad_order_no");
+  const body = await firstyPost<{ data?: { packageReference?: string } }>(
+    `/profiles/${encodeURIComponent(refs.profileReference)}/esims/${encodeURIComponent(refs.esimReference)}/packages`,
+    {
+      planReference: firstyPlanReference(input.packageCode),
+      externalTransactionId: input.transactionId,
+    },
+    input.transactionId,
+  );
+  return { packageReference: body.data?.packageReference ?? null };
+}

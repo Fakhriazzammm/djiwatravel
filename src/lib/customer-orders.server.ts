@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -15,6 +15,7 @@ import {
   isCustomerProfileComplete,
   type CustomerProfileGender,
 } from "./customer-profile";
+import { isFirstyPackageCode } from "./firsty-catalog";
 import { loadLiveResellerPackage } from "./esim-access-catalog";
 import { getResellerCatalog } from "./reseller-catalog-cache";
 import { resolveOrderFulfillment } from "./sellability.server";
@@ -27,6 +28,8 @@ export const createAuthenticatedOrderSchema = z.object({
   paymentMethod: z.enum(AUTH_PAYMENT_METHODS),
   idempotencyKey: z.string().uuid(),
   preorderRequested: z.boolean().optional().default(false),
+  /** Firsty top-up: the member's own order whose eSIM receives the package. */
+  topupForOrderId: z.string().uuid().optional(),
   deviceSignature: z.unknown().optional(),
 });
 
@@ -123,6 +126,18 @@ export async function createAuthenticatedOrderDraftHandler({
   if (fulfillmentMode === "preorder" && data.paymentMethod !== "qris")
     throw new Error("Pre-order wajib dibayar penuh lewat QRIS.");
 
+  if (data.topupForOrderId) {
+    if (fulfillmentMode === "preorder") throw new Error("Tambah data tidak tersedia untuk pre-order.");
+    if (!isFirstyPackageCode(pkg.packageCode)) throw new Error("Tambah data hanya untuk eSIM Firsty.");
+    const origin = await db.execute(sql`
+      select p.provider_order_no from public.customer_orders o
+      join public.esim_provisioning_orders p on p.order_id = o.id
+      where o.id = ${data.topupForOrderId}::uuid and o.customer_auth_subject = ${user.id}
+        and o.topup_for_order_id is null and p.provider = 'firsty' and p.status = 'READY'
+        and p.provider_order_no is not null limit 1`);
+    if (origin.rows.length === 0) throw new Error("eSIM asal tidak ditemukan atau belum siap.");
+  }
+
   const price = pkg.sellingPrice;
   const id = randomUUID();
   const publicOrderCode = randomBytes(12).toString("hex").toUpperCase();
@@ -139,6 +154,7 @@ export async function createAuthenticatedOrderDraftHandler({
       markupAmount: String(price.markupIdr),
       totalAmount: String(price.sellingPriceIdr),
       idempotencyKey: data.idempotencyKey,
+      ...(data.topupForOrderId ? { topupForOrderId: data.topupForOrderId } : {}),
       // Ownership is set at creation and never left null.
       customerAuthSubject: user.id,
       customerAuthLinkedAt: new Date().toISOString(),

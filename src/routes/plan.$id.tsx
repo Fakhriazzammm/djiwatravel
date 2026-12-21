@@ -1,3 +1,4 @@
+import { validityLabel } from "@/lib/package-view";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { Page, BackBar } from "@/components/shell";
 import { getDest } from "@/lib/catalog";
@@ -96,7 +97,8 @@ function Plan() {
           {packageDestinationLabel(plan)}
         </h1>
         <p className="mt-3 text-[15px] leading-7 text-muted-foreground">
-          Paket eSIM untuk {packageCoverageLabel(plan)} dengan {plan.durationDays} hari masa aktif.
+          Paket eSIM untuk {packageCoverageLabel(plan)} dengan masa aktif {plan.durationDays} hari
+          {plan.durationDays >= 180 ? " (bonus dari Djiwa)" : ""}.
         </p>
         <dl className="mt-4 divide-y divide-border/70 overflow-hidden rounded-2xl bg-surface px-4">
           <div className="flex min-h-12 items-center justify-between gap-3 py-3">
@@ -105,7 +107,7 @@ function Plan() {
           </div>
           <div className="flex min-h-12 items-center justify-between gap-3 py-3">
             <dt className="text-xs text-muted-foreground">Masa aktif</dt>
-            <dd className="text-right text-sm font-semibold">{plan.durationDays} hari</dd>
+            <dd className="text-right text-sm font-semibold">{validityLabel(plan.durationDays)}</dd>
           </div>
           <div className="flex min-h-12 items-center justify-between gap-3 py-3">
             <dt className="text-xs text-muted-foreground">Kompatibilitas</dt>

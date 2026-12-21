@@ -6,18 +6,18 @@ Status: **rencana, belum ada kode**. Dibuat 2026-12-21 dari audit `firsty-order.
 
 ## Hasil audit
 
-| Cek | Hasil |
-|---|---|
-| `externalProfileId` unik per order | OK: `transactionId` |
-| `X-Idempotency-Key` pada order | OK: `firstyPost` mewajibkan key, diisi `transactionId` |
-| `externalTransactionId` pada paket | OK |
-| Tanda tangan webhook, batas ukuran, dedupe `webhook-id` | OK |
-| Event hanya sebagai pemicu, data dibaca ulang dari Firsty | OK |
-| Pencocokan event ke order | **BUG** (lihat A) |
-| Event datang sebelum order tersimpan | **Hilang** (lihat B) |
-| Rekonsiliasi terjadwal untuk Firsty | **Tidak ada** (lihat C) |
-| Biaya order €0.75 | Sudah masuk modal paket (`esim.order`), ikut kena markup |
-| Biaya bulanan €0.66 (`esim.recurring`) | **Belum masuk harga** (lihat D) |
+| Cek                                                       | Hasil                                                    |
+| --------------------------------------------------------- | -------------------------------------------------------- |
+| `externalProfileId` unik per order                        | OK: `transactionId`                                      |
+| `X-Idempotency-Key` pada order                            | OK: `firstyPost` mewajibkan key, diisi `transactionId`   |
+| `externalTransactionId` pada paket                        | OK                                                       |
+| Tanda tangan webhook, batas ukuran, dedupe `webhook-id`   | OK                                                       |
+| Event hanya sebagai pemicu, data dibaca ulang dari Firsty | OK                                                       |
+| Pencocokan event ke order                                 | **BUG** (lihat A)                                        |
+| Event datang sebelum order tersimpan                      | **Hilang** (lihat B)                                     |
+| Rekonsiliasi terjadwal untuk Firsty                       | **Tidak ada** (lihat C)                                  |
+| Biaya order €0.75                                         | Sudah masuk modal paket (`esim.order`), ikut kena markup |
+| Biaya bulanan €0.66 (`esim.recurring`)                    | **Belum masuk harga** (lihat D)                          |
 
 `travel-finance-reconcile.server.ts` adalah rekonsiliasi buku Mayar, bukan Firsty. `esim-reconciliation.ts`
 masih bentuk eSIM Access (injeksi `query`, tanpa pemanggil Firsty).
@@ -25,30 +25,38 @@ masih bentuk eSIM Access (injeksi `query`, tanpa pemanggil Firsty).
 ## Tugas
 
 ### A. Perbaiki pencocokan event ke order (risiko: rendah, size: S)
+
 `findOrderId` membandingkan `provider_order_no = esimReference`, padahal yang tersimpan adalah
 `profileReference:esimReference` (`firstyOrderNo`). Jadi hanya cocok lewat ICCID, dan event paket
 (tanpa ICCID) tidak pernah cocok.
+
 - Cocokkan `split_part(provider_order_no, ':', 2) = esimReference` atau `provider_order_no like '%:' || esimReference`.
 - Terima juga `externalTransactionId` / `externalProfileId` dari payload (sama dengan id order Djiwa).
 - Acceptance: tes unit untuk event `package.activated` tanpa ICCID yang menemukan order.
 - files_hint: `src/lib/firsty-webhook.server.ts`, `src/lib/firsty-webhook.ts`, `src/test/`.
 
 ### B. Jangan buang event yang datang lebih dulu dari order (risiko: sedang, size: S, depends_on: A)
+
 Saat ini event tak cocok dijawab 200 dan fingerprint-nya disimpan, jadi retry dari Firsty tidak
 pernah diproses ulang. Aturan dokumen: jika `externalTransactionId` adalah milik kita tapi belum
 tersimpan, jawab 503 agar Firsty mengirim ulang. Event tanpa id milik kita cukup di-ack.
+
 - Acceptance: tes: event dengan id Djiwa yang belum ada order dijawab 503 dan tidak menyimpan fingerprint.
 
 ### C. Rekonsiliasi terjadwal order Firsty (risiko: sedang, size: M, depends_on: A)
+
 Firsty berhenti retry setelah jendela retry. Tambah job periodik untuk order `PROVISIONING`/`READY`
 yang belum final: `fetchFirstyEsim` (sudah ada) lalu `refreshTravelOrderProvisioning`.
+
 - Ganti/singkirkan `esim-reconciliation.ts` bila tak ada pemanggil lain (cek `esim-operational-lifecycle.test.ts`).
 - Admin: tampilkan jumlah order yang diperbaiki rekonsiliasi di panel Firsty (end-to-end).
 - Acceptance: order yang webhook-nya terlewat berubah ke READY setelah job berjalan; ada tes.
 
 ### D. Biaya bulanan eSIM aktif ke harga produk (risiko: tinggi karena uang, requires_approval: true, size: M)
+
 `/billing/prices` mengembalikan `esim.order` 75 sen dan `esim.recurring` 66 sen. `firstyPlanCostEur`
 hanya memakai yang pertama.
+
 - Tambah `firstyRecurringFeeEur(priceList)` di `firsty-catalog.ts` dan masukkan ke `FirstyPlanCost`
   sebagai `recurringFeeEur` dan `recurringMonths`.
 - Modal paket = GB × tarif + biaya order + `recurringFeeEur × recurringMonths`.
@@ -57,10 +65,12 @@ hanya memakai yang pertama.
 - **Belum diputuskan:** definisi "active" dan jumlah bulan (lihat pertanyaan di bawah).
 
 ### E. Langganan eSIM Firsty (opsional, fase 2, risiko: tinggi)
+
 API masih eksperimental. Tidak dikerjakan sebelum produk Djiwa Plus (`docs/PLAN-pricing-langganan.md`)
 memutuskan butuh paket yang memperpanjang sendiri.
 
 ## Pertanyaan terbuka
+
 Dokumen publik tidak menjelaskan kapan biaya `esim.recurring` mulai dan berhenti dihitung.
 Asumsi yang disarankan: satu kali per 30 hari masa berlaku paket, minimal 1 bulan, dihitung sejak
 eSIM aktif. Perlu konfirmasi dengan invoice bulan pertama atau sales Firsty sebelum D dikerjakan.
@@ -75,24 +85,24 @@ Dibanding seluruh dokumen (concepts, getting-started, API reference). Yang dipak
 
 ## Matriks fitur
 
-| Fitur Firsty | Di aplikasi | Status |
-|---|---|---|
-| Token cache 24 jam, retry 401 sekali | `firsty.ts` | Sesuai |
-| Order eSIM + paket, idempotency, external ids | `firsty-order.ts` | Sesuai |
-| Katalog + harga + saldo + FX | `firsty.ts`, `firsty-catalog.ts` | Sesuai (fee bulanan belum, lihat D) |
-| Webhook: tanda tangan, dedupe | `firsty-webhook*.ts` | Sesuai |
-| Webhook: pencocokan, event lebih dulu dari order | | Bug (A, B) |
-| Webhook: event paket (`package.usage`, `.usage.threshold`, `.throttled`, `.exhausted`, `.ended`) | hanya `esim.faulted`/`terminated` ditangani | **Kurang** |
-| Pemakaian data (get usage, history, sessions) | `esim-stored-usage` hanya baca notifikasi eSIM Access | **Kurang** untuk Firsty |
-| Top-up data = order paket baru di eSIM yang sama | belum ada jalur Firsty | **Kurang** |
-| Penanganan 402, 409, 423, 429 | hanya 401 | **Kurang** |
-| Pemasangan: deep link, QR, manual | `esim-install-link.ts` | Perlu dicek terhadap format LPA Firsty |
-| Lifecycle (suspend/resume/terminate), swap, ganti layanan | tidak ada | Belum (opsional) |
-| Aktivasi tertunda (`on_country_entry`, `on_esim_install`, `on_request`) | tidak ada | Belum (eksperimental) |
-| Subscriptions | tidak ada | Belum (eksperimental) |
-| Number porting, registrasi nomor, SMS/suara | tidak ada | Di luar lingkup (hanya lewat sales) |
-| Manajemen webhook via API (`/management/webhooks`, rotate secret) | manual di partner area | Belum |
-| Rekonsiliasi terjadwal | tidak ada | Belum (C) |
+| Fitur Firsty                                                                                     | Di aplikasi                                           | Status                                 |
+| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------- | -------------------------------------- |
+| Token cache 24 jam, retry 401 sekali                                                             | `firsty.ts`                                           | Sesuai                                 |
+| Order eSIM + paket, idempotency, external ids                                                    | `firsty-order.ts`                                     | Sesuai                                 |
+| Katalog + harga + saldo + FX                                                                     | `firsty.ts`, `firsty-catalog.ts`                      | Sesuai (fee bulanan belum, lihat D)    |
+| Webhook: tanda tangan, dedupe                                                                    | `firsty-webhook*.ts`                                  | Sesuai                                 |
+| Webhook: pencocokan, event lebih dulu dari order                                                 |                                                       | Bug (A, B)                             |
+| Webhook: event paket (`package.usage`, `.usage.threshold`, `.throttled`, `.exhausted`, `.ended`) | hanya `esim.faulted`/`terminated` ditangani           | **Kurang**                             |
+| Pemakaian data (get usage, history, sessions)                                                    | `esim-stored-usage` hanya baca notifikasi eSIM Access | **Kurang** untuk Firsty                |
+| Top-up data = order paket baru di eSIM yang sama                                                 | belum ada jalur Firsty                                | **Kurang**                             |
+| Penanganan 402, 409, 423, 429                                                                    | hanya 401                                             | **Kurang**                             |
+| Pemasangan: deep link, QR, manual                                                                | `esim-install-link.ts`                                | Perlu dicek terhadap format LPA Firsty |
+| Lifecycle (suspend/resume/terminate), swap, ganti layanan                                        | tidak ada                                             | Belum (opsional)                       |
+| Aktivasi tertunda (`on_country_entry`, `on_esim_install`, `on_request`)                          | tidak ada                                             | Belum (eksperimental)                  |
+| Subscriptions                                                                                    | tidak ada                                             | Belum (eksperimental)                  |
+| Number porting, registrasi nomor, SMS/suara                                                      | tidak ada                                             | Di luar lingkup (hanya lewat sales)    |
+| Manajemen webhook via API (`/management/webhooks`, rotate secret)                                | manual di partner area                                | Belum                                  |
+| Rekonsiliasi terjadwal                                                                           | tidak ada                                             | Belum (C)                              |
 
 ## Tugas tambahan (urutan prioritas)
 

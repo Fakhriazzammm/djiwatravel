@@ -104,7 +104,7 @@ async function provisionSettledTravelOrderUnlocked(
     sql`select id, status, provider_transaction_id, provider_order_no from public.esim_provisioning_orders where order_id = ${orderId}::uuid limit 1`,
   );
   const orderResult = await db.execute(
-    sql`select status, fulfillment_mode, preorder_status, preorder_deadline_at from public.customer_orders where id = ${orderId}::uuid limit 1`,
+    sql`select status, fulfillment_mode, preorder_status, preorder_deadline_at, topup_for_order_id from public.customer_orders where id = ${orderId}::uuid limit 1`,
   );
   const order = orderResult.rows[0] as
     | {
@@ -112,6 +112,7 @@ async function provisionSettledTravelOrderUnlocked(
         fulfillment_mode?: string;
         preorder_status?: string | null;
         preorder_deadline_at?: string | null;
+        topup_for_order_id?: string | null;
       }
     | undefined;
   const orderStatus = String(order?.status ?? "");
@@ -123,6 +124,13 @@ async function provisionSettledTravelOrderUnlocked(
     )
   ) {
     throw new Error("order_not_settled");
+  }
+  if (order?.topup_for_order_id) {
+    if (existing.rows[0] && (existing.rows[0] as { status?: string }).status === "READY") {
+      return { started: false, status: "READY" };
+    }
+    const { provisionFirstyTopup } = await import("./firsty-topup.server");
+    return provisionFirstyTopup(orderId, order.topup_for_order_id);
   }
   const current = existing.rows[0] as
     | {

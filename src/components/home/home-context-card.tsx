@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import { CalendarDays, CardSim, MapPin, Zap } from "lucide-react";
 import { EsimTargetLink } from "@/components/esim-target-link";
-import { stateArt } from "@/lib/destination-art";
+import { mascotArt } from "@/lib/destination-art";
 import type { HomeContext, HomeContextAction } from "@/lib/home-context";
 
 const ICON = { esim: CardSim, bolt: Zap, calendar: CalendarDays, pin: MapPin } as const;
@@ -25,7 +25,7 @@ export function HomeContextCard({
   onBuy: (packageId: string) => void;
 }) {
   const Icon = ICON[context.icon];
-  const art = context.id === "esim-ready" ? stateArt("ready") : undefined;
+  const art = context.id === "esim-ready" ? mascotArt("ready") : undefined;
 
   const render = (label: string, action: HomeContextAction, className: string) => {
     switch (action.kind) {
@@ -77,7 +77,7 @@ export function HomeContextCard({
       className="relative z-[4] -mt-6 overflow-hidden rounded-2xl bg-[linear-gradient(135deg,#fff,#fff4f2)] p-3 shadow-[0_8px_24px_rgb(0_0_0/0.12)]"
     >
       <div className="flex items-center gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-red-soft text-brand-red">
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-red-soft text-brand-red">
           {art ? (
             <motion.img
               src={art}
@@ -86,7 +86,7 @@ export function HomeContextCard({
               draggable={false}
               animate={{ y: [0, -3, 0], rotate: [-3, 3, -3] }}
               transition={{ duration: 3.6, repeat: Infinity, ease: "easeInOut" }}
-              className="size-9 select-none"
+              className="size-11 select-none object-contain drop-shadow-[0_4px_6px_rgb(0_0_0/0.2)]"
             />
           ) : (
             <Icon className="size-5" aria-hidden="true" />

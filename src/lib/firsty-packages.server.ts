@@ -14,8 +14,10 @@ type Source = "webhook" | "poll" | "reconcile";
  */
 export async function syncFirstyPackages(orderId: string, source: Source = "webhook"): Promise<number> {
   const found = await db.execute(
-    sql`select id, provider_order_no from public.esim_provisioning_orders
-        where order_id = ${orderId}::uuid and provider = 'firsty' limit 1`,
+    sql`select p.id, p.provider_order_no from public.esim_provisioning_orders p
+        where p.provider = 'firsty' and p.order_id = coalesce(
+          (select topup_for_order_id from public.customer_orders where id = ${orderId}::uuid), ${orderId}::uuid)
+        limit 1`,
   );
   const row = found.rows[0] as { id?: string; provider_order_no?: string | null } | undefined;
   const refs = row?.provider_order_no ? parseFirstyOrderNo(row.provider_order_no) : null;

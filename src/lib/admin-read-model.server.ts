@@ -386,6 +386,7 @@ export const getAdminOrderDetailHandler = async ({
     paymentExpiresAt: text(row, "payment_expires_at"),
     esimActivationExpiresAt: text(row, "esim_activation_expires_at"),
     customer: toAdminBuyer(text(row, "customer_email"), text(row, "customer_whatsapp")),
+    topupForOrderId: text(row, "topup_for_order_id"),
     provisioning: {
       esimSupplier: text(row, "esim_provider"),
       status: text(row, "provisioning_status"),

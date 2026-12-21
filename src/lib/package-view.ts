@@ -57,10 +57,11 @@ export function toViewPackages(
   preorderable?: ReadonlySet<string>,
 ): ViewPackage[] {
   return packages.map((pkg) =>
-    toViewPackage(
-      pkg,
-      !hidden?.has(pkg.packageCode),
-      preorderable?.has(pkg.packageCode) ?? false,
-    ),
+    toViewPackage(pkg, !hidden?.has(pkg.packageCode), preorderable?.has(pkg.packageCode) ?? false),
   );
+}
+
+/** Long validity (6 months or more) is a perk Djiwa markets; short validity stays a plain duration. */
+export function validityLabel(days: number): string {
+  return days >= 180 ? `🎁 Bonus aktif ${days} hari` : `${days} hari`;
 }
