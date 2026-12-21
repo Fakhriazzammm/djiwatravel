@@ -25,6 +25,7 @@ import {
   shouldNotifyReady,
   writeNotifyPreference,
 } from "@/lib/esim-notify";
+import { reissueMyEsim } from "@/lib/esim-reissue.fn";
 import { verifyMayarPayment } from "@/lib/mayar-settlement.fn";
 import { chargeTravelOrderWithDjiwaPay } from "@/lib/djiwa-pay-payment.fn";
 import { paymentProgressLabel, type PaymentProgressStage } from "@/lib/payment-progress";
@@ -62,6 +63,10 @@ function OrderPage() {
   const { id } = Route.useParams();
   const orders = useOrders();
   const [view, setView] = useState<"main" | "qr" | "guide">("main");
+  const [reissue, setReissue] = useState<{ busy: boolean; error: string | null }>({
+    busy: false,
+    error: null,
+  });
   const [checking, setChecking] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [syncedAt, setSyncedAt] = useState<number | null>(null);
@@ -291,7 +296,9 @@ function OrderPage() {
     return (
       <Page tabs={false}>
         <section className="mt-3 rounded-2xl bg-surface p-4" aria-live="polite">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-brand-red">Pre-order</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-brand-red">
+            Pre-order
+          </p>
           <h1 className="mt-1 text-[16px] font-bold leading-tight">
             {review
               ? "Pesanan sedang ditinjau Admin"
@@ -570,10 +577,50 @@ function OrderPage() {
           <Receipt className="mr-1.5 size-4" aria-hidden="true" />
           Struk &amp; panduan
         </Link>
-        <button type="button" onClick={() => setView("qr")} className={statusSecondary}>
-          QR layar penuh
-        </button>
+        {esim.lpa.trim() ? (
+          <button type="button" onClick={() => setView("qr")} className={statusSecondary}>
+            QR layar penuh
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={reissue.busy}
+            onClick={async () => {
+              if (
+                !window.confirm(
+                  "Terbitkan eSIM baru? eSIM lama tidak bisa dipakai lagi dan ini hanya bisa sekali.",
+                )
+              )
+                return;
+              setReissue({ busy: true, error: null });
+              try {
+                await reissueMyEsim({ data: { orderId: o.id } });
+                await refreshOrdersFromServer();
+                setReissue({ busy: false, error: null });
+              } catch (error) {
+                setReissue({
+                  busy: false,
+                  error: error instanceof Error ? error.message : "Gagal menerbitkan ulang eSIM.",
+                });
+              }
+            }}
+            className={`${statusSecondary} disabled:opacity-60`}
+          >
+            {reissue.busy ? "Menerbitkan…" : "Terbitkan ulang eSIM"}
+          </button>
+        )}
       </div>
+      {!esim.lpa.trim() && (
+        <p className="mt-2 text-center text-xs text-muted-foreground">
+          Kode eSIM ini sudah terpakai di perangkat. Ganti HP atau reset? Terbitkan ulang untuk
+          dapat QR baru.
+        </p>
+      )}
+      {reissue.error && (
+        <p role="alert" className="mt-1 text-center text-xs font-medium text-brand-red">
+          {reissue.error}
+        </p>
+      )}
       <div className="mt-2 grid grid-cols-3 text-center text-[12px] font-medium text-brand-red">
         <button type="button" onClick={() => setView("guide")} className="h-10 rounded-xl">
           Panduan
