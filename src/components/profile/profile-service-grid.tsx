@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Coins } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { motion, useReducedMotion } from "motion/react";
 import { springIos } from "@/lib/motion";
@@ -6,7 +6,16 @@ import { springIos } from "@/lib/motion";
 const art = (name: string) => `/assets/profile/profile-${name}-v2.jpg`;
 
 export type ProfileTile = {
-  id: "esim" | "trips" | "wallet" | "orders" | "notifications" | "support" | "guides" | "calendar";
+  id:
+    | "esim"
+    | "trips"
+    | "wallet"
+    | "orders"
+    | "notifications"
+    | "support"
+    | "guides"
+    | "calendar"
+    | "affiliate";
   label: string;
   /** Short, real value (count/state). Never invented. */
   detail: string;
@@ -24,6 +33,7 @@ const IMAGE: Record<ProfileTile["id"], string> = {
   support: art("support"),
   guides: art("guides"),
   calendar: art("calendar"),
+  affiliate: "",
 };
 
 const tileClass =
@@ -32,15 +42,23 @@ const tileClass =
 function TileBody({ tile }: { tile: ProfileTile }) {
   return (
     <>
-      <img
-        src={IMAGE[tile.id]}
-        alt=""
-        width={54}
-        height={54}
-        loading="lazy"
-        decoding="async"
-        className="size-[54px] object-contain mix-blend-multiply"
-      />
+      {tile.id === "affiliate" ? (
+        <span className="grid size-[54px] place-items-center">
+          <span className="grid size-11 place-items-center rounded-2xl bg-emerald-100 text-emerald-700">
+            <Coins className="size-6" aria-hidden="true" />
+          </span>
+        </span>
+      ) : (
+        <img
+          src={IMAGE[tile.id]}
+          alt=""
+          width={54}
+          height={54}
+          loading="lazy"
+          decoding="async"
+          className="size-[54px] object-contain mix-blend-multiply"
+        />
+      )}
       <span className="mt-1.5 text-[11px] font-semibold leading-tight">{tile.label}</span>
       <span
         className={`mt-0.5 line-clamp-1 text-[10px] ${tile.tone === "ok" ? "text-success" : "text-muted-foreground"}`}
@@ -73,6 +91,7 @@ export function ProfileServiceGrid({
     trips: "/my-trips",
     wallet: "/wallet",
     orders: "/my-orders",
+    affiliate: "/affiliate",
     notifications: "/notifications",
     support: "/support",
     guides: "/panduan",

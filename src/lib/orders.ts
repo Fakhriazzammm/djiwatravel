@@ -206,8 +206,17 @@ export function useOrders() {
     // Pull both ownership paths: guest orders held by this browser and every order owned by the
     // verified session, so a signed-in customer sees the same list on any device.
     void refreshOrdersFromServer(active ? (merged) => set(merged) : undefined);
+    // Keep in-progress orders live: refresh on an interval and whenever the tab comes back.
+    const refresh = () => {
+      if (document.visibilityState === "visible")
+        void refreshOrdersFromServer(active ? (merged) => set(merged) : undefined);
+    };
+    const timer = window.setInterval(refresh, 20_000);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
       active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("djiwa-orders", f);
     };
   }, []);

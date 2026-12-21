@@ -30,6 +30,7 @@ import {
 import { CustomerAuth } from "@/components/customer-auth";
 import { CustomerProfileForm } from "@/components/customer-profile-form";
 import { useOrders } from "@/lib/orders";
+import { getAffiliateDashboard } from "@/lib/affiliate.fn";
 import { effectiveOrderStatus } from "@/lib/esim-status";
 import { rupiah } from "@/lib/pricing";
 import {
@@ -100,6 +101,24 @@ function Profile() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [unread, setUnread] = useState(0);
+  const [affiliate, setAffiliate] = useState<{ available: number; pending: number } | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    let alive = true;
+    const load = () =>
+      void getAffiliateDashboard()
+        .then((dash) => {
+          if (alive && dash.state === "ready" && dash.account)
+            setAffiliate({ available: dash.stats.availableIdr, pending: dash.stats.pendingIdr });
+        })
+        .catch(() => undefined);
+    load();
+    const timer = window.setInterval(load, 60_000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [user]);
   useEffect(() => {
     if (!loading && user && returnTo) window.location.replace(returnTo);
   }, [loading, returnTo, user]);
@@ -385,6 +404,14 @@ function Profile() {
       label: "Notifikasi",
       detail: unread > 0 ? `${unread} baru` : "Terbaru",
       ...(unread > 0 ? { badge: unread } : {}),
+    },
+    {
+      id: "affiliate",
+      label: "Komisi",
+      detail: affiliate
+        ? `Rp${affiliate.available.toLocaleString("id-ID")}${affiliate.pending > 0 ? ` · +${affiliate.pending.toLocaleString("id-ID")} tertahan` : ""}`
+        : "Ajak teman",
+      ...(affiliate && affiliate.available > 0 ? { tone: "ok" as const } : {}),
     },
     { id: "support", label: "Bantuan", detail: "Chat support" },
     { id: "guides", label: "Panduan", detail: "Artikel" },
