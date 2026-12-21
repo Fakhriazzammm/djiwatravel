@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Share2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   Sheet,
@@ -50,6 +50,20 @@ export function AffiliateShareButton({
     }
   };
 
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [packageCode]);
+
+  const pill =
+    offer?.state === "ready" && offer.enabled
+      ? offer.estimateIdr > 0
+        ? `Komisi ≈ ${idr(offer.estimateIdr)}`
+        : `Komisi ${offer.percent}%`
+      : offer?.state === "signed_out"
+        ? "Dapat komisi"
+        : null;
+
   const share = async (code: string) => {
     const url = affiliateShareLink(window.location.origin, path, code);
     try {
@@ -81,20 +95,27 @@ export function AffiliateShareButton({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => {
-          setOpen(true);
-          void load();
-        }}
-        className={
-          className ??
-          "tap inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-3 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        }
-      >
-        <Share2 className="size-4" aria-hidden="true" />
-        {label}
-      </button>
+      <div className="flex shrink-0 flex-col items-center gap-0.5">
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(true);
+            void load();
+          }}
+          className={
+            className ??
+            "tap inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-3 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          }
+        >
+          <Share2 className="size-4" aria-hidden="true" />
+          {label}
+        </button>
+        {pill && (
+          <span className="whitespace-nowrap rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9.5px] font-bold text-emerald-700">
+            {pill}
+          </span>
+        )}
+      </div>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
           side="bottom"

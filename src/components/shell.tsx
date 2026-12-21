@@ -122,7 +122,9 @@ export function StickyCta({
     <FixedLayer>
       <div
         className={`fixed inset-x-0 ${
-          aboveTabBar ? "bottom-[calc(5.5rem+env(safe-area-inset-bottom))]" : "bottom-0 safe-bottom"
+          aboveTabBar
+            ? "bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+3.5rem)] rounded-t-2xl"
+            : "bottom-0 safe-bottom"
         } glass z-40 border-t border-black/[0.08] px-4 ${compact ? "pt-1.5" : "pt-2.5"}`}
       >
         <div className="mx-auto max-w-md">{children}</div>

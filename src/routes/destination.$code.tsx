@@ -1,3 +1,4 @@
+import { rowTags, type RowTag } from "@/lib/package-tags";
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
 import { ChevronDown, ChevronLeft } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -273,7 +274,14 @@ function StockPill({ pkg }: { pkg: ViewPackage }) {
   return null;
 }
 
-type PackageTag = "best_seller" | "best_deal" | "cheapest" | undefined;
+type PackageTag = RowTag | undefined;
+
+const TAG_BADGE: Record<RowTag, { label: string; className: string }> = {
+  best_seller: { label: "🔥 Paling laris", className: "bg-brand-red text-white" },
+  best_deal: { label: "💎 Paling hemat/GB", className: "bg-emerald-100 text-emerald-700" },
+  cheapest: { label: "💸 Harga termurah", className: "bg-sky-100 text-sky-700" },
+  biggest: { label: "🚀 Kuota terbesar", className: "bg-violet-100 text-violet-700" },
+};
 
 /** One package: big quota left, kind and validity in the middle, price and price per day right. */
 function PlanRow({
@@ -321,14 +329,11 @@ function PlanRow({
               {showCoverage ? packageCoverageLabel(pkg) : isDailyQuota(pkg) ? "Harian" : "Total"}
             </span>
             <StockPill pkg={pkg} />
-            {tag === "best_seller" && (
-              <span className="whitespace-nowrap rounded-full bg-brand-red px-1.5 py-0.5 text-[9.5px] font-bold text-white">
-                Terlaris
-              </span>
-            )}
-            {tag === "best_deal" && (
-              <span className="whitespace-nowrap rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9.5px] font-bold text-emerald-700">
-                Best Deal
+            {tag && (
+              <span
+                className={`whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9.5px] font-bold ${TAG_BADGE[tag].className}`}
+              >
+                {TAG_BADGE[tag].label}
               </span>
             )}
           </span>
@@ -547,11 +552,9 @@ function Destination() {
     selectable.find((pkg) => pkg.packageCode === selectedCode) ??
     match.fit.find(isBuyable) ??
     match.longer.find(isBuyable);
-  const pickTag = new Map(picks.map((pick) => [pick.pkg.packageCode, pick.tag] as const));
-  const tagOf = (pkg: ViewPackage): PackageTag => {
-    const tag = pickTag.get(pkg.packageCode);
-    return tag === "best_seller" || tag === "best_deal" ? tag : undefined;
-  };
+  const sellerCode = picks.find((pick) => pick.tag === "best_seller")?.pkg.packageCode;
+  const rowTagMap = rowTags([...match.fit, ...match.longer], sellerCode);
+  const tagOf = (pkg: ViewPackage): PackageTag => rowTagMap.get(pkg.packageCode);
   const choose = (pkg: ViewPackage) => setSelectedCode(pkg.packageCode);
   const row = (pkg: ViewPackage, index: number, coverage: boolean) => (
     <PlanRow
