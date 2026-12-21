@@ -286,6 +286,14 @@ export async function refreshTravelOrderProvisioning(
       ${firstNumber(usageRecord, ["totalDuration"]) ?? null}, ${expiresAtIso}::timestamptz
     ) on conflict do nothing`);
 
+  // The device already installed the profile: the order is in use, not waiting for an install.
+  // The spent code correctly stays hidden, so this must not depend on a QR existing.
+  if (providerStatus === "INSTALLED_REPORTED" || providerStatus === "ENABLED") {
+    await db.execute(
+      sql`update public.customer_orders set status = 'INSTALLED', updated_at = now() where id = ${orderId}::uuid and status in ('READY','PROVISIONING','PAYMENT_CONFIRMED')`,
+    );
+    return { status: "INSTALLED", installable };
+  }
   if (!installable) return { status: "PENDING", installable: false };
   await db.execute(
     sql`update public.esim_provisioning_orders set status = 'READY', last_provisioning_error = null, updated_at = now() where id = ${provisioningOrderId}::uuid and status in ('PROVISIONING','PENDING')`,

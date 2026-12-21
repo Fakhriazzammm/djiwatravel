@@ -206,6 +206,15 @@ function Detail() {
       <button type="button" onClick={() => void refreshStatus()} className={statusPrimary}>
         Perbarui status
       </button>
+    ) : status === "READY" || status === "INSTALLED" ? (
+      <>
+        <button type="button" onClick={() => void refreshStatus()} className={statusPrimary}>
+          Perbarui status
+        </button>
+        <Link to="/receipt/$id" params={{ id: o.id }} className={statusSecondary}>
+          Lihat struk
+        </Link>
+      </>
     ) : (
       <>
         <Link to="/order/$id" params={{ id: o.id }} className={statusPrimary}>
