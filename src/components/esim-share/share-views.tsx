@@ -1,3 +1,4 @@
+import { validityLabel } from "@/lib/package-view";
 import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, ChevronDown, Loader2, ShieldCheck, Smartphone, Sparkles } from "lucide-react";
@@ -199,7 +200,9 @@ export function ClaimPreviewCard({
         <motion.div variants={item} className="grid grid-cols-2 gap-2">
           <StatTile
             label="Durasi"
-            value={preview.durationDays > 0 ? `${preview.durationDays} hari` : "Mengikuti paket"}
+            value={
+              preview.durationDays > 0 ? validityLabel(preview.durationDays) : "Mengikuti paket"
+            }
           />
           <StatTile label="Kuota" value={quotaLabel(preview.quotaBytes, preview.unlimited)} />
         </motion.div>
@@ -351,7 +354,7 @@ export function OpenEsimCard({
         <motion.div variants={item} className="mt-3 grid grid-cols-3 gap-2">
           <StatTile
             label="Durasi"
-            value={view.durationDays > 0 ? `${view.durationDays} hari` : "Paket"}
+            value={view.durationDays > 0 ? validityLabel(view.durationDays) : "Paket"}
           />
           <StatTile label="Kuota" value={quotaLabel(view.quotaBytes, view.unlimited)} />
           <StatTile label="Status" value={view.installed ? "Terpasang" : "Siap"} />

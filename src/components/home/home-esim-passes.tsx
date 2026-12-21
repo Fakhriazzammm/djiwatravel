@@ -54,7 +54,7 @@ export function HomeEsimPasses({
   const fanned = open || cards.length === 1;
 
   const action = (card: EsimWalletCard) => {
-    const cls = `tap inline-flex min-h-8 shrink-0 items-center rounded-lg bg-white/95 px-3 text-[12px] font-bold text-[#1b1d33] ${FOCUS}`;
+    const cls = `tap inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full bg-white px-3.5 text-[12px] font-bold text-[#1b1d33] shadow-[0_4px_10px_rgb(0_0_0/0.2)] ${FOCUS}`;
     return card.action.kind === "buy" ? (
       <button
         type="button"
@@ -101,32 +101,44 @@ export function HomeEsimPasses({
                 opacity: 1,
                 y: 0,
                 scale: 1,
-                marginTop: index === 0 ? 0 : fanned ? 8 : -62,
+                marginTop: index === 0 ? 0 : fanned ? 8 : -100,
               }}
               transition={{ type: "spring", stiffness: 320, damping: 28, delay: index * 0.06 }}
               whileTap={{ scale: 0.985 }}
-              className={`relative block min-h-[112px] w-full overflow-hidden rounded-2xl bg-gradient-to-br p-3 text-left text-white shadow-[0_-4px_14px_rgb(0_0_0/0.18)] ${SKIN[card.kind]}`}
+              className={`relative block min-h-[150px] w-full overflow-hidden rounded-3xl bg-gradient-to-br p-3.5 text-left text-white shadow-[0_-4px_14px_rgb(0_0_0/0.18)] ${SKIN[card.kind]}`}
             >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-10 -top-12 size-44 rounded-full bg-white/15 blur-2xl"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 opacity-[0.12] [background:radial-gradient(circle_at_1px_1px,#fff_1px,transparent_0)_0_0/10px_10px]"
+              />
               <motion.img
                 src={mascotArt(card.kind)}
                 alt=""
                 aria-hidden="true"
                 draggable={false}
-                animate={{ y: [0, -6, 0], rotate: [-3, 3, -3] }}
+                animate={{ y: [0, -7, 0], rotate: [-4, 3, -4] }}
                 transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                className="pointer-events-none absolute -right-1 top-1/2 h-[84px] w-[92px] -translate-y-1/2 select-none object-contain drop-shadow-[0_8px_10px_rgb(0_0_0/0.3)]"
+                className="pointer-events-none absolute -bottom-2 -right-3 h-[112px] w-[124px] select-none object-contain drop-shadow-[0_10px_12px_rgb(0_0_0/0.35)]"
               />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute -left-8 -top-10 size-28 rounded-full bg-white/10 blur-xl"
-              />
-              <div className="flex h-6 items-center gap-2 pr-[84px] text-[14px] font-bold">
-                <span aria-hidden="true">{card.flag}</span>
-                <span className="truncate">{card.location}</span>
-                <span className="ml-auto min-w-0 truncate text-xs font-semibold opacity-90">
+              <div className="relative flex items-center gap-2 pr-1">
+                <span className="grid size-7 place-items-center rounded-full bg-white/20 text-[15px] backdrop-blur">
+                  <span aria-hidden="true">{card.flag}</span>
+                </span>
+                <span className="min-w-0 truncate text-[14px] font-bold">{card.location}</span>
+                <span className="ml-auto shrink-0 rounded-full bg-black/20 px-2 py-0.5 text-[11px] font-semibold backdrop-blur">
                   {STATUS[card.kind]}
                   {card.timeLabel ? ` · ${card.timeLabel}` : ""}
                 </span>
+              </div>
+              <div className="relative mt-2.5 pr-[112px]">
+                <b className="block text-[22px] font-extrabold leading-none tracking-tight tabular-nums">
+                  {card.headline}
+                </b>
+                <span className="mt-1 block truncate text-xs opacity-90">{card.caption}</span>
               </div>
               {card.percent !== null && (
                 <div
@@ -135,25 +147,17 @@ export function HomeEsimPasses({
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-label={`Sisa kuota eSIM ${card.location}`}
-                  className="relative mr-[84px] mt-3.5 h-[5px] overflow-hidden rounded-full bg-white/30"
+                  className="relative mr-[112px] mt-2.5 h-1.5 overflow-hidden rounded-full bg-black/20"
                 >
                   <motion.i
-                    className="block h-full rounded-full bg-white"
+                    className="block h-full rounded-full bg-white shadow-[0_0_8px_rgb(255_255_255/0.7)]"
                     initial={{ width: 0 }}
                     animate={{ width: `${card.percent}%` }}
                     transition={{ duration: 0.9, ease: "easeOut", delay: 0.2 }}
                   />
                 </div>
               )}
-              <div
-                className={`flex items-center justify-between gap-2 pr-[84px] text-xs ${card.percent === null ? "mt-4" : "mt-1.5"}`}
-              >
-                <span className="min-w-0 truncate">
-                  <b className="text-[14px] font-bold tabular-nums">{card.headline}</b>{" "}
-                  {card.caption}
-                </span>
-                {action(card)}
-              </div>
+              <div className="relative mt-3">{action(card)}</div>
             </motion.article>
           ))}
         </div>

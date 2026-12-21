@@ -32,7 +32,7 @@ export function buildPublicPricesText(
           `Katalog dibaca dari pembaruan ${new Date(esim.syncedAt).toISOString()}.`,
           ...esim.packages.map(
             (plan) =>
-              `- eSIM ${packageDestinationLabel(plan) ?? plan.name} (cakupan ${packageCoverageLabel(plan)}), ${packageDataLabel(plan)}, ${plan.durationDays} hari: ${formatFlightPrice(plan.priceIdr)} IDR — ${SEO_BASE_URL}/plan/${encodeURIComponent(plan.packageCode)}`,
+              `- eSIM ${packageDestinationLabel(plan) ?? plan.name} (cakupan ${packageCoverageLabel(plan)}), ${packageDataLabel(plan)}, ${plan.durationDays} hari${plan.durationDays >= 180 ? " (bonus masa aktif)" : ""}: ${formatFlightPrice(plan.priceIdr)} IDR — ${SEO_BASE_URL}/plan/${encodeURIComponent(plan.packageCode)}`,
           ),
         ]
       : ["Harga paket belum tersedia."]),

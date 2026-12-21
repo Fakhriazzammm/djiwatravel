@@ -26,6 +26,7 @@ import {
   SectionHeading,
   StatusPill,
 } from "@/components/admin-shell";
+import { AdminFirstyWebhookCard } from "@/components/admin-firsty-webhook-card";
 import { AdminPendingScreen } from "@/components/admin-loading";
 import { FixedLayer } from "@/components/motion-primitives";
 import { useTypingPlaceholder } from "@/hooks/use-typing-placeholder";
@@ -360,6 +361,7 @@ function AdminCatalogPage() {
             <div className="admin-progress" role="progressbar" aria-label="Memproses" />
           ) : null}
         </div>
+        {firstyOps && <AdminFirstyWebhookCard />}
         <AdminStatStrip
           columns={firstyOps ? 4 : 3}
           items={[

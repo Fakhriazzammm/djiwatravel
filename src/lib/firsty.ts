@@ -159,7 +159,7 @@ export function firstyRetryDelayMs(attempt: number, retryAfter: string | null, r
 }
 
 async function firstyRequest<T>(
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PATCH",
   path: string,
   init: { query?: Record<string, string | number | undefined>; body?: unknown; idempotencyKey?: string },
 ): Promise<T> {
@@ -174,14 +174,14 @@ async function firstyRequest<T>(
   for (let attempt = 0; ; attempt += 1) {
     const token = await firstyAccessToken(baseUrl);
     const headers: Record<string, string> = { accept: "application/json", authorization: `Bearer ${token}` };
-    if (method === "POST") {
+    if (method !== "GET") {
       headers["content-type"] = "application/json";
       if (init.idempotencyKey) headers["x-idempotency-key"] = init.idempotencyKey;
     }
     const response = await fetch(url, {
       method,
       headers,
-      ...(method === "POST" ? { body: JSON.stringify(init.body) } : {}),
+      ...(method !== "GET" ? { body: JSON.stringify(init.body) } : {}),
     });
     // 401: fetch a new token once. If that fails too the credentials are wrong.
     if (response.status === 401 && !refreshed) {
@@ -218,6 +218,11 @@ export function firstyGet<T>(
   query: Record<string, string | number | undefined> = {},
 ): Promise<T> {
   return firstyRequest<T>("GET", path, { query });
+}
+
+/** PATCH changes only the fields sent; it is not retried on 423 (no idempotency key). */
+export function firstyPatch<T>(path: string, body: unknown): Promise<T> {
+  return firstyRequest<T>("PATCH", path, { body });
 }
 
 /** POST with a mandatory idempotency key: a retried order returns the first answer instead of a second eSIM. */
