@@ -91,7 +91,6 @@ export function ProfileServiceGrid({
     trips: "/my-trips",
     wallet: "/wallet",
     orders: "/my-orders",
-    affiliate: "/affiliate",
     notifications: "/notifications",
     support: "/support",
     guides: "/panduan",
@@ -115,6 +114,14 @@ export function ProfileServiceGrid({
             >
               <TileBody tile={tile} />
             </button>
+          ) : tile.id === "affiliate" ? (
+            <div
+              className="relative flex min-h-[104px] flex-col items-center rounded-2xl bg-emerald-50 px-0.5 pb-2.5 pt-1.5 text-center ring-1 ring-emerald-100"
+              role="group"
+              aria-label={`${tile.label}: ${tile.detail}`}
+            >
+              <TileBody tile={tile} />
+            </div>
           ) : (
             <Link
               to={to[tile.id]}

@@ -74,7 +74,7 @@ export const Route = createFileRoute("/profile")({
 
 function Profile() {
   const { admin, returnTo, calendar, calendarSync, google: googleResult } = Route.useSearch();
-  const orders = useOrders() ?? [];
+  const orders = [...(useOrders() ?? [])].sort((a, b) => b.createdAt - a.createdAt);
   const { user, setUser, loading } = useBetterAuthUser();
   const [profile, setProfile] = useState<CustomerProfileDraft>({ email: "", whatsapp: "" });
   const [savedProfile, setSavedProfile] = useState<CustomerProfileDraft | null>(null);
