@@ -21,13 +21,15 @@ export function protectProviderProfile(
   const profile = (nested["esimProfile"] ?? nested["profile"] ?? nested) as ProviderProfilePayload;
   const iccid = first(profile, ["iccid", "ICCID"]);
   const esimTranNo = first(profile, ["esimTranNo", "esim_tran_no"]);
-  const smdp = first(profile, ["smdpAddress", "smdp", "smdp_address"]);
   const activationCode = first(profile, ["activationCode", "activation_code", "ac"]);
+  // Firsty and eSIM Access send only the full LPA string: the SM-DP+ host is its second part.
+  const lpaHost = /^LPA:1\$([^$]+)\$/i.exec((activationCode ?? first(profile, ["qrCode", "lpa"]) ?? "").trim())?.[1];
+  const smdp = first(profile, ["smdpAddress", "smdp", "smdp_address"]) ?? lpaHost;
   const qrPayload =
     first(profile, ["qrCode", "qrPayload", "qr_payload", "lpa"]) ??
-    (smdp && activationCode ? `LPA:1$${smdp}$${activationCode}` : undefined) ??
-    // eSIM Access returns the complete "LPA:1$smdp$code" string in `ac`, with no separate smdp field.
-    (activationCode?.toUpperCase().startsWith("LPA:") ? activationCode : undefined);
+    // eSIM Access and Firsty return the complete "LPA:1$smdp$code" string in `ac`.
+    (activationCode?.toUpperCase().startsWith("LPA:") ? activationCode : undefined) ??
+    (smdp && activationCode ? `LPA:1$${smdp}$${activationCode}` : undefined);
   if (!iccid) throw new Error("Response provider tidak berisi ICCID");
   if (!activationCode && !qrPayload)
     throw new Error("Response provider tidak berisi activation code atau QR payload");

@@ -288,6 +288,54 @@ function perGbLabel(pkg: ViewPackage): string {
   return `≈ ${rupiah(Math.round(pkg.priceIdr / (pkg.volumeBytes / 1024 ** 3)))}/GB`;
 }
 
+/** Shown while the catalog is stale or stock is pending: refreshes itself a few times, with a manual retry. */
+function LiveSyncNotice({ message, onRefresh }: { message: string; onRefresh: () => unknown }) {
+  const [tries, setTries] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const refresh = async () => {
+    setBusy(true);
+    try {
+      await onRefresh();
+    } finally {
+      setBusy(false);
+      setTries((count) => count + 1);
+    }
+  };
+  useEffect(() => {
+    if (tries >= 6) return;
+    const timer = window.setTimeout(() => void refresh(), tries === 0 ? 1500 : 6000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tries]);
+  const giveUp = tries >= 6 && !busy;
+  return (
+    <div
+      role="status"
+      className="mt-3 flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 px-3 py-2.5 text-[13px] text-amber-900"
+    >
+      <span
+        aria-hidden="true"
+        className={`size-3.5 shrink-0 rounded-full border-2 border-amber-500 border-t-transparent ${
+          giveUp ? "hidden" : "animate-spin motion-reduce:animate-none"
+        }`}
+      />
+      <span className="min-w-0 flex-1 font-medium">
+        {giveUp ? "Harga belum bisa diperbarui. Harga dicek ulang saat checkout." : `${message}…`}
+      </span>
+      <button
+        type="button"
+        onClick={() => {
+          setTries(0);
+        }}
+        disabled={busy}
+        className="tap shrink-0 rounded-lg bg-white/80 px-2.5 py-1 text-xs font-bold disabled:opacity-50"
+      >
+        {giveUp ? "Coba lagi" : "Perbarui"}
+      </button>
+    </div>
+  );
+}
+
 /** One package: big quota left, kind and validity in the middle, price and price per day right. */
 function PlanRow({
   pkg,
@@ -681,15 +729,11 @@ function Destination() {
           )}
         </p>
       </section>
-      {stockPending && (
-        <p className="mt-3 rounded-xl bg-secondary p-3 text-sm text-muted-foreground" role="status">
-          Stok sedang diperbarui. Coba lagi sebentar lagi.
-        </p>
-      )}
-      {stale && (
-        <p className="mt-3 rounded-xl bg-secondary p-3 text-sm text-muted-foreground">
-          Menampilkan katalog tersimpan; harga mungkin belum terbaru.
-        </p>
+      {(stockPending || stale) && (
+        <LiveSyncNotice
+          message={stockPending ? "Stok sedang diperbarui" : "Memperbarui harga terbaru"}
+          onRefresh={() => router.invalidate()}
+        />
       )}
       {packages.length === 0 ? (
         <p className="mt-4 rounded-xl bg-surface p-4 text-sm text-muted-foreground">
