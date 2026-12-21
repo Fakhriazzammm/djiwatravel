@@ -290,14 +290,17 @@ export async function fetchFirstyBalance(): Promise<FirstyBalance> {
   const body = await firstyGet<{
     data?: { balance?: unknown; reserved?: unknown; updatedAt?: unknown };
   }>("/billing", { limit: 1 });
-  const availableCents = Number(body.data?.balance);
+  const balanceCents = Number(body.data?.balance);
   const reservedCents = Number(body.data?.reserved);
-  if (!Number.isFinite(availableCents) || availableCents < 0) {
+  if (!Number.isFinite(balanceCents) || balanceCents < 0) {
     throw new Error("Saldo Firsty tidak terbaca");
   }
+  const heldCents = Number.isFinite(reservedCents) && reservedCents > 0 ? reservedCents : 0;
+  // Firsty holds part of the balance for every real eSIM in service (`reserved` is inside
+  // `balance`), so only the remainder can pay for a new order.
   return {
-    availableEur: availableCents / 100,
-    reservedEur: Number.isFinite(reservedCents) && reservedCents > 0 ? reservedCents / 100 : 0,
+    availableEur: Math.max(0, balanceCents - heldCents) / 100,
+    reservedEur: heldCents / 100,
     updatedAt: typeof body.data?.updatedAt === "string" ? body.data.updatedAt : "",
   };
 }

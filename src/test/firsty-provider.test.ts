@@ -154,6 +154,22 @@ describe("Firsty client", () => {
     await expect(fetchEurToIdr()).rejects.toThrow(/Kurs EUR\/IDR/);
   });
 
+  it("does not count the balance Firsty holds for eSIMs in service as spendable", async () => {
+    stubFetch((url) =>
+      url.includes("/auth/token")
+        ? json({ access_token: "token", expires_in: 86_400 })
+        : json({ data: { balance: 425, reserved: 300, updatedAt: "" } }),
+    );
+    await expect(fetchFirstyBalance()).resolves.toMatchObject({ availableEur: 1.25, reservedEur: 3 });
+    stubFetch((url) =>
+      url.includes("/auth/token")
+        ? json({ access_token: "token", expires_in: 86_400 })
+        : json({ data: { balance: 100, reserved: 300, updatedAt: "" } }),
+    );
+    resetFirstyCache();
+    await expect(fetchFirstyBalance()).resolves.toMatchObject({ availableEur: 0 });
+  });
+
   it("reports a missing credential instead of calling the API", async () => {
     delete process.env["FIRSTY_CLIENT_ID"];
     const { calls } = stubFetch(() => json({}));
