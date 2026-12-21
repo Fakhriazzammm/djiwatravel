@@ -123,3 +123,34 @@ Semua tugas wajib end-to-end: sisi pelanggan dan sisi Admin (AGENTS.md).
 A → B → I → F+G → H → K/C → D (fee, butuh persetujuan) → J → L. M ditunda.
 Tiap tugas: tes unit, lalu uji di akun test dengan `esimVariant: sandbox` (`firsty sandbox install/usage`),
 dan satu uji `travel_ota` hanya atas izin pemilik karena memotong saldo.
+
+## Status aktivasi (2026-12-21)
+
+- **K/C (rekonsiliasi terjadwal): aktif.** Unit `djiwatravel-firsty-reconcile.{service,timer}` terpasang di
+  VPS dan `enabled`. Timer 15 menit berjalan sendiri (run 18:51:01, `firsty_reconcile_runs` bertambah).
+  Secret `FIRSTY_RECONCILE_TASK_SECRET` ada di `/etc/djiwatravel.env` dan `/etc/djiwatravel-task.env`.
+  Endpoint `/api/tasks/firsty-reconcile` diikuti `djiwa status`.
+- **Bentuk respons Firsty terbukti pada data nyata.** Satu order Firsty production
+  (`provider_order_no = 6335770000000002:633577000000000002`) tersinkron: `firsty_packages` 1 baris
+  (`active`, allowance 500 MB) dan `firsty_package_usage` 1 baris. `/packages` dan `/usage` cocok dengan
+  `mapFirstyPackages`.
+- **D (fee bulanan):** sudah masuk modal (`firstyActiveFeeEur`, 1 bulan fee per eSIM). Cocokkan dengan
+  invoice Firsty bulan pertama; kalau beda, ubah `FIRSTY_ACTIVE_FEE_MONTHS`.
+- **F, G:** jalur pelanggan dan Admin sudah live (commit `0282a51`), dan data nyata sekarang ada.
+
+## Keputusan yang dibutuhkan untuk H (top-up) sebelum implementasi
+
+H bukan sekadar menambah endpoint. `esim_provisioning_orders` punya `provider_order_no text unique`, jadi
+dua order tidak bisa memakai `profile:esim` yang sama. Dan `firsty_packages.package_reference` unik
+global, sehingga package top-up dimiliki oleh order mana pun yang lebih dulu menyinkronnya. Karena itu
+pilihan model produk harus ditentukan dulu:
+
+1. **Top-up sebagai order terpisah, eSIM di-merge (usul).** `customer_orders` baru + `topup_for_order_id`
+   menunjuk order asal. Tidak ada `esim_profiles` baru. Penempatan paket memakai `profileReference` dan
+   `esimReference` dari `provider_order_no` order asal lewat `POST .../packages`. Sisi pelanggan: detail
+   eSIM asal menampilkan sisa gabungan dan tombol "Tambah data". Sisi Admin: order top-up tampil sebagai
+   pesanan sendiri, tertaut ke order asal.
+2. **Top-up sebagai eSIM baru.** Tidak masuk akal karena top-up memakai eSIM yang sudah ada.
+
+Yang perlu disetujui: model 1 (dan apakah CTA muncul untuk pelanggan tamu juga, bukan hanya member).
+Uji `travel_ota` tetap tidak dijalankan tanpa izin, jadi tidak ada biaya.
