@@ -131,7 +131,7 @@ export async function firstyAccessToken(baseUrl = firstyBaseUrl()): Promise<stri
   return request;
 }
 
-async function firstyGet<T>(
+export async function firstyGet<T>(
   path: string,
   query: Record<string, string | number | undefined> = {},
   retryOn401 = true,
@@ -155,6 +155,36 @@ async function firstyGet<T>(
   const text = await response.text();
   if (!response.ok) {
     throw new Error(`Firsty GET ${path} ${response.status}: ${text.slice(0, 200)}`);
+  }
+  return JSON.parse(text) as T;
+}
+
+/** POST with a mandatory idempotency key: a retried order returns the first answer instead of a second eSIM. */
+export async function firstyPost<T>(
+  path: string,
+  body: unknown,
+  idempotencyKey: string,
+  retryOn401 = true,
+): Promise<T> {
+  const baseUrl = firstyBaseUrl();
+  const token = await firstyAccessToken(baseUrl);
+  const response = await fetch(`${baseUrl}${path}`, {
+    method: "POST",
+    headers: {
+      accept: "application/json",
+      "content-type": "application/json",
+      authorization: `Bearer ${token}`,
+      "x-idempotency-key": idempotencyKey,
+    },
+    body: JSON.stringify(body),
+  });
+  if (response.status === 401 && retryOn401) {
+    tokenCache.delete(baseUrl);
+    return firstyPost<T>(path, body, idempotencyKey, false);
+  }
+  const text = await response.text();
+  if (!response.ok) {
+    throw new Error(`Firsty POST ${path} ${response.status}: ${text.slice(0, 200)}`);
   }
   return JSON.parse(text) as T;
 }

@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { fetchFirstyEsim, firstyEsimToProfileRecord } from "./firsty-order";
 import { db } from "@/db/client.server";
 import { queryEsimAccessProfilesServer } from "./esim-access";
 import { fetchTripoOrder } from "./triposim";
@@ -140,12 +141,10 @@ export async function refreshTravelOrderProvisioning(
   );
   const provisioning = provisioningRows.rows[0] as
     { id?: string; provider?: string | null; provider_order_no?: string | null } | undefined;
-  // Firsty orders are not read back here yet; falling through would query eSIM Access with a
-  // Firsty reference.
-  if (provisioning?.provider === "firsty")
-    return { status: "PROVIDER_REFRESH_UNAVAILABLE", installable: false };
   const provider =
-    provisioning?.provider === "triposim" || provisioning?.provider === "iak"
+    provisioning?.provider === "triposim" ||
+    provisioning?.provider === "iak" ||
+    provisioning?.provider === "firsty"
       ? provisioning.provider
       : "esimaccess";
   const provisioningOrderId = String(provisioning?.id ?? "");
@@ -180,6 +179,9 @@ export async function refreshTravelOrderProvisioning(
     }
     const record = iakOrderToProfileRecord(order);
     records = record ? [record] : [];
+  } else if (provider === "firsty") {
+    // Always re-read from Firsty: webhooks only say that something changed.
+    records = [firstyEsimToProfileRecord(await fetchFirstyEsim(providerOrderNo))];
   } else if (provider === "triposim") {
     records = ((await fetchTripoOrder(providerOrderNo)).esims ?? []).map(tripoEsimToProfileRecord);
   } else {

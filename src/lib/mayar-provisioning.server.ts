@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { db, pool } from "@/db/client.server";
 import { orderEsimAccessProfilesServer } from "./esim-access";
 import { fetchProviderPriceUnits, providerForPackageCode } from "./esim-provider";
+import { firstyOrderNo, placeFirstyOrder } from "./firsty-order";
 import { TRIPO_UNITS_PER_CENT, placeTripoOrder } from "./triposim";
 import { placeIakOrder } from "./iak";
 import { getBalanceSnapshot } from "./sellability.server";
@@ -58,6 +59,16 @@ async function orderViaIak(
     return { success: false, errorCode: "IAK_FAILED", errorMsg: order.message || "IAK order failed" };
   }
   return { success: true, obj: { orderNo: order.refId, status: order.status.toUpperCase() } };
+}
+
+/** Places the Firsty order (eSIM + package in one call); the idempotency key makes a retry safe. */
+async function orderViaFirsty(
+  transactionId: string,
+  item: { packageCode: string },
+): Promise<ProviderResponse> {
+  const esim = await placeFirstyOrder({ transactionId, packageCode: item.packageCode });
+  // The activation code stays out of the stored response; profiles are stored encrypted.
+  return { success: true, obj: { orderNo: firstyOrderNo(esim), status: String(esim.status ?? "released").toUpperCase() } };
 }
 
 function providerResult(response: ProviderResponse) {
@@ -203,7 +214,8 @@ async function provisionSettledTravelOrderUnlocked(
     throw new Error("order_mixed_providers");
   }
   if (provider !== "esimaccess" && items.length !== 1) throw new Error("single_item_provider_only");
-  if (provider === "iak" && Number(items[0]!.quantity) !== 1) throw new Error("iak_single_quantity_only");
+  if ((provider === "iak" || provider === "firsty") && Number(items[0]!.quantity) !== 1)
+    throw new Error(`${provider}_single_quantity_only`);
   const livePrices = await fetchProviderPriceUnits(items.map((item) => item.provider_package_code));
   const packageInfoList = items.map((item) => {
     const snapshot = item.package_snapshot ?? {};
@@ -271,7 +283,9 @@ async function provisionSettledTravelOrderUnlocked(
         ? await orderViaTriposim(transactionId, packageInfoList[0]!)
         : provider === "iak"
           ? await orderViaIak(transactionId, packageInfoList[0]!)
-          : await orderEsimAccessProfilesServer({ transactionId, packageInfoList })
+          : provider === "firsty"
+            ? await orderViaFirsty(transactionId, packageInfoList[0]!)
+            : await orderEsimAccessProfilesServer({ transactionId, packageInfoList })
     ) as ProviderResponse;
     // The provider answers with `errorCode: null` on success, so only an explicit non-zero code
     // (or success: false) is a real failure. Reading `null` as an error discarded orders that the
