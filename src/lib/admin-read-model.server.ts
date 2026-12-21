@@ -282,7 +282,7 @@ export const getAdminOrderDetailHandler = async ({
   await requireAdmin();
   if (!UUID_RE.test(data.id)) return null;
   const orderResult = await db.execute(sql`
-      select o.id, o.public_order_code, o.status, o.currency_code, o.total_amount,
+      select o.id, o.public_order_code, o.status, o.currency_code, o.total_amount, o.topup_for_order_id,
              o.payment_provider, coalesce(a.payment_method, pd.payment_method) as payment_method, o.payment_reference, o.paid_at, o.created_at, o.updated_at,
              o.payment_expires_at, o.esim_activation_expires_at,
              o.device_platform, o.device_browser, o.device_model,

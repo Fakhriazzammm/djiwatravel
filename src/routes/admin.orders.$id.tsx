@@ -210,6 +210,14 @@ function AdminOrderDetail() {
                   : "Belum ada sinkronisasi pemakaian dari provider."}{" "}
                 Dihitung dari status dan pemakaian data dari provider.
               </p>
+              {order.topupForOrderId && (
+                <p className="mt-2 text-[13px]">
+                  Top-up untuk eSIM order{" "}
+                  <Link to="/admin/orders/$id" params={{ id: order.topupForOrderId }} className="underline">
+                    {order.topupForOrderId.slice(0, 8)}
+                  </Link>
+                </p>
+              )}
               {order.firstyPackages.length > 0 && (
                 <ul className="mt-3 divide-y text-[13px]">
                   {order.firstyPackages.map((pkg) => (
