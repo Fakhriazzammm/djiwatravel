@@ -123,13 +123,18 @@ export async function listOpenShortageAlerts(limit = 20): Promise<OpenShortageAl
   }));
 }
 
-/** Closes alerts the current balance now covers; they reopen by themselves if the shortage recurs. */
+/**
+ * Closes alerts the current balance now covers; they reopen by themselves if the shortage recurs.
+ * An alert about a package of a retired provider can never be covered by the Firsty balance and
+ * the package is no longer for sale, so it closes too.
+ */
 export async function resolveCoveredShortageAlerts(balanceUnits: number | null): Promise<void> {
   if (balanceUnits === null || !Number.isFinite(balanceUnits)) return;
   await pool.query(
     `update public.provider_shortage_alerts set resolved_at = now()
       where resolved_at is null
-        and (reason = 'balance_unknown' or required_units is null or required_units <= $1)`,
+        and (reason = 'balance_unknown' or required_units is null or required_units <= $1
+             or (kind = 'esim' and ref !~ '^firsty:'))`,
     [balanceUnits],
   );
 }

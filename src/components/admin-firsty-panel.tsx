@@ -19,7 +19,7 @@ export function AdminFirstyPanel({ ops }: { ops: AdminFirstyOps }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SectionHeading
           title="Firsty"
-          detail="Katalog, harga per GB, dan kurs dibaca langsung; hanya markup yang dikelola di sini."
+          detail="Harga modal, kurs, dan katalog dibaca langsung; hanya markup yang dikelola di sini."
         />
         <div className="flex gap-1.5">
           <StatusPill tone={live ? "warn" : "neutral"}>
@@ -35,27 +35,27 @@ export function AdminFirstyPanel({ ops }: { ops: AdminFirstyOps }) {
         columns={4}
         items={[
           {
-            label: "Saldo bebas",
-            value: idr(ops.availableIdr),
-            detail: `${eur(ops.availableEur)} · ditahan ${eur(ops.heldEur)} untuk eSIM aktif`,
-            tone: ops.availableEur < 5 ? "warn" : "good",
-          },
-          {
             label: "Kurs EUR",
             value: idr(ops.eurToIdr),
-            detail: "Kurs referensi ECB, diperbarui tiap 30 menit",
-            tone: "neutral",
-          },
-          {
-            label: "Katalog",
-            value: `${ops.planCount.toLocaleString("id-ID")} paket`,
-            detail: `${ops.ratedCountries} negara berharga · rate card ${ops.rateCardOn}`,
+            detail: "Kurs ECB, diperbarui tiap 30 menit",
             tone: "neutral",
           },
           {
             label: "Biaya order",
             value: eur(ops.orderFeeEur),
             detail: "Per eSIM, sudah masuk harga modal",
+            tone: "neutral",
+          },
+          {
+            label: "Rate card",
+            value: ops.rateCardOn,
+            detail: `${ops.ratedCountries} negara berharga`,
+            tone: "neutral",
+          },
+          {
+            label: "Saldo ditahan",
+            value: eur(ops.heldEur),
+            detail: `Dari ${eur(ops.availableEur + ops.heldEur)} total; sisa ${eur(ops.availableEur)} bisa dipakai`,
             tone: "neutral",
           },
         ]}
