@@ -180,6 +180,8 @@ export function paginateAdminCatalogRows(
 
 export type AdminCatalogRuleSummary = {
   globalPercent: number | null;
+  /** Percent as sold: the single value when every country rule agrees, else "min–max". */
+  percentLabel: string;
   globalFixedIdr: number | null;
   countryCount: number;
   packageCount: number;
@@ -194,7 +196,16 @@ export function summarizeActiveRules(
   const global = rules.filter((rule) => rule.scopeType === "global");
   const newest =
     [...rules].sort((a, b) => Date.parse(b.effectiveFrom) - Date.parse(a.effectiveFrom))[0] ?? null;
+  const globalPercent =
+    global.find((rule) => rule.markupType === "percentage")?.markupValue ?? defaults.markupPercent;
+  const countryPercents = rules
+    .filter((rule) => rule.scopeType === "country" && rule.markupType === "percentage")
+    .map((rule) => rule.markupValue);
+  const shown = countryPercents.length > 0 ? countryPercents : [globalPercent];
+  const low = Math.min(...shown);
+  const high = Math.max(...shown);
   return {
+    percentLabel: low === high ? `${low}%` : `${low}–${high}%`,
     globalPercent:
       global.find((rule) => rule.markupType === "percentage")?.markupValue ??
       defaults.markupPercent,

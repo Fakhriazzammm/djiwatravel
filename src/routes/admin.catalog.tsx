@@ -377,7 +377,7 @@ function AdminCatalogPage() {
             },
             {
               label: "Profit",
-              value: `${ruleSummary.globalPercent ?? data.defaults.markupPercent}%`,
+              value: ruleSummary.percentLabel,
               detail:
                 ruleSummary.countryCount + ruleSummary.packageCount > 0
                   ? `${ruleSummary.countryCount} negara · ${ruleSummary.packageCount} paket khusus`
