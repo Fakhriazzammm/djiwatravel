@@ -7,6 +7,7 @@ import {
   ChevronRight,
   ChevronUp,
   History,
+  LoaderCircle,
   Percent,
   RefreshCw,
   RotateCcw,
@@ -15,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 
 import {
@@ -153,9 +154,13 @@ function AdminCatalogPage() {
   }, [markupFixed, markupPercent]);
 
   const markupProblems = validatePriceRuleInput(markupInput);
-  const reasonOk = reason.trim().length >= 4;
+  // The note is optional: an empty one is saved as a plain default so the audit trail never blocks you.
+  const effectiveReason = reason.trim().length >= 4 ? reason.trim() : "Ubah profit massal";
+  const touched = markupPercent.trim() !== "" || markupFixed.trim() !== "";
   const selectionCount = scopeAllFiltered ? slice.filteredCount : selected.size;
-  const bulkReady = markupProblems.length === 0 && reasonOk && selectionCount > 0 && !busy;
+  const [previewing, setPreviewing] = useState(false);
+  const lossBlocked = (preview?.summary.lossMaking ?? 0) > 0;
+  const bulkReady = markupProblems.length === 0 && selectionCount > 0 && !busy && !previewing;
   const editorOpen = selectionCount > 0 || editing !== null;
 
   const navigate = (next: Partial<z.infer<typeof searchSchema>>) =>
@@ -177,27 +182,33 @@ function AdminCatalogPage() {
       ? { mode: "filter" as const, filter: { q: search.q, status: search.status } }
       : { mode: "codes" as const, packageCodes: [...selected] };
 
-  const runPreview = async () => {
-    setBusy(true);
-    setNotice(null);
-    try {
-      const result = await previewCataloguePricing({
-        data: {
-          selection: selectionPayload(),
-          markup: markupInput,
-          scopeTarget: "auto",
-        } as never,
-      });
-      setPreview(result);
-    } catch (error) {
-      setNotice({
-        tone: "danger",
-        text: error instanceof Error ? error.message : "Preview gagal.",
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
+  // The impact is computed as you type, so there is one step left: Terapkan.
+  const previewKey = `${scopeAllFiltered ? `all:${search.q}:${search.status}` : [...selected].sort().join(",")}|${markupInput.markupPercent}|${markupInput.fixedMarkupIdr}`;
+  useEffect(() => {
+    setPreview(null);
+    if (markupProblems.length > 0 || selectionCount === 0) return;
+    let cancelled = false;
+    setPreviewing(true);
+    const timer = setTimeout(async () => {
+      try {
+        const result = await previewCataloguePricing({
+          data: { selection: selectionPayload(), markup: markupInput, scopeTarget: "auto" } as never,
+        });
+        if (!cancelled) setPreview(result);
+      } catch (error) {
+        if (!cancelled)
+          setNotice({ tone: "danger", text: error instanceof Error ? error.message : "Preview gagal." });
+      } finally {
+        if (!cancelled) setPreviewing(false);
+      }
+    }, 450);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      setPreviewing(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewKey]);
 
   const runApply = async () => {
     setBusy(true);
@@ -208,7 +219,7 @@ function AdminCatalogPage() {
           selection: selectionPayload(),
           markup: markupInput,
           scopeTarget: "auto",
-          reason: reason.trim(),
+          reason: effectiveReason,
           allowLoss: false,
         } as never,
       });
@@ -1023,7 +1034,7 @@ function AdminCatalogPage() {
             <div
               role="region"
               aria-label="Ubah profit"
-              className="pointer-events-auto w-full max-w-lg space-y-2.5 rounded-2xl border border-border bg-surface p-3 shadow-[0_8px_32px_rgba(0,0,0,0.18)]"
+              className="pointer-events-auto w-full max-w-xl space-y-2.5 rounded-2xl border border-border bg-surface p-3 shadow-[0_8px_32px_rgba(0,0,0,0.18)]"
             >
               <div className="flex items-center justify-between gap-2">
                 <p className="min-w-0 truncate text-[13px] font-semibold">
@@ -1042,50 +1053,64 @@ function AdminCatalogPage() {
                   <X className="size-4" />
                 </button>
               </div>
-              <div className="grid grid-cols-2 gap-2 text-[12px]">
-                <label className="space-y-1">
-                  <span className="text-muted-foreground">Profit %</span>
-                  <span className="flex min-h-10 items-center gap-1 rounded-xl border border-border px-2.5">
-                    <Percent className="size-3.5 text-muted-foreground" />
-                    <input
-                      value={markupPercent}
-                      onChange={(event) => setMarkupPercent(event.target.value)}
-                      inputMode="decimal"
-                      placeholder="25"
-                      aria-label="Profit persen"
-                      className="w-full min-w-0 bg-transparent text-[14px] outline-none"
-                    />
-                  </span>
-                </label>
-                <label className="space-y-1">
-                  <span className="text-muted-foreground">Tambahan Rp (opsional)</span>
-                  <span className="flex min-h-10 items-center gap-1 rounded-xl border border-border px-2.5">
-                    <span className="text-muted-foreground">Rp</span>
-                    <MoneyInput
-                      value={markupFixed}
-                      onValueChange={setMarkupFixed}
-                      placeholder="1.000"
-                      aria-label="Profit nominal"
-                      className="w-full min-w-0 bg-transparent text-[14px] outline-none"
-                    />
-                  </span>
-                </label>
+              <div className="space-y-1 text-[12px]">
+                <span className="text-muted-foreground">Profit di atas harga modal</span>
+                <span className="flex min-h-11 items-center gap-1 rounded-xl border border-border px-3">
+                  <input
+                    value={markupPercent}
+                    onChange={(event) => setMarkupPercent(event.target.value)}
+                    inputMode="decimal"
+                    placeholder="mis. 25"
+                    aria-label="Profit persen"
+                    autoFocus
+                    className="w-full min-w-0 bg-transparent text-[16px] font-semibold outline-none"
+                  />
+                  <Percent className="size-4 text-muted-foreground" />
+                </span>
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {[15, 20, 25, 30, 40].map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setMarkupPercent(String(value))}
+                      className={`min-h-8 rounded-full border px-3 text-[12px] font-semibold ${markupPercent.trim() === String(value) ? "border-brand-red bg-brand-red-soft text-brand-red" : "border-border"}`}
+                    >
+                      {value}%
+                    </button>
+                  ))}
+                </div>
               </div>
+              <label className="flex items-center gap-2 text-[12px]">
+                <span className="shrink-0 text-muted-foreground">+ Tambahan per paket</span>
+                <span className="flex min-h-10 min-w-0 flex-1 items-center gap-1 rounded-xl border border-border px-2.5">
+                  <span className="text-muted-foreground">Rp</span>
+                  <MoneyInput
+                    value={markupFixed}
+                    onValueChange={setMarkupFixed}
+                    placeholder="0 (opsional)"
+                    aria-label="Profit nominal"
+                    className="w-full min-w-0 bg-transparent text-[14px] outline-none"
+                  />
+                </span>
+              </label>
               <input
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
-                placeholder="Alasan perubahan (wajib, untuk audit)"
-                aria-label="Alasan perubahan"
+                placeholder="Catatan (opsional)"
+                aria-label="Catatan perubahan"
                 className="min-h-10 w-full rounded-xl border border-border px-2.5 text-[13px] outline-none"
               />
-              {(markupProblems.length > 0 || !reasonOk) && (
-                <p className="text-[11.5px] text-[#9a6100]">
-                  {[
-                    ...markupProblems,
-                    ...(reasonOk ? [] : ["Alasan minimal 4 karakter (wajib untuk audit)."]),
-                  ].join(" ")}
+              {touched && markupProblems.length > 0 ? (
+                <p className="text-[11.5px] text-destructive">{markupProblems.join(" ")}</p>
+              ) : !touched ? (
+                <p className="text-[11.5px] text-muted-foreground">
+                  Isi profit persen atau pilih salah satu angka di atas. Dampaknya langsung dihitung.
                 </p>
-              )}
+              ) : previewing ? (
+                <p className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+                  <LoaderCircle className="size-3.5 animate-spin" /> Menghitung dampak…
+                </p>
+              ) : null}
               {preview && (
                 <div className="rounded-xl bg-secondary p-2 text-[12px]">
                   <p className="font-semibold">
@@ -1143,24 +1168,14 @@ function AdminCatalogPage() {
                   )}
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={runPreview}
-                  disabled={!bulkReady}
-                  className="min-h-10 rounded-xl border border-border text-[13px] font-semibold disabled:opacity-40"
-                >
-                  Lihat dampak
-                </button>
-                <button
-                  type="button"
-                  onClick={runApply}
-                  disabled={!bulkReady || !preview}
-                  className="min-h-10 rounded-xl bg-brand-red text-[13px] font-semibold text-white disabled:opacity-40"
-                >
-                  Terapkan
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={runApply}
+                disabled={!bulkReady || !preview || lossBlocked}
+                className="min-h-11 w-full rounded-xl bg-brand-red text-[14px] font-semibold text-white disabled:opacity-40"
+              >
+                {busy ? "Menyimpan…" : `Terapkan ke ${selectionCount.toLocaleString("id-ID")} paket`}
+              </button>
             </div>
           </div>
         </FixedLayer>

@@ -43,7 +43,8 @@ export type PricingDefaults = { markupPercent: number; fixedMarkupIdr: number };
 
 export const PRICE_RULE_PERCENT_MAX = 500;
 /** One bulk action may touch at most this many packages; larger selections must be narrowed. */
-export const MAX_BATCH_PACKAGES = 500;
+/** Above the whole catalogue (~1.5k plans) so "select all" always works; only a runaway request is refused. */
+export const MAX_BATCH_PACKAGES = 5000;
 
 const SCOPE_ORDER: readonly PriceRuleScope[] = ["package", "country", "global"];
 const RESELLER_DEFAULTS: PricingDefaults = {
