@@ -15,7 +15,6 @@ import {
   clampDays,
   initialDays,
   isDailyQuota,
-  matchesQuota,
   matchPackagesForDays,
   pricePerChosenDay,
   sliderMarks,
@@ -336,6 +335,20 @@ function LiveSyncNotice({ message, onRefresh }: { message: string; onRefresh: ()
   );
 }
 
+const GB_BYTES = 1024 ** 3;
+const SIZE_FILTERS = [
+  { id: "s", label: "≤ 1 GB", test: (gb: number) => gb <= 1.05 },
+  { id: "m", label: "2–5 GB", test: (gb: number) => gb > 1.05 && gb <= 5.25 },
+  { id: "l", label: "6–15 GB", test: (gb: number) => gb > 5.25 && gb <= 15.5 },
+  { id: "xl", label: "15+ GB", test: (gb: number) => gb > 15.5 },
+];
+
+function matchesSize(pkg: ViewPackage, id: string): boolean {
+  if (id === "all") return true;
+  const gb = pkg.unlimited ? Number.POSITIVE_INFINITY : pkg.volumeBytes / GB_BYTES;
+  return SIZE_FILTERS.find((f) => f.id === id)?.test(gb) ?? true;
+}
+
 /** One package: big quota left, kind and validity in the middle, price and price per day right. */
 function PlanRow({
   pkg,
@@ -527,7 +540,7 @@ function Destination() {
   } = Route.useLoaderData();
   const availability = Route.useSearch().availability ?? "all";
   const isRegionalDestination = destination.region === "Regional";
-  const [quota, setQuota] = useState<QuotaFilter>("all");
+  const [quota, setQuota] = useState<string>("all");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [longerVisible, setLongerVisible] = useState(LONGER_PAGE);
@@ -576,18 +589,22 @@ function Destination() {
     setLongerVisible(LONGER_PAGE);
   }, [destination.code]);
 
-  // Only offer quota types this destination really has (Firsty has no daily-quota plans).
-  const dailyCount = livePool.filter((pkg) => matchesQuota(pkg, "daily")).length;
-  const totalCount = livePool.filter((pkg) => matchesQuota(pkg, "total")).length;
-  const quotaOptions = [
+  // Filter by how much data, using only the sizes this destination really sells.
+  const quotaOptions: Array<[string, string, number]> = [
     ["all", "Semua", livePool.length],
-    ...(totalCount > 0 ? [["total", "Total", totalCount]] : []),
-    ...(dailyCount > 0 ? [["daily", "Harian", dailyCount]] : []),
-  ] as Array<[QuotaFilter, string, number]>;
+    ...SIZE_FILTERS.map(
+      (f) =>
+        [f.id, f.label, livePool.filter((pkg) => matchesSize(pkg, f.id)).length] as [
+          string,
+          string,
+          number,
+        ],
+    ).filter(([, , count]) => count > 0),
+  ];
   useEffect(() => {
     if (quota !== "all" && !quotaOptions.some(([key]) => key === quota)) setQuota("all");
   }, [quota, quotaOptions.length]);
-  const quotaPool = livePool.filter((pkg) => matchesQuota(pkg, quota));
+  const quotaPool = livePool.filter((pkg) => matchesSize(pkg, quota));
   // Range tabs (slider off): count per bucket, the active one falls back to the seller's, then the first.
   const bucketCounts = new Map<DurationFilterId, number>();
   for (const pkg of livePool) {
@@ -612,12 +629,12 @@ function Destination() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [daySlider, quotaPool.length, quota, days, activeBucket, livePool]);
   const regionalFit = matchPackagesForDays(
-    regionalPool.filter((pkg) => matchesQuota(pkg, quota)),
+    regionalPool.filter((pkg) => matchesSize(pkg, quota)),
     daySlider ? days : 1,
   );
   const regionalList = [...regionalFit.fit, ...regionalFit.longer].slice(0, 8);
   const offList = matchPackagesForDays(
-    offPool.filter((pkg) => matchesQuota(pkg, quota)),
+    offPool.filter((pkg) => matchesSize(pkg, quota)),
     daySlider ? days : 1,
   );
   const offShown = [...offList.fit, ...offList.longer];
@@ -881,14 +898,14 @@ function Destination() {
                     ? `Belum ada paket untuk ${days} hari`
                     : "Belum ada paket pada tampilan ini."}
               </p>
-              <p className="mt-1 text-xs">Kurangi hari atau ganti jenis kuota.</p>
+              <p className="mt-1 text-xs">Coba pilih ukuran kuota lain.</p>
               {quota !== "all" && (
                 <button
                   type="button"
                   onClick={() => setQuota("all")}
                   className="tap mt-2 min-h-10 rounded-xl bg-secondary px-3 text-[13px] font-semibold"
                 >
-                  Semua jenis kuota
+                  Semua ukuran
                 </button>
               )}
             </div>
