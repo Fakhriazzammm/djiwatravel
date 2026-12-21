@@ -11,7 +11,6 @@ import {
 } from "@/components/admin-shell";
 import { requireAdmin } from "@/lib/admin-guard";
 import { formatAdminDateTime, humanizeAdminStatus } from "@/lib/admin-display";
-import { AdminFirstyPanel } from "@/components/admin-firsty-panel";
 import {
   readAdminFirstyOps,
   readAdminPreorders,
@@ -97,7 +96,6 @@ function AdminPreorders() {
               Perbarui saldo
             </button>
           </div>
-          <AdminFirstyPanel ops={data.firsty} />
           <AdminStatStrip
             className="mt-3"
             items={[

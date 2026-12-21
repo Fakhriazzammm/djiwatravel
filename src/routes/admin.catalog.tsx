@@ -30,7 +30,6 @@ import { FixedLayer } from "@/components/motion-primitives";
 import { useTypingPlaceholder } from "@/hooks/use-typing-placeholder";
 import { formatAdminDateTime } from "@/lib/admin-display";
 import { BYTES_PER_GB, BYTES_PER_MB, isUnlimitedVolume } from "@/lib/data-allowance";
-import { AdminFirstyPanel } from "@/components/admin-firsty-panel";
 import { readAdminCatalogPage } from "@/lib/admin-catalog.fn";
 import { readAdminFirstyOps } from "@/lib/admin-preorders.fn";
 import { validatePriceRuleInput } from "@/lib/price-rules";
@@ -107,6 +106,7 @@ function dataLabel(bytes: number): string {
 
 function AdminCatalogPage() {
   const data = Route.useLoaderData();
+  const firstyOps = data.firsty.state === "ok" ? data.firsty : null;
   const search = Route.useSearch();
   const router = useRouter();
   const { slice, kpi, balance, meta, ruleSummary, shortageAlerts } = data;
@@ -335,14 +335,17 @@ function AdminCatalogPage() {
   return (
     <AdminShell title="Katalog & Pricing" subtitle="Monitor katalog provider, saldo, dan profit">
       <div className={`space-y-2 ${editorOpen ? "pb-72" : ""}`}>
-        <AdminFirstyPanel ops={data.firsty} />
         <AdminStatStrip
-          columns={3}
+          columns={firstyOps ? 4 : 3}
           items={[
             {
               label: `Saldo ${data.provider.label}`,
               value: idr(balance.idrReference),
-              detail: balance.usd === null ? "belum terbaca" : usd(balance.usd),
+              detail: firstyOps
+                ? `€${firstyOps.availableEur.toFixed(2)} bebas · ditahan €${firstyOps.heldEur.toFixed(2)} untuk eSIM aktif`
+                : balance.usd === null
+                  ? "belum terbaca"
+                  : usd(balance.usd),
               tone:
                 balance.state === "ok"
                   ? balance.usd !== null && balance.usd < 5
@@ -364,6 +367,16 @@ function AdminCatalogPage() {
                   ? `${ruleSummary.countryCount} negara · ${ruleSummary.packageCount} paket khusus`
                   : "semua paket",
             },
+            ...(firstyOps
+              ? [
+                  {
+                    label: "Kurs EUR",
+                    value: idr(firstyOps.eurToIdr),
+                    detail: `Biaya order €${firstyOps.orderFeeEur.toFixed(2)} · rate card ${firstyOps.rateCardOn} · ${firstyOps.environment === "live" ? "LIVE" : "TEST"}`,
+                    tone: "neutral" as const,
+                  },
+                ]
+              : []),
           ]}
         />
 
