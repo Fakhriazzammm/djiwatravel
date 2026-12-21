@@ -77,7 +77,7 @@ export function HomeContextCard({
       className="relative z-[4] -mt-6 overflow-hidden rounded-2xl bg-[linear-gradient(135deg,#fff,#fff4f2)] p-3 shadow-[0_8px_24px_rgb(0_0_0/0.12)]"
     >
       <div className="flex items-center gap-3">
-        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-red-soft text-brand-red">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-red-soft text-brand-red">
           {art ? (
             <motion.img
               src={art}
@@ -86,7 +86,7 @@ export function HomeContextCard({
               draggable={false}
               animate={{ y: [0, -3, 0], rotate: [-3, 3, -3] }}
               transition={{ duration: 3.6, repeat: Infinity, ease: "easeInOut" }}
-              className="size-11 select-none"
+              className="size-9 select-none"
             />
           ) : (
             <Icon className="size-5" aria-hidden="true" />
