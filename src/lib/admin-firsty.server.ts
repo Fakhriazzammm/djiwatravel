@@ -6,7 +6,7 @@ import {
   fetchFirstyPriceList,
   firstyEnvironment,
 } from "./firsty";
-import { firstyOrderFeeEur } from "./firsty-catalog";
+import { firstyOrderFeeEur, firstyActiveFeeEur } from "./firsty-catalog";
 import { activeEsimProvider } from "./esim-provider";
 
 export type AdminFirstyOps =
@@ -22,6 +22,7 @@ export type AdminFirstyOps =
       availableIdr: number;
       eurToIdr: number;
       orderFeeEur: number;
+      activeFeeEur: number;
       rateCardOn: string;
       ratedCountries: number;
       planCount: number;
@@ -51,6 +52,7 @@ export async function readAdminFirstyOpsHandler(): Promise<AdminFirstyOps> {
       availableIdr: Math.round(balance.availableEur * eurToIdr),
       eurToIdr,
       orderFeeEur: firstyOrderFeeEur(priceList),
+      activeFeeEur: firstyActiveFeeEur(priceList),
       rateCardOn: priceList.on,
       ratedCountries: priceList.dataUsageRates.length,
       planCount: plans.length,

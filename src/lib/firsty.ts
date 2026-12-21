@@ -131,62 +131,98 @@ export async function firstyAccessToken(baseUrl = firstyBaseUrl()): Promise<stri
   return request;
 }
 
-export async function firstyGet<T>(
+/** An API error with the status and the `code` Firsty documents (errors-and-retries). */
+export class FirstyApiError extends Error {
+  constructor(
+    readonly method: string,
+    readonly path: string,
+    readonly status: number,
+    readonly code: string | null,
+    body: string,
+  ) {
+    super(`Firsty ${method} ${path} ${status}: ${body.slice(0, 200)}`);
+    this.name = "FirstyApiError";
+  }
+  /** 402: the Firsty balance is below the minimum; retrying fails until someone tops up. */
+  get isBalanceLow(): boolean {
+    return this.status === 402;
+  }
+}
+
+const MAX_ATTEMPTS = 4;
+
+/** Seconds from Retry-After, else exponential backoff with jitter (429, and 423 for the same key). */
+export function firstyRetryDelayMs(attempt: number, retryAfter: string | null, random = Math.random): number {
+  const seconds = Number(retryAfter);
+  if (retryAfter !== null && Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds, 30) * 1000;
+  return Math.min(500 * 2 ** attempt, 8000) * (0.5 + random() / 2);
+}
+
+async function firstyRequest<T>(
+  method: "GET" | "POST",
   path: string,
-  query: Record<string, string | number | undefined> = {},
-  retryOn401 = true,
+  init: { query?: Record<string, string | number | undefined>; body?: unknown; idempotencyKey?: string },
 ): Promise<T> {
   const baseUrl = firstyBaseUrl();
-  const token = await firstyAccessToken(baseUrl);
   const url = new URL(`${baseUrl}${path}`);
-  for (const [key, value] of Object.entries(query)) {
+  for (const [key, value] of Object.entries(init.query ?? {})) {
     if (value === undefined) continue;
     const text = `${value}`.trim();
     if (text !== "") url.searchParams.set(key, text);
   }
-  const response = await fetch(url, {
-    method: "GET",
-    headers: { accept: "application/json", authorization: `Bearer ${token}` },
-  });
-  if (response.status === 401 && retryOn401) {
-    tokenCache.delete(baseUrl);
-    return firstyGet<T>(path, query, false);
+  let refreshed = false;
+  for (let attempt = 0; ; attempt += 1) {
+    const token = await firstyAccessToken(baseUrl);
+    const headers: Record<string, string> = { accept: "application/json", authorization: `Bearer ${token}` };
+    if (method === "POST") {
+      headers["content-type"] = "application/json";
+      if (init.idempotencyKey) headers["x-idempotency-key"] = init.idempotencyKey;
+    }
+    const response = await fetch(url, {
+      method,
+      headers,
+      ...(method === "POST" ? { body: JSON.stringify(init.body) } : {}),
+    });
+    // 401: fetch a new token once. If that fails too the credentials are wrong.
+    if (response.status === 401 && !refreshed) {
+      refreshed = true;
+      tokenCache.delete(baseUrl);
+      continue;
+    }
+    // 429 is answered before an idempotency key is stored, and 423 means the same key is still
+    // running: both are safe to repeat with the same request.
+    const retryable = response.status === 429 || (response.status === 423 && method === "POST");
+    if (retryable && attempt < MAX_ATTEMPTS - 1) {
+      await new Promise((resolve) =>
+        setTimeout(resolve, firstyRetryDelayMs(attempt, response.headers.get("retry-after"))),
+      );
+      continue;
+    }
+    const text = await response.text();
+    if (!response.ok) {
+      let code: string | null = null;
+      try {
+        const parsed = JSON.parse(text) as { code?: unknown };
+        code = typeof parsed.code === "string" ? parsed.code : null;
+      } catch {
+        // not a problem body
+      }
+      throw new FirstyApiError(method, path, response.status, code, text);
+    }
+    return JSON.parse(text) as T;
   }
-  const text = await response.text();
-  if (!response.ok) {
-    throw new Error(`Firsty GET ${path} ${response.status}: ${text.slice(0, 200)}`);
-  }
-  return JSON.parse(text) as T;
+}
+
+export function firstyGet<T>(
+  path: string,
+  query: Record<string, string | number | undefined> = {},
+): Promise<T> {
+  return firstyRequest<T>("GET", path, { query });
 }
 
 /** POST with a mandatory idempotency key: a retried order returns the first answer instead of a second eSIM. */
-export async function firstyPost<T>(
-  path: string,
-  body: unknown,
-  idempotencyKey: string,
-  retryOn401 = true,
-): Promise<T> {
-  const baseUrl = firstyBaseUrl();
-  const token = await firstyAccessToken(baseUrl);
-  const response = await fetch(`${baseUrl}${path}`, {
-    method: "POST",
-    headers: {
-      accept: "application/json",
-      "content-type": "application/json",
-      authorization: `Bearer ${token}`,
-      "x-idempotency-key": idempotencyKey,
-    },
-    body: JSON.stringify(body),
-  });
-  if (response.status === 401 && retryOn401) {
-    tokenCache.delete(baseUrl);
-    return firstyPost<T>(path, body, idempotencyKey, false);
-  }
-  const text = await response.text();
-  if (!response.ok) {
-    throw new Error(`Firsty POST ${path} ${response.status}: ${text.slice(0, 200)}`);
-  }
-  return JSON.parse(text) as T;
+export function firstyPost<T>(path: string, body: unknown, idempotencyKey: string): Promise<T> {
+  return firstyRequest<T>("POST", path, { body, idempotencyKey });
 }
 
 const CATALOG_TTL_MS = 30 * 60 * 1000;

@@ -15,6 +15,7 @@ import { eurToProviderUnits, type FirstyPlan, type FirstyPriceList } from "./fir
 
 export const FIRSTY_PROVIDER = "firsty";
 export const FIRSTY_ORDER_FEE_CODE = "esim.order";
+export const FIRSTY_ACTIVE_FEE_CODE = "esim.recurring";
 const FIRSTY_PACKAGE_PREFIX = "firsty:";
 const MIB_PER_GIB = 1024;
 const BYTES_PER_GIB = 1024 ** 3;
@@ -42,6 +43,9 @@ export type FirstyPlanCost = {
   coveredCountries: number;
   ratedCountries: number;
   orderFeeEur: number;
+  /** Monthly fee Firsty charges per active eSIM, and the months of it this plan's validity covers. */
+  activeFeeEur: number;
+  activeFeeMonths: number;
 };
 
 export type FirstyProviderPackage = {
@@ -76,6 +80,19 @@ export function firstyOrderFeeEur(priceList: FirstyPriceList): number {
   return Number.isFinite(cents) && cents > 0 ? cents / 100 : 0;
 }
 
+export function firstyActiveFeeEur(priceList: FirstyPriceList): number {
+  const fee = priceList.fixedCosts.find((cost) => cost.costTypeCode === FIRSTY_ACTIVE_FEE_CODE);
+  const cents = Number(fee?.eurCents);
+  return Number.isFinite(cents) && cents > 0 ? cents / 100 : 0;
+}
+
+/**
+ * Months of the active-eSIM fee built into a plan's price. One: the fee is billed per month an
+ * eSIM is in service, and a plan's validity (up to 365 days) is its expiry window, not how long it
+ * stays in service. Raise it only against a real Firsty invoice.
+ */
+export const FIRSTY_ACTIVE_FEE_MONTHS = 1;
+
 function rateForCountry(priceList: FirstyPriceList, countryCode: string): number | null {
   const code = countryCode.trim().toUpperCase();
   if (!code) return null;
@@ -104,14 +121,18 @@ export function firstyPlanCostEur(
   const single = covered.length === 1 && rates.length === 1;
   const eurPerGb = single ? rates[0]! : rates.reduce((sum, rate) => sum + rate, 0) / rates.length;
   const orderFeeEur = firstyOrderFeeEur(priceList);
+  const activeFeeEur = firstyActiveFeeEur(priceList);
+  const activeFeeMonths = FIRSTY_ACTIVE_FEE_MONTHS;
   return {
-    eur: gb * eurPerGb + orderFeeEur,
+    eur: gb * eurPerGb + orderFeeEur + activeFeeEur * activeFeeMonths,
     gb,
     eurPerGb,
     basis: single ? "country" : "coverage-mean",
     coveredCountries: covered.length,
     ratedCountries: rates.length,
     orderFeeEur,
+    activeFeeEur,
+    activeFeeMonths,
   };
 }
 

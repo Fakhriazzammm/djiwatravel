@@ -170,3 +170,17 @@ describe("Firsty webhook", () => {
     ).toBe(false);
   });
 });
+
+import { firstyRetryDelayMs } from "@/lib/firsty";
+
+describe("firsty retry delay", () => {
+  it("honours Retry-After seconds, capped at 30", () => {
+    expect(firstyRetryDelayMs(0, "3")).toBe(3000);
+    expect(firstyRetryDelayMs(0, "120")).toBe(30000);
+  });
+  it("backs off exponentially with jitter without Retry-After", () => {
+    expect(firstyRetryDelayMs(0, null, () => 1)).toBe(500);
+    expect(firstyRetryDelayMs(2, null, () => 0)).toBe(1000);
+    expect(firstyRetryDelayMs(9, null, () => 1)).toBe(8000);
+  });
+});

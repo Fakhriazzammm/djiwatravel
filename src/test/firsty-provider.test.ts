@@ -193,7 +193,8 @@ describe("Firsty plan pricing", () => {
     expect(cost?.gb).toBeCloseTo(5000 / 1024, 6);
     expect(cost?.eurPerGb).toBe(0.86);
     expect(cost?.orderFeeEur).toBe(0.75);
-    expect(cost?.eur).toBeCloseTo((5000 / 1024) * 0.86 + 0.75, 6);
+    expect(cost?.activeFeeEur).toBe(0.66);
+    expect(cost?.eur).toBeCloseTo((5000 / 1024) * 0.86 + 0.75 + 0.66 * (cost?.activeFeeMonths ?? 0), 6);
   });
 
   it("estimates a regional plan from the mean of its covered countries", () => {
@@ -219,7 +220,7 @@ describe("Firsty plan pricing", () => {
     expect(pkg?.locationCode).toBe("SG");
     expect(pkg?.duration).toBe(365);
     expect(pkg?.volume).toBe(5000 * 1024 ** 2);
-    expect(pkg?.price).toBe(eurToProviderUnits((5000 / 1024) * 0.86 + 0.75, PRICES.eurToIdr));
+    expect(pkg?.price).toBe(eurToProviderUnits((5000 / 1024) * 0.86 + 0.75 + 0.66, PRICES.eurToIdr));
     expect(pkg?.unlimited).toBe(false);
     expect(pkg?.firsty.cost.basis).toBe("country");
   });
@@ -259,7 +260,7 @@ describe("Firsty provider routing and markup", () => {
     expect(normalized.provider).toBe("firsty");
     expect(normalized.pricingSource).toBe("default");
     // 4.94921875 EUR at the fixture's 19,000 IDR/EUR -> 94,036 IDR cost; +25% markup -> round up to 118,000 IDR.
-    expect(normalized.sellingPrice.providerCostIdr).toBe(94_036);
-    expect(normalized.sellingPrice.sellingPriceIdr).toBe(118_000);
+    expect(normalized.sellingPrice.providerCostIdr).toBe(106_575);
+    expect(normalized.sellingPrice.sellingPriceIdr).toBe(134_000);
   });
 });

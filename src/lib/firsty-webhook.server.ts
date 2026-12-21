@@ -1,9 +1,12 @@
 import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db } from "@/db/client.server";
+import { isFirstyPackageEvent, isMissingTableError } from "@/lib/firsty-packages";
+import { syncFirstyPackages } from "@/lib/firsty-packages.server";
 import { refreshTravelOrderProvisioning } from "@/lib/esim-provisioning-refresh.server";
 import {
   isFirstyFailureEvent,
+  type FirstyWebhookEvent,
   normalizeFirstyEvent,
   verifyFirstySignature,
 } from "@/lib/firsty-webhook";
@@ -14,13 +17,18 @@ function json(body: Record<string, unknown>, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-/** The Djiwa order a Firsty event belongs to: by ICCID, or by the stored eSIM reference. */
-async function findOrderId(iccid: string | null, esimReference: string | null) {
-  if (!iccid && !esimReference) return null;
+/**
+ * The Djiwa order a Firsty event belongs to. provider_order_no is `profileReference:esimReference`,
+ * so the eSIM reference is its second part; our own external id and the ICCID are fallbacks.
+ */
+async function findOrderId(event: Pick<FirstyWebhookEvent, "iccid" | "esimReference" | "externalId">) {
+  const { iccid, esimReference, externalId } = event;
+  if (!iccid && !esimReference && !externalId) return null;
   const rows = await db.execute(sql`
     select p.order_id from public.esim_provisioning_orders p
     where p.provider = 'firsty' and (
-      (${esimReference}::text is not null and p.provider_order_no = ${esimReference})
+      (${esimReference}::text is not null and split_part(p.provider_order_no, ':', 2) = ${esimReference})
+      or (${externalId}::text is not null and p.provider_transaction_id = ${externalId})
       or (${iccid}::text is not null and exists (
         select 1 from public.esim_profiles e where e.provisioning_order_id = p.id and e.iccid = ${iccid}))
     ) limit 1`);
@@ -60,7 +68,12 @@ export async function receiveFirstyWebhook(request: Request): Promise<Response> 
     );
     if (seen.rows.length > 0) return json({ ok: true, duplicate: true });
 
-    const orderId = await findOrderId(event.iccid, event.esimReference);
+    const orderId = await findOrderId(event);
+    // Our own id but no order yet: the event beat the order response. Answer 503 without recording
+    // it, so Firsty retries after the order is stored.
+    if (!orderId && event.externalId?.startsWith("DJIWA-")) {
+      return json({ error: "order_not_stored_yet" }, 503);
+    }
     if (orderId) {
       if (isFirstyFailureEvent(event.type)) {
         // Only an order still being delivered fails; a delivered eSIM that later ends normally
@@ -74,6 +87,12 @@ export async function receiveFirstyWebhook(request: Request): Promise<Response> 
       } else {
         // The event is only a nudge: profile and usage are re-read from Firsty, so a forged or
         // reordered event can never write data of its own.
+        if (isFirstyPackageEvent(event.type)) {
+          // Without migration 095 there is nowhere to store packages: skip, the order refresh still runs.
+          await syncFirstyPackages(orderId, "webhook").catch((error: unknown) => {
+            if (!isMissingTableError(error)) throw error;
+          });
+        }
         await refreshTravelOrderProvisioning(orderId, { force: true });
       }
     }

@@ -13,6 +13,7 @@ import {
 import { normalizePaymentQuery, type PaymentQuery } from "@/lib/admin-metrics";
 import { RESELLER_CONFIG } from "@/lib/reseller-config";
 import { PROVISIONING_DELAY_MS } from "@/lib/esim-provisioning-delay";
+import { isMissingTableError } from "@/lib/firsty-packages";
 import { fetchProviderBalance, PROVIDER_LABEL, activeEsimProvider } from "@/lib/esim-provider";
 import { affordableCeilingUsd, sellabilityMode, type BalanceSnapshot } from "@/lib/sellability";
 
@@ -319,7 +320,7 @@ export const getAdminOrderDetailHandler = async ({
   const row = orderResult.rows[0] as Row | undefined;
   if (!row) return null;
 
-  const [itemsResult, webhookResult, providerWebhookResult] = await Promise.all([
+  const [itemsResult, webhookResult, providerWebhookResult, packagesResult] = await Promise.all([
     db.execute(sql`
         select package_name_snapshot, quantity, line_total
           from public.customer_order_items where order_id = ${data.id}::uuid order by id
@@ -337,7 +338,38 @@ export const getAdminOrderDetailHandler = async ({
          )
          order by coalesce(provider_event_at, synced_at) desc nulls last limit 20
       `),
+    db
+      .execute(sql`
+        select k.package_reference, k.status, k.allowance_mb, k.activated_at, k.expires_at,
+               u.used_mb, u.threshold_percent, u.reading_at
+          from public.firsty_packages k
+          join public.esim_provisioning_orders p on p.id = k.provisioning_order_id
+          left join public.firsty_package_usage u on u.package_id = k.id
+         where p.order_id = ${data.id}::uuid
+         order by k.created_at
+      `)
+      .catch((error: unknown) => {
+        if (isMissingTableError(error)) return { rows: [] };
+        throw error;
+      }),
   ]);
+
+  // Firsty reports usage per package: sum the live ones when eSIM Access has no reading.
+  const livePackages = (packagesResult.rows as Row[]).filter((k) =>
+    ["active", "throttled", "exhausted"].includes(text(k, "status") ?? ""),
+  );
+  const firstyUsed = livePackages.reduce((sum, k) => sum + (nullableNumber(k, "used_mb") ?? 0), 0);
+  const firstyTotal = livePackages.reduce((sum, k) => sum + (nullableNumber(k, "allowance_mb") ?? 0), 0);
+  const firstyReadings = livePackages.map((k) => text(k, "reading_at")).filter((v): v is string => Boolean(v));
+  const usageRow: Row =
+    row["used_bytes"] == null && firstyReadings.length > 0
+      ? {
+          ...row,
+          used_bytes: firstyUsed * 1048576,
+          total_bytes: firstyTotal > 0 ? firstyTotal * 1048576 : null,
+          usage_at: firstyReadings.sort().at(-1) ?? null,
+        }
+      : row;
 
   const paymentWebhooks = (webhookResult.rows as Row[]).map(toSafeAdminPaymentWebhook);
 
@@ -363,7 +395,7 @@ export const getAdminOrderDetailHandler = async ({
       createdAt: text(row, "provisioning_created_at"),
       updatedAt: text(row, "provisioning_updated_at"),
     },
-    usage: usageFromRow(row),
+    usage: usageFromRow(usageRow),
     device: {
       platform: text(row, "device_platform"),
       browser: text(row, "device_browser"),
@@ -382,6 +414,16 @@ export const getAdminOrderDetailHandler = async ({
       webhooks: paymentWebhooks,
     },
     providerWebhooks: (providerWebhookResult.rows as Row[]).map(toSafeAdminProviderWebhook),
+    firstyPackages: (packagesResult.rows as Row[]).map((k) => ({
+      reference: text(k, "package_reference")!,
+      status: text(k, "status")!,
+      allowanceMb: nullableNumber(k, "allowance_mb"),
+      usedMb: nullableNumber(k, "used_mb"),
+      thresholdPercent: nullableNumber(k, "threshold_percent"),
+      activatedAt: text(k, "activated_at"),
+      expiresAt: text(k, "expires_at"),
+      readingAt: text(k, "reading_at"),
+    })),
   };
 };
 

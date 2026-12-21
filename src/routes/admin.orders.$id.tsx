@@ -210,6 +210,24 @@ function AdminOrderDetail() {
                   : "Belum ada sinkronisasi pemakaian dari provider."}{" "}
                 Dihitung dari status dan pemakaian data dari provider.
               </p>
+              {order.firstyPackages.length > 0 && (
+                <ul className="mt-3 divide-y text-[13px]">
+                  {order.firstyPackages.map((pkg) => (
+                    <li key={pkg.reference} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                      <span className="font-mono text-xs">{pkg.reference}</span>
+                      <span className="flex items-center gap-2">
+                        <StatusPill tone={pkg.status === "active" ? "good" : pkg.status === "pending" ? "neutral" : "warn"}>
+                          {humanizeAdminStatus(pkg.status)}
+                        </StatusPill>
+                        <span>
+                          {pkg.usedMb === null ? "—" : `${Math.round(pkg.usedMb)}`}
+                          {pkg.allowanceMb ? ` / ${Math.round(pkg.allowanceMb)}` : ""} MB
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </AdminSurface>
             <AdminEsimQrPanel orderId={id} />
             <AdminEsimSharePanel orderId={id} initial={share} />

@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { isMissingTableError } from "./firsty-packages";
 import { db } from "@/db/client.server";
 import {
   normalizeStoredUsage,
@@ -50,5 +51,43 @@ export async function readStoredUsageForOrders(
     });
     return usage ? [{ providerOrderNo: row.provider_order_no, usage }] : [];
   });
-  return selectAuthorizedUsage(authorized, rows);
+  const merged = selectAuthorizedUsage(authorized, rows);
+  const firstyNos = authorized.filter((no) => !merged.has(no) && no.includes(":"));
+  for (const [no, usage] of await readFirstyUsage(firstyNos)) merged.set(no, usage);
+  return merged;
+}
+
+const BYTES_PER_MB = 1024 * 1024;
+
+/** Firsty usage is stored per package; an eSIM's usage is the sum over its packages that are not pending. */
+async function readFirstyUsage(orderNos: readonly string[]): Promise<Map<string, EsimStoredUsage>> {
+  const out = new Map<string, EsimStoredUsage>();
+  if (!orderNos.length) return out;
+  const values = sql.join(orderNos.map((no) => sql`${no}`), sql`, `);
+  const result = await db
+    .execute(sql`
+    select p.provider_order_no,
+           sum(u.used_mb) as used_mb,
+           sum(k.allowance_mb) as allowance_mb,
+           max(u.reading_at) as measured_at
+      from public.esim_provisioning_orders p
+      join public.firsty_packages k on k.provisioning_order_id = p.id
+      join public.firsty_package_usage u on u.package_id = k.id
+     where p.provider = 'firsty' and p.provider_order_no in (${values})
+       and k.status in ('active', 'throttled', 'exhausted')
+     group by p.provider_order_no`)
+    .catch((error: unknown) => {
+      if (isMissingTableError(error)) return { rows: [] };
+      throw error;
+    });
+  for (const row of result.rows as Array<Record<string, unknown>>) {
+    const usage = normalizeStoredUsage({
+      totalBytes: Number(row["allowance_mb"]) * BYTES_PER_MB,
+      usedBytes: Number(row["used_mb"]) * BYTES_PER_MB,
+      remainingBytes: null,
+      measuredAt: row["measured_at"],
+    });
+    if (usage) out.set(String(row["provider_order_no"]), usage);
+  }
+  return out;
 }
