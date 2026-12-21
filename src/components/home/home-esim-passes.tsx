@@ -1,6 +1,8 @@
 import { ChevronRight } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { motion, MotionConfig } from "motion/react";
 import { useState } from "react";
+import { orderStatusArt } from "@/lib/destination-art";
 import { EsimTargetLink } from "@/components/esim-target-link";
 import {
   buildEsimWalletCards,
@@ -88,49 +90,74 @@ export function HomeEsimPasses({
           </button>
         )}
       </div>
-      <div className="flex flex-col">
-        {stacked.map((card, index) => (
-          <article
-            key={card.id}
-            onClick={() => cards.length > 1 && !open && setOpen(true)}
-            className={`relative block min-h-[112px] w-full rounded-2xl bg-gradient-to-br p-3 text-left text-white shadow-[0_-4px_14px_rgb(0_0_0/0.18)] transition-[margin] duration-200 motion-reduce:transition-none ${SKIN[card.kind]} ${
-              index === 0 ? "" : fanned ? "mt-2" : "-mt-[62px]"
-            }`}
-          >
-            <div className="flex h-6 items-center gap-2 text-[14px] font-bold">
-              <span aria-hidden="true">{card.flag}</span>
-              <span className="truncate">{card.location}</span>
-              <span className="ml-auto shrink-0 text-xs font-semibold opacity-90">
-                {STATUS[card.kind]}
-                {card.timeLabel ? ` · ${card.timeLabel}` : ""}
-              </span>
-            </div>
-            {card.percent !== null && (
-              <div
-                role="progressbar"
-                aria-valuenow={card.percent}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-label={`Sisa kuota eSIM ${card.location}`}
-                className="mt-3.5 h-[5px] overflow-hidden rounded-full bg-white/30"
-              >
-                <i
-                  className="block h-full rounded-full bg-white"
-                  style={{ width: `${card.percent}%` }}
-                />
-              </div>
-            )}
-            <div
-              className={`flex items-center justify-between gap-2 text-xs ${card.percent === null ? "mt-4" : "mt-1.5"}`}
+      <MotionConfig reducedMotion="user">
+        <div className="flex flex-col">
+          {stacked.map((card, index) => (
+            <motion.article
+              key={card.id}
+              onClick={() => cards.length > 1 && !open && setOpen(true)}
+              initial={{ opacity: 0, y: 18, scale: 0.97 }}
+              animate={{
+                opacity: 1,
+                y: 0,
+                scale: 1,
+                marginTop: index === 0 ? 0 : fanned ? 8 : -62,
+              }}
+              transition={{ type: "spring", stiffness: 320, damping: 28, delay: index * 0.06 }}
+              whileTap={{ scale: 0.985 }}
+              className={`relative block min-h-[112px] w-full overflow-hidden rounded-2xl bg-gradient-to-br p-3 text-left text-white shadow-[0_-4px_14px_rgb(0_0_0/0.18)] ${SKIN[card.kind]}`}
             >
-              <span className="min-w-0 truncate">
-                <b className="text-[14px] font-bold tabular-nums">{card.headline}</b> {card.caption}
-              </span>
-              {action(card)}
-            </div>
-          </article>
-        ))}
-      </div>
+              <motion.img
+                src={orderStatusArt(card.status)}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                animate={{ y: [0, -5, 0], rotate: [-4, 2, -4] }}
+                transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
+                className="pointer-events-none absolute -right-2 top-5 size-[84px] select-none opacity-90 drop-shadow-[0_6px_10px_rgb(0_0_0/0.25)]"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -left-8 -top-10 size-28 rounded-full bg-white/10 blur-xl"
+              />
+              <div className="flex h-6 items-center gap-2 text-[14px] font-bold">
+                <span aria-hidden="true">{card.flag}</span>
+                <span className="truncate">{card.location}</span>
+                <span className="ml-auto shrink-0 text-xs font-semibold opacity-90">
+                  {STATUS[card.kind]}
+                  {card.timeLabel ? ` · ${card.timeLabel}` : ""}
+                </span>
+              </div>
+              {card.percent !== null && (
+                <div
+                  role="progressbar"
+                  aria-valuenow={card.percent}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label={`Sisa kuota eSIM ${card.location}`}
+                  className="relative mt-3.5 h-[5px] overflow-hidden rounded-full bg-white/30"
+                >
+                  <motion.i
+                    className="block h-full rounded-full bg-white"
+                    initial={{ width: 0 }}
+                    animate={{ width: `${card.percent}%` }}
+                    transition={{ duration: 0.9, ease: "easeOut", delay: 0.2 }}
+                  />
+                </div>
+              )}
+              <div
+                className={`flex items-center justify-between gap-2 text-xs ${card.percent === null ? "mt-4" : "mt-1.5"}`}
+              >
+                <span className="min-w-0 truncate">
+                  <b className="text-[14px] font-bold tabular-nums">{card.headline}</b>{" "}
+                  {card.caption}
+                </span>
+                {action(card)}
+              </div>
+            </motion.article>
+          ))}
+        </div>
+      </MotionConfig>
       {all.length > STACK_LIMIT || cards.length > 1 ? (
         <Link
           to="/my-esim"
