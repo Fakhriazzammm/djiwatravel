@@ -25,6 +25,21 @@ import {
   type IakOrder,
 } from "./iak";
 import { READY_TO_INSTALL } from "./esim-profile-state";
+import {
+  eurToProviderUnits,
+  fetchEurToIdr,
+  fetchFirstyBalance,
+  fetchFirstyPlan,
+  fetchFirstyPlans,
+  fetchFirstyPriceList,
+  firstyPlansForCountry,
+} from "./firsty";
+import {
+  firstyPlanToProviderPackage,
+  firstyPlanReference,
+  isFirstyPackageCode,
+  type FirstyProviderPackage,
+} from "./firsty-catalog";
 
 /**
  * Provider boundary. `ESIM_PROVIDER` only chooses what the catalogue lists for NEW sales; every
@@ -32,17 +47,22 @@ import { READY_TO_INSTALL } from "./esim-profile-state";
  * the order (TripoSIM ids are UUIDs, eSIM Access codes never are). Old eSIMs, old preorders and
  * old retail URLs therefore keep working after the switch.
  */
-export type EsimProviderName = "esimaccess" | "triposim" | "iak";
+export type EsimProviderName = "esimaccess" | "triposim" | "iak" | "firsty";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const PROVIDER_NAMES: readonly EsimProviderName[] = ["esimaccess", "triposim", "iak", "firsty"];
+
 export function activeEsimProvider(): EsimProviderName {
-  const configured = process.env["ESIM_PROVIDER"]?.trim().toLowerCase();
-  return configured === "triposim" || configured === "iak" ? configured : "esimaccess";
+  const configured = process.env["ESIM_PROVIDER"]?.trim().toLowerCase() ?? "";
+  return (PROVIDER_NAMES as readonly string[]).includes(configured)
+    ? (configured as EsimProviderName)
+    : "esimaccess";
 }
 
 export function providerForPackageCode(packageCode: string): EsimProviderName {
   if (isIakPackageCode(packageCode)) return "iak";
+  if (isFirstyPackageCode(packageCode)) return "firsty";
   return UUID_RE.test(packageCode.trim()) ? "triposim" : "esimaccess";
 }
 
@@ -50,6 +70,7 @@ export const PROVIDER_LABEL: Record<EsimProviderName, string> = {
   esimaccess: "eSIM Access",
   triposim: "TripoSIM",
   iak: "IAK",
+  firsty: "Firsty",
 };
 
 const BYTES_PER_MB = 1024 * 1024;
@@ -135,6 +156,22 @@ async function loadTripoPackageList(query: {
   return dedupeTripoPackages(list);
 }
 
+async function loadFirstyPackageList(query: {
+  locationCode?: string | undefined;
+  packageCode?: string | undefined;
+}): Promise<FirstyProviderPackage[]> {
+  const priceList = await fetchFirstyPriceList();
+  if (query.packageCode) {
+    const plan = await fetchFirstyPlan(firstyPlanReference(query.packageCode));
+    const pkg = plan ? firstyPlanToProviderPackage(plan, priceList) : null;
+    return pkg ? [pkg] : [];
+  }
+  const plans = firstyPlansForCountry(await fetchFirstyPlans(), query.locationCode);
+  return plans
+    .map((plan) => firstyPlanToProviderPackage(plan, priceList))
+    .filter((pkg): pkg is FirstyProviderPackage => pkg !== null);
+}
+
 /**
  * One catalogue query for the active provider, answered in the eSIM Access list shape so the
  * existing normalization, price rules and caches stay untouched.
@@ -158,6 +195,10 @@ export const queryProviderPackages = createServerFn({ method: "POST" })
           ),
         },
       };
+    }
+    if (owner === "firsty" || (owner === null && activeEsimProvider() === "firsty")) {
+      const list = await loadFirstyPackageList(data);
+      return { obj: { packageList: list } };
     }
     const wantsTripo =
       activeEsimProvider() === "triposim" ||
@@ -193,6 +234,19 @@ export async function fetchProviderPriceUnits(
       // An unreadable live price keeps the stored one, same as the eSIM Access path.
     }
   }
+  const firsty = codes.filter((value) => providerForPackageCode(value) === "firsty");
+  if (firsty.length > 0) {
+    try {
+      const priceList = await fetchFirstyPriceList();
+      for (const code of firsty) {
+        const plan = await fetchFirstyPlan(firstyPlanReference(code));
+        const pkg = plan ? firstyPlanToProviderPackage(plan, priceList) : null;
+        if (pkg && pkg.price > 0) prices[code] = pkg.price;
+      }
+    } catch {
+      // An unreadable rate card keeps the stored price, same as the other providers.
+    }
+  }
   return prices;
 }
 
@@ -209,6 +263,18 @@ export async function fetchProviderBalance(
       balanceUnits: iakUnitsFromIdr(balanceIdr),
       usd: balanceIdr / RESELLER_CONFIG.usdToIdr,
       idrReference: balanceIdr,
+      fxRateIdr: RESELLER_CONFIG.usdToIdr,
+      fetchedAt: new Date().toISOString(),
+    };
+  }
+  if (provider === "firsty") {
+    const [{ availableEur }, eurToIdr] = await Promise.all([fetchFirstyBalance(), fetchEurToIdr()]);
+    const idrReference = Math.round(availableEur * eurToIdr);
+    return {
+      provider,
+      balanceUnits: eurToProviderUnits(availableEur, eurToIdr),
+      usd: idrReference / RESELLER_CONFIG.usdToIdr,
+      idrReference,
       fxRateIdr: RESELLER_CONFIG.usdToIdr,
       fetchedAt: new Date().toISOString(),
     };

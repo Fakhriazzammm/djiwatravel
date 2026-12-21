@@ -1,0 +1,148 @@
+import { eurToProviderUnits, type FirstyPlan, type FirstyPriceList } from "./firsty";
+
+/**
+ * Turns a Firsty plan into the eSIM Access list shape the catalogue already normalizes, prices
+ * and caches, so a Firsty plan flows through the existing storefront, recommendation and checkout
+ * boundaries without a parallel pipeline.
+ *
+ * Firsty publishes no price per plan. Its billing rate card gives a price per GB per country and a
+ * fixed cost per eSIM, so a plan's cost is its data volume times the rate of the country it covers
+ * — plus the one-off eSIM order fee. A plan that covers several countries (regional, global) has
+ * no single rate in the rate card; its cost is estimated from the mean of the covered countries'
+ * rates and flagged `basis: "coverage-mean"` so the operator can see it is an estimate. The
+ * monthly active-eSIM fee is not included: it depends on how long the customer keeps the eSIM.
+ */
+
+export const FIRSTY_PROVIDER = "firsty";
+export const FIRSTY_ORDER_FEE_CODE = "esim.order";
+const FIRSTY_PACKAGE_PREFIX = "firsty:";
+const MIB_PER_GIB = 1024;
+const BYTES_PER_GIB = 1024 ** 3;
+
+export function isFirstyPackageCode(packageCode: string): boolean {
+  return packageCode.trim().startsWith(FIRSTY_PACKAGE_PREFIX);
+}
+
+export function firstyPackageCode(planReference: string): string {
+  return `${FIRSTY_PACKAGE_PREFIX}${planReference.trim()}`;
+}
+
+export function firstyPlanReference(packageCode: string): string {
+  return packageCode.trim().replace(/^firsty:/, "");
+}
+
+export type FirstyCostBasis = "country" | "coverage-mean";
+
+export type FirstyPlanCost = {
+  /** Total provider cost in EUR for one order of this plan. */
+  eur: number;
+  gb: number;
+  eurPerGb: number;
+  basis: FirstyCostBasis;
+  coveredCountries: number;
+  ratedCountries: number;
+  orderFeeEur: number;
+};
+
+export type FirstyProviderPackage = {
+  provider: typeof FIRSTY_PROVIDER;
+  packageCode: string;
+  slug: string;
+  name: string;
+  location: string;
+  locationCode: string;
+  volume: number;
+  duration: number;
+  price: number;
+  unlimited: false;
+  supportTopUpType: 1;
+  firsty: {
+    planReference: string;
+    regionName: string;
+    recurring: boolean;
+    cost: FirstyPlanCost;
+  };
+};
+
+export function firstyPlanGb(plan: FirstyPlan): number {
+  const count = Number(plan.allowance?.count);
+  if (!Number.isFinite(count) || count <= 0) return 0;
+  return plan.allowance.unit === "gb" ? count : count / MIB_PER_GIB;
+}
+
+export function firstyOrderFeeEur(priceList: FirstyPriceList): number {
+  const fee = priceList.fixedCosts.find((cost) => cost.costTypeCode === FIRSTY_ORDER_FEE_CODE);
+  const cents = Number(fee?.eurCents);
+  return Number.isFinite(cents) && cents > 0 ? cents / 100 : 0;
+}
+
+function rateForCountry(priceList: FirstyPriceList, countryCode: string): number | null {
+  const code = countryCode.trim().toUpperCase();
+  if (!code) return null;
+  const rate = priceList.dataUsageRates.find((entry) => entry.countryCode.toUpperCase() === code);
+  const eurPerGb = Number(rate?.eurPerGb);
+  return Number.isFinite(eurPerGb) && eurPerGb > 0 ? eurPerGb : null;
+}
+
+/**
+ * A plan Firsty cannot be rated for has no usable cost, and the catalogue hides it rather than
+ * showing an invented price. Subscription plans (`recurring`) are sold by Firsty only as an
+ * auto-renewing plan; our checkout has no subscription lifecycle, so they are not listed.
+ */
+export function firstyPlanCostEur(
+  plan: FirstyPlan,
+  priceList: FirstyPriceList,
+): FirstyPlanCost | null {
+  if (plan.recurring) return null;
+  const gb = firstyPlanGb(plan);
+  if (gb <= 0) return null;
+  const covered = plan.coverage?.countryCodes ?? [];
+  const rates = covered
+    .map((code) => rateForCountry(priceList, code))
+    .filter((rate): rate is number => rate !== null);
+  if (rates.length === 0) return null;
+  const single = covered.length === 1 && rates.length === 1;
+  const eurPerGb = single ? rates[0]! : rates.reduce((sum, rate) => sum + rate, 0) / rates.length;
+  const orderFeeEur = firstyOrderFeeEur(priceList);
+  return {
+    eur: gb * eurPerGb + orderFeeEur,
+    gb,
+    eurPerGb,
+    basis: single ? "country" : "coverage-mean",
+    coveredCountries: covered.length,
+    ratedCountries: rates.length,
+    orderFeeEur,
+  };
+}
+
+export function firstyPlanToProviderPackage(
+  plan: FirstyPlan,
+  priceList: FirstyPriceList,
+): FirstyProviderPackage | null {
+  const cost = firstyPlanCostEur(plan, priceList);
+  if (!cost) return null;
+  const reference = plan.planReference.trim();
+  const countries = (plan.coverage?.countryCodes ?? [])
+    .map((code) => code.trim().toUpperCase())
+    .filter(Boolean);
+  return {
+    provider: FIRSTY_PROVIDER,
+    packageCode: firstyPackageCode(reference),
+    slug: `firsty-${reference.toLowerCase()}`,
+    name: plan.name.trim() || reference,
+    location: countries.join(","),
+    locationCode: countries.length === 1 ? countries[0]! : "",
+    volume: Math.round(firstyPlanGb(plan) * BYTES_PER_GIB),
+    duration: Number(plan.validity?.count) > 0 ? Number(plan.validity.count) : 0,
+    price: eurToProviderUnits(cost.eur, priceList.eurToIdr),
+    unlimited: false,
+    // Firsty can add a package to an existing eSIM, but our top-up flow is not wired to it yet.
+    supportTopUpType: 1,
+    firsty: {
+      planReference: reference,
+      regionName: plan.coverage?.regionName ?? "",
+      recurring: plan.recurring === true,
+      cost,
+    },
+  };
+}

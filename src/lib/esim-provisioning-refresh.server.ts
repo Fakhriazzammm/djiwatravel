@@ -140,6 +140,10 @@ export async function refreshTravelOrderProvisioning(
   );
   const provisioning = provisioningRows.rows[0] as
     { id?: string; provider?: string | null; provider_order_no?: string | null } | undefined;
+  // Firsty orders are not read back here yet; falling through would query eSIM Access with a
+  // Firsty reference.
+  if (provisioning?.provider === "firsty")
+    return { status: "PROVIDER_REFRESH_UNAVAILABLE", installable: false };
   const provider =
     provisioning?.provider === "triposim" || provisioning?.provider === "iak"
       ? provisioning.provider

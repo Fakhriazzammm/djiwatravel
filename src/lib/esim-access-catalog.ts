@@ -31,7 +31,7 @@ type EsimAccessPackageQuery = {
 };
 
 export type ResellerCatalogPackage = {
-  provider: "esimaccess" | "triposim" | "iak";
+  provider: "esimaccess" | "triposim" | "iak" | "firsty";
   packageCode: string;
   slug: string;
   name: string;
@@ -51,6 +51,16 @@ export type ResellerCatalogPackage = {
   providerSnapshot: ProviderPackage;
 };
 
+const CATALOG_PROVIDERS = ["esimaccess", "triposim", "iak", "firsty"] as const;
+
+/** The provider a package came from; unknown or absent values stay eSIM Access. */
+function catalogProvider(value: unknown): ResellerCatalogPackage["provider"] {
+  const name = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return (CATALOG_PROVIDERS as readonly string[]).includes(name)
+    ? (name as ResellerCatalogPackage["provider"])
+    : "esimaccess";
+}
+
 export function normalizeEsimAccessPackage(pkg: ProviderPackage): ResellerCatalogPackage {
   const locationCodes = (pkg.location ?? pkg.locationCode ?? "")
     .split(",")
@@ -69,7 +79,7 @@ export function normalizeEsimAccessPackage(pkg: ProviderPackage): ResellerCatalo
     getPriceRuleSnapshot(),
   );
   return {
-    provider: pkg["provider"] === "triposim" ? "triposim" : "esimaccess",
+    provider: catalogProvider(pkg["provider"]),
     packageCode: pkg.packageCode,
     slug: pkg.slug ?? pkg.packageCode,
     name: pkg.name ?? pkg.packageCode,

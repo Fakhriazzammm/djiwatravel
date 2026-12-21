@@ -1,0 +1,240 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  eurToProviderUnits,
+  fetchFirstyBalance,
+  fetchFirstyPlans,
+  fetchEurToIdr,
+  fetchFirstyPriceList,
+  firstyAccessToken,
+  providerUnitsToEur,
+  resetFirstyCache,
+  type FirstyPlan,
+  type FirstyPriceList,
+} from "@/lib/firsty";
+import {
+  firstyPackageCode,
+  firstyPlanCostEur,
+  firstyPlanReference,
+  firstyPlanToProviderPackage,
+  isFirstyPackageCode,
+} from "@/lib/firsty-catalog";
+import { activeEsimProvider, providerForPackageCode } from "@/lib/esim-provider";
+import { normalizeEsimAccessPackage } from "@/lib/esim-access-catalog";
+
+function fixture<T>(name: string): T {
+  return JSON.parse(readFileSync(join(process.cwd(), "src/test/fixtures", name), "utf8")) as T;
+}
+
+const PRICES = fixture<FirstyPriceList>("firsty-prices.json");
+const PLANS = fixture<FirstyPlan[]>("firsty-plans.json");
+
+const BY_REFERENCE = new Map(PLANS.map((plan) => [plan.planReference, plan]));
+function plan(reference: string): FirstyPlan {
+  const found = BY_REFERENCE.get(reference);
+  if (!found) throw new Error(`fixture plan ${reference} is missing`);
+  return found;
+}
+
+type Recorded = { url: string; method: string };
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+function stubFetch(handler: (url: string, init: RequestInit) => Response) {
+  const calls: Recorded[] = [];
+  const fn = vi.fn(async (input: unknown, init?: RequestInit) => {
+    const url = input instanceof URL ? input.toString() : String(input);
+    calls.push({ url, method: init?.method ?? "GET" });
+    return handler(url, init ?? {});
+  });
+  globalThis.fetch = fn as unknown as typeof fetch;
+  return {
+    calls,
+    tokenCalls: () => calls.filter((call) => call.url.includes("/auth/token")).length,
+  };
+}
+
+describe("Firsty client", () => {
+  beforeEach(() => {
+    resetFirstyCache();
+    process.env["FIRSTY_CLIENT_ID"] = "976396";
+    process.env["FIRSTY_CLIENT_SECRET"] = "test-secret";
+    delete process.env["FIRSTY_API_BASE_URL"];
+    delete process.env["FIRSTY_ENVIRONMENT"];
+  });
+
+  afterEach(() => {
+    resetFirstyCache();
+    delete process.env["FIRSTY_CLIENT_ID"];
+    delete process.env["FIRSTY_CLIENT_SECRET"];
+    vi.restoreAllMocks();
+  });
+
+  it("gets one token and reuses it across calls", async () => {
+    const { tokenCalls } = stubFetch((url) => {
+      if (url.includes("/auth/token")) {
+        return json({ access_token: "token-1", expires_in: 86_400 });
+      }
+      return json({ data: { balance: 0, reserved: 0, updatedAt: "2026-12-21T06:38:00.297Z" } });
+    });
+    await fetchFirstyBalance();
+    await fetchFirstyBalance();
+    await fetchFirstyBalance();
+    expect(tokenCalls()).toBe(1);
+  });
+
+  it("exchanges the token once when two calls start together", async () => {
+    const { tokenCalls } = stubFetch((url) => {
+      if (url.includes("/auth/token")) return json({ access_token: "token-1", expires_in: 86_400 });
+      return json({ data: { balance: 0, reserved: 0, updatedAt: "" } });
+    });
+    await Promise.all([firstyAccessToken(), firstyAccessToken()]);
+    expect(tokenCalls()).toBe(1);
+  });
+
+  it("retries the call once with a new token after a 401", async () => {
+    let balanceCalls = 0;
+    const { tokenCalls } = stubFetch((url) => {
+      if (url.includes("/auth/token"))
+        return json({ access_token: `token-${Date.now()}`, expires_in: 86_400 });
+      balanceCalls += 1;
+      if (balanceCalls === 1) return json({ error: "expired" }, 401);
+      return json({ data: { balance: 500, reserved: 0, updatedAt: "" } });
+    });
+    const balance = await fetchFirstyBalance();
+    expect(balance.availableEur).toBe(5);
+    expect(tokenCalls()).toBe(2);
+  });
+
+  it("fails without a third token request when the retry is refused too", async () => {
+    const { tokenCalls } = stubFetch((url) => {
+      if (url.includes("/auth/token")) return json({ access_token: "token", expires_in: 86_400 });
+      return json({ error: "forbidden" }, 401);
+    });
+    await expect(fetchFirstyBalance()).rejects.toThrow(/401/);
+    expect(tokenCalls()).toBe(2);
+  });
+
+  it("reads every catalogue page and the rate card", async () => {
+    const pages: Record<string, FirstyPlan[]> = {
+      undefined: PLANS.slice(0, 2),
+      "cursor-1": PLANS.slice(2),
+    };
+    stubFetch((url) => {
+      if (url.includes("/auth/token")) return json({ access_token: "token", expires_in: 86_400 });
+      if (url.includes("frankfurter")) return json({ rates: { IDR: PRICES.eurToIdr } });
+      if (url.includes("/billing/prices")) return json({ data: PRICES });
+      const cursor = new URL(url).searchParams.get("cursor");
+      const key = cursor ?? "undefined";
+      return json({
+        data: pages[key] ?? [],
+        pagination: {
+          limit: 100,
+          hasMore: key === "undefined",
+          nextCursor: key === "undefined" ? "cursor-1" : null,
+        },
+      });
+    });
+    await expect(fetchFirstyPlans()).resolves.toHaveLength(PLANS.length);
+    await expect(fetchFirstyPriceList()).resolves.toMatchObject({ on: PRICES.on, eurToIdr: PRICES.eurToIdr });
+  });
+
+  it("reads the EUR rate live, keeps the last good one on failure, and refuses with none", async () => {
+    stubFetch(() => json({ rates: { IDR: 19_717.36 } }));
+    await expect(fetchEurToIdr({ now: 0 })).resolves.toBe(19_717.36);
+    stubFetch(() => json({}, 500));
+    await expect(fetchEurToIdr({ now: 3_600_000 })).resolves.toBe(19_717.36);
+    resetFirstyCache();
+    await expect(fetchEurToIdr()).rejects.toThrow(/Kurs EUR\/IDR/);
+  });
+
+  it("reports a missing credential instead of calling the API", async () => {
+    delete process.env["FIRSTY_CLIENT_ID"];
+    const { calls } = stubFetch(() => json({}));
+    await expect(fetchFirstyBalance()).rejects.toThrow(/FIRSTY_CLIENT_ID/);
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe("Firsty plan pricing", () => {
+  it("costs a single-country plan at that country's rate plus the order fee", () => {
+    const cost = firstyPlanCostEur(plan("XTWHUYRTEYWXRN"), PRICES);
+    expect(cost).not.toBeNull();
+    expect(cost?.basis).toBe("country");
+    expect(cost?.gb).toBeCloseTo(5000 / 1024, 6);
+    expect(cost?.eurPerGb).toBe(0.86);
+    expect(cost?.orderFeeEur).toBe(0.75);
+    expect(cost?.eur).toBeCloseTo((5000 / 1024) * 0.86 + 0.75, 6);
+  });
+
+  it("estimates a regional plan from the mean of its covered countries", () => {
+    const cost = firstyPlanCostEur(plan("0FAXCJ4S2FC9AN"), PRICES);
+    // The fixture rate card only knows ID, JP, MY and SG out of the 13 Asian countries.
+    expect(cost?.basis).toBe("coverage-mean");
+    expect(cost?.coveredCountries).toBe(13);
+    expect(cost?.ratedCountries).toBe(4);
+    expect(cost?.eurPerGb).toBeCloseTo((0.63 + 0.71 + 0.49 + 0.86) / 4, 6);
+  });
+
+  it("hides subscription plans our checkout cannot manage", () => {
+    expect(firstyPlanCostEur(plan("JDCDM069H6I5VR"), PRICES)).toBeNull();
+    expect(firstyPlanToProviderPackage(plan("JDCDM069H6I5VR"), PRICES)).toBeNull();
+  });
+
+  it("maps a plan into the app's catalogue shape", () => {
+    const pkg = firstyPlanToProviderPackage(plan("XTWHUYRTEYWXRN"), PRICES);
+    expect(pkg?.provider).toBe("firsty");
+    expect(pkg?.packageCode).toBe("firsty:XTWHUYRTEYWXRN");
+    expect(pkg?.slug).toBe("firsty-xtwhuyrteywxrn");
+    expect(pkg?.location).toBe("SG");
+    expect(pkg?.locationCode).toBe("SG");
+    expect(pkg?.duration).toBe(365);
+    expect(pkg?.volume).toBe(5000 * 1024 ** 2);
+    expect(pkg?.price).toBe(eurToProviderUnits((5000 / 1024) * 0.86 + 0.75, PRICES.eurToIdr));
+    expect(pkg?.unlimited).toBe(false);
+    expect(pkg?.firsty.cost.basis).toBe("country");
+  });
+
+  it("keeps the euro conversion reversible", () => {
+    expect(providerUnitsToEur(eurToProviderUnits(12.34, 19000), 19000)).toBeCloseTo(12.34, 3);
+  });
+});
+
+describe("Firsty provider routing and markup", () => {
+  afterEach(() => {
+    delete process.env["ESIM_PROVIDER"];
+  });
+
+  it("recognises a Firsty package code without touching the other providers", () => {
+    expect(isFirstyPackageCode("firsty:SG050GB030DGLN")).toBe(true);
+    expect(firstyPackageCode("SG050GB030DGLN")).toBe("firsty:SG050GB030DGLN");
+    expect(firstyPlanReference("firsty:SG050GB030DGLN")).toBe("SG050GB030DGLN");
+    expect(providerForPackageCode("firsty:SG050GB030DGLN")).toBe("firsty");
+    expect(providerForPackageCode("iak:some-product")).toBe("iak");
+    expect(providerForPackageCode("6ea0359b-8162-4f10-9ac0-f2456c11d5d3")).toBe("triposim");
+    expect(providerForPackageCode("PKG_ID_1GB_7D")).toBe("esimaccess");
+  });
+
+  it("only makes Firsty the new-sales provider when the flag says so", () => {
+    expect(activeEsimProvider()).toBe("esimaccess");
+    process.env["ESIM_PROVIDER"] = "firsty";
+    expect(activeEsimProvider()).toBe("firsty");
+  });
+
+  it("prices a Firsty plan with the existing markup rules", () => {
+    const providerPkg = firstyPlanToProviderPackage(plan("XTWHUYRTEYWXRN"), PRICES);
+    expect(providerPkg).not.toBeNull();
+    const normalized = normalizeEsimAccessPackage(providerPkg as never);
+    expect(normalized.provider).toBe("firsty");
+    expect(normalized.pricingSource).toBe("default");
+    // 4.94921875 EUR at the fixture's 19,000 IDR/EUR -> 94,036 IDR cost; +25% markup -> round up to 118,000 IDR.
+    expect(normalized.sellingPrice.providerCostIdr).toBe(94_036);
+    expect(normalized.sellingPrice.sellingPriceIdr).toBe(118_000);
+  });
+});

@@ -1,0 +1,308 @@
+import { RESELLER_CONFIG } from "./reseller-config";
+
+/**
+ * Firsty provider client — server only.
+ *
+ * Firsty is a prepaid-balance reseller: we pay a fixed cost per eSIM, a monthly fee per eSIM in
+ * service, and a price per GB in the country where the data is used. The per-GB rates and the
+ * fixed costs come from the billing API, the plans from the catalogue API; there is no per-plan
+ * price, so `firsty-catalog.ts` builds one from the plan's own data volume.
+ *
+ * Credentials, tokens and API bases live in the environment and never reach the browser. The
+ * token is cached per base URL and reused until shortly before it expires.
+ */
+
+export const FIRSTY_TEST_BASE_URL = "https://connect.test.firsty.app/api/v3";
+export const FIRSTY_LIVE_BASE_URL = "https://connect.firsty.app/api/v3";
+
+export type FirstyEnvironment = "test" | "live";
+
+export function firstyEnvironment(): FirstyEnvironment {
+  return process.env["FIRSTY_ENVIRONMENT"]?.trim().toLowerCase() === "live" ? "live" : "test";
+}
+
+export function firstyBaseUrl(): string {
+  const configured = process.env["FIRSTY_API_BASE_URL"]?.trim();
+  if (configured) return configured.replace(/\/+$/, "");
+  return firstyEnvironment() === "live" ? FIRSTY_LIVE_BASE_URL : FIRSTY_TEST_BASE_URL;
+}
+
+function firstyCredentials(): { clientId: string; clientSecret: string } {
+  const clientId = process.env["FIRSTY_CLIENT_ID"]?.trim() ?? "";
+  const clientSecret = process.env["FIRSTY_CLIENT_SECRET"]?.trim() ?? "";
+  if (!clientId || !clientSecret) {
+    throw new Error(
+      "Kredensial Firsty belum lengkap: FIRSTY_CLIENT_ID / FIRSTY_CLIENT_SECRET harus diisi di server",
+    );
+  }
+  return { clientId, clientSecret };
+}
+
+export type FirstyPlan = {
+  planReference: string;
+  name: string;
+  type: string;
+  allowance: {
+    unit: string;
+    count: number;
+    speedKbps?: number;
+    throttle?: { count: number; speedKbps: number };
+  };
+  validity: { unit: string; count: number };
+  renewal: { unit: string; count: number } | null;
+  alignment: string;
+  coverage: { regionName: string; countryCodes: string[] };
+  recurring: boolean;
+};
+
+export type FirstyFixedCost = {
+  costTypeCode: string;
+  eurCents: number;
+  clientOverride?: boolean;
+};
+
+export type FirstyDataUsageRate = {
+  countryCode: string;
+  eurPerGb: string;
+  clientOverride?: boolean;
+};
+
+export type FirstyPriceList = {
+  /** EUR → IDR rate the cost was priced with, read live alongside the rate card. */
+  eurToIdr: number;
+  on: string;
+  fixedCosts: FirstyFixedCost[];
+  dataUsageRates: FirstyDataUsageRate[];
+};
+
+export type FirstyBalance = {
+  /** Spendable balance in EUR, after reservations. */
+  availableEur: number;
+  reservedEur: number;
+  updatedAt: string;
+};
+
+const TOKEN_EXPIRY_MARGIN_MS = 60_000;
+const DEFAULT_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
+
+const tokenCache = new Map<string, { token: string; expiresAtMs: number }>();
+const inflightTokens = new Map<string, Promise<string>>();
+
+async function requestToken(baseUrl: string): Promise<string> {
+  const { clientId, clientSecret } = firstyCredentials();
+  const body = new URLSearchParams({
+    grant_type: "client_credentials",
+    client_id: clientId,
+    client_secret: clientSecret,
+  });
+  const response = await fetch(`${baseUrl}/auth/token`, {
+    method: "POST",
+    headers: {
+      accept: "application/json",
+      "content-type": "application/x-www-form-urlencoded",
+    },
+    body: body.toString(),
+  });
+  const text = await response.text();
+  if (!response.ok) {
+    throw new Error(`Firsty token ${response.status}: ${text.slice(0, 200)}`);
+  }
+  const parsed = JSON.parse(text) as { access_token?: unknown; expires_in?: unknown };
+  const token = typeof parsed.access_token === "string" ? parsed.access_token : "";
+  if (!token) throw new Error("Firsty token tidak berisi access_token");
+  const expiresInSec = Number(parsed.expires_in);
+  const ttlMs =
+    Number.isFinite(expiresInSec) && expiresInSec > 0 ? expiresInSec * 1000 : DEFAULT_TOKEN_TTL_MS;
+  tokenCache.set(baseUrl, {
+    token,
+    expiresAtMs: Date.now() + Math.max(ttlMs - TOKEN_EXPIRY_MARGIN_MS, 1_000),
+  });
+  return token;
+}
+
+/** One cached bearer token per base URL; concurrent callers wait for the same exchange. */
+export async function firstyAccessToken(baseUrl = firstyBaseUrl()): Promise<string> {
+  const cached = tokenCache.get(baseUrl);
+  if (cached && cached.expiresAtMs > Date.now()) return cached.token;
+  const pending = inflightTokens.get(baseUrl);
+  if (pending) return pending;
+  const request = requestToken(baseUrl).finally(() => inflightTokens.delete(baseUrl));
+  inflightTokens.set(baseUrl, request);
+  return request;
+}
+
+async function firstyGet<T>(
+  path: string,
+  query: Record<string, string | number | undefined> = {},
+  retryOn401 = true,
+): Promise<T> {
+  const baseUrl = firstyBaseUrl();
+  const token = await firstyAccessToken(baseUrl);
+  const url = new URL(`${baseUrl}${path}`);
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined) continue;
+    const text = `${value}`.trim();
+    if (text !== "") url.searchParams.set(key, text);
+  }
+  const response = await fetch(url, {
+    method: "GET",
+    headers: { accept: "application/json", authorization: `Bearer ${token}` },
+  });
+  if (response.status === 401 && retryOn401) {
+    tokenCache.delete(baseUrl);
+    return firstyGet<T>(path, query, false);
+  }
+  const text = await response.text();
+  if (!response.ok) {
+    throw new Error(`Firsty GET ${path} ${response.status}: ${text.slice(0, 200)}`);
+  }
+  return JSON.parse(text) as T;
+}
+
+const CATALOG_TTL_MS = 30 * 60 * 1000;
+const PRICE_LIST_TTL_MS = 30 * 60 * 1000;
+
+type Cached<T> = { at: number; value: T };
+let planCache: Cached<FirstyPlan[]> | null = null;
+let priceListCache: Cached<FirstyPriceList> | null = null;
+
+function fresh<T>(cache: Cached<T> | null, ttlMs: number, now: number): T | null {
+  return cache && now - cache.at < ttlMs ? cache.value : null;
+}
+
+/**
+ * Every plan in the catalogue, read once and reused. The catalogue changes on Firsty's schedule,
+ * not ours, and its `countryCode` filter is not trustworthy for regional plans, so the whole feed
+ * is kept and filtered locally.
+ */
+export async function fetchFirstyPlans(options: { now?: number } = {}): Promise<FirstyPlan[]> {
+  const now = options.now ?? Date.now();
+  const cached = fresh(planCache, CATALOG_TTL_MS, now);
+  if (cached) return cached;
+  const plans: FirstyPlan[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 100; page += 1) {
+    const body = await firstyGet<{
+      data?: FirstyPlan[];
+      pagination?: { hasMore?: boolean; nextCursor?: string | null };
+    }>("/catalog/packages", { limit: 100, cursor });
+    const batch = Array.isArray(body.data) ? body.data : [];
+    plans.push(...batch.filter(isFirstyPlan));
+    const next = body.pagination?.nextCursor ?? null;
+    if (!body.pagination?.hasMore || !next || next === cursor) break;
+    cursor = next;
+  }
+  planCache = { at: now, value: plans };
+  return plans;
+}
+
+export function firstyPlansForCountry(plans: FirstyPlan[], countryCode?: string): FirstyPlan[] {
+  const code = countryCode?.trim().toUpperCase();
+  if (!code) return plans;
+  return plans.filter((plan) =>
+    plan.coverage.countryCodes.some((covered) => covered.toUpperCase() === code),
+  );
+}
+
+const FX_URL = "https://api.frankfurter.dev/v1/latest?base=EUR&symbols=IDR";
+const FX_TTL_MS = 30 * 60 * 1000;
+let fxCache: Cached<number> | null = null;
+
+/** Live EUR → IDR (ECB reference rate). A stale rate beats none, but with no rate at all we refuse to price. */
+export async function fetchEurToIdr(options: { now?: number } = {}): Promise<number> {
+  const now = options.now ?? Date.now();
+  const cached = fresh(fxCache, FX_TTL_MS, now);
+  if (cached) return cached;
+  try {
+    const response = await fetch(FX_URL, { signal: AbortSignal.timeout(8_000) });
+    const body = (await response.json()) as { rates?: { IDR?: unknown } };
+    const rate = Number(body.rates?.IDR);
+    if (!response.ok || !Number.isFinite(rate) || rate <= 0) throw new Error("kurs tidak valid");
+    fxCache = { at: now, value: rate };
+    return rate;
+  } catch (error) {
+    if (fxCache) return fxCache.value;
+    throw new Error(`Kurs EUR/IDR tidak terbaca: ${error instanceof Error ? error.message : "gagal"}`);
+  }
+}
+
+export async function fetchFirstyPriceList(
+  options: { now?: number } = {},
+): Promise<FirstyPriceList> {
+  const now = options.now ?? Date.now();
+  const cached = fresh(priceListCache, PRICE_LIST_TTL_MS, now);
+  if (cached) return cached;
+  const [body, eurToIdr] = await Promise.all([
+    firstyGet<{ data?: Partial<FirstyPriceList> }>("/billing/prices"),
+    fetchEurToIdr({ now }),
+  ]);
+  const value: FirstyPriceList = {
+    eurToIdr,
+    on: typeof body.data?.on === "string" ? body.data.on : "",
+    fixedCosts: Array.isArray(body.data?.fixedCosts) ? body.data.fixedCosts : [],
+    dataUsageRates: Array.isArray(body.data?.dataUsageRates) ? body.data.dataUsageRates : [],
+  };
+  priceListCache = { at: now, value };
+  return value;
+}
+
+export async function fetchFirstyPlan(
+  planReference: string,
+  options: { now?: number } = {},
+): Promise<FirstyPlan | null> {
+  const reference = planReference.trim();
+  if (!reference) return null;
+  const plans = await fetchFirstyPlans(options);
+  return plans.find((plan) => plan.planReference.trim() === reference) ?? null;
+}
+
+export async function fetchFirstyBalance(): Promise<FirstyBalance> {
+  const body = await firstyGet<{
+    data?: { balance?: unknown; reserved?: unknown; updatedAt?: unknown };
+  }>("/billing", { limit: 1 });
+  const availableCents = Number(body.data?.balance);
+  const reservedCents = Number(body.data?.reserved);
+  if (!Number.isFinite(availableCents) || availableCents < 0) {
+    throw new Error("Saldo Firsty tidak terbaca");
+  }
+  return {
+    availableEur: availableCents / 100,
+    reservedEur: Number.isFinite(reservedCents) && reservedCents > 0 ? reservedCents / 100 : 0,
+    updatedAt: typeof body.data?.updatedAt === "string" ? body.data.updatedAt : "",
+  };
+}
+
+function isFirstyPlan(value: unknown): value is FirstyPlan {
+  if (typeof value !== "object" || value === null) return false;
+  const plan = value as Partial<FirstyPlan>;
+  return (
+    typeof plan.planReference === "string" &&
+    plan.planReference.trim() !== "" &&
+    typeof plan.name === "string" &&
+    typeof plan.allowance?.count === "number" &&
+    plan.coverage !== undefined &&
+    Array.isArray(plan.coverage.countryCodes)
+  );
+}
+
+/** EUR → the app's provider units (1/10,000 USD) so one money pipeline prices every provider. */
+export function eurToProviderUnits(eur: number, eurToIdr: number): number {
+  if (!Number.isFinite(eur) || eur < 0) throw new Error("Biaya Firsty tidak valid");
+  if (!Number.isFinite(eurToIdr) || eurToIdr <= 0) throw new Error("Kurs EUR/IDR tidak valid");
+  return Math.round((eur * eurToIdr * 10_000) / RESELLER_CONFIG.usdToIdr);
+}
+
+export function providerUnitsToEur(units: number, eurToIdr: number): number {
+  if (!Number.isFinite(units) || units < 0) throw new Error("Satuan harga tidak valid");
+  if (!Number.isFinite(eurToIdr) || eurToIdr <= 0) throw new Error("Kurs EUR/IDR tidak valid");
+  return (units * RESELLER_CONFIG.usdToIdr) / (10_000 * eurToIdr);
+}
+
+/** Test-only: forget cached tokens, plans and rates. */
+export function resetFirstyCache(): void {
+  tokenCache.clear();
+  inflightTokens.clear();
+  planCache = null;
+  priceListCache = null;
+  fxCache = null;
+}

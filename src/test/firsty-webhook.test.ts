@@ -1,0 +1,172 @@
+import { createHmac } from "node:crypto";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const execute = vi.fn();
+const refresh = vi.fn();
+vi.mock("@/db/client.server", () => ({ db: { execute } }));
+vi.mock("@/lib/esim-provisioning-refresh.server", () => ({
+  refreshTravelOrderProvisioning: refresh,
+}));
+
+const { receiveFirstyWebhook } = await import("@/lib/firsty-webhook.server");
+const { verifyFirstySignature } = await import("@/lib/firsty-webhook");
+
+const SECRET = `whsec_${Buffer.from("test-signing-key-0123456789").toString("base64")}`;
+
+function sign(id: string, timestamp: string, body: string, secret = SECRET) {
+  const key = Buffer.from(secret.replace(/^whsec_/, ""), "base64");
+  return `v1,${createHmac("sha256", key).update(`${id}.${timestamp}.${body}`).digest("base64")}`;
+}
+
+function delivery(
+  body: Record<string, unknown>,
+  options: { id?: string; ageSeconds?: number; secret?: string } = {},
+) {
+  const raw = JSON.stringify(body);
+  const id = options.id ?? "msg_1";
+  const timestamp = String(Math.floor(Date.now() / 1000) - (options.ageSeconds ?? 0));
+  return new Request("https://example.test/api/webhooks/firsty", {
+    method: "POST",
+    headers: {
+      "webhook-id": id,
+      "webhook-timestamp": timestamp,
+      "webhook-signature": sign(id, timestamp, raw, options.secret),
+    },
+    body: raw,
+  });
+}
+
+const installed = {
+  type: "esim.installed",
+  timestamp: "2026-12-21T10:00:00Z",
+  data: { profileReference: "p1", esimReference: "e1", iccid: "8900000000000000001" },
+};
+
+/** Queue db answers in the order the handler asks: seen?, order lookup, then writes. */
+function dbAnswers(opts: { seen?: boolean; orderId?: string | null }) {
+  execute.mockReset();
+  execute
+    .mockResolvedValueOnce({ rows: opts.seen ? [{ "?column?": 1 }] : [] })
+    .mockResolvedValueOnce({ rows: opts.orderId ? [{ order_id: opts.orderId }] : [] })
+    .mockResolvedValue({ rows: [] });
+}
+
+beforeEach(() => {
+  process.env["FIRSTY_WEBHOOK_SECRET"] = SECRET;
+  refresh.mockReset();
+  refresh.mockResolvedValue({ status: "READY", installable: true });
+});
+
+describe("Firsty webhook", () => {
+  it("accepts a validly signed event and records it", async () => {
+    dbAnswers({ orderId: null });
+    const response = await receiveFirstyWebhook(delivery(installed));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ ok: true, accepted: true });
+  });
+
+  it("rejects a wrong signature with 401", async () => {
+    dbAnswers({});
+    const other = `whsec_${Buffer.from("another-key").toString("base64")}`;
+    const response = await receiveFirstyWebhook(delivery(installed, { secret: other }));
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "invalid_signature" });
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("rejects a stale timestamp with 401", async () => {
+    dbAnswers({});
+    const response = await receiveFirstyWebhook(delivery(installed, { ageSeconds: 600 }));
+    expect(response.status).toBe(401);
+  });
+
+  it("answers 200 duplicate for a repeated webhook-id without touching the order", async () => {
+    dbAnswers({ seen: true, orderId: "order-1" });
+    const response = await receiveFirstyWebhook(delivery(installed));
+    expect(await response.json()).toEqual({ ok: true, duplicate: true });
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("re-reads the order from Firsty when the ICCID matches", async () => {
+    dbAnswers({ orderId: "order-1" });
+    const response = await receiveFirstyWebhook(delivery(installed));
+    expect(response.status).toBe(200);
+    expect(refresh).toHaveBeenCalledWith("order-1", { force: true });
+  });
+
+  it("records an unknown ICCID as a no-op", async () => {
+    dbAnswers({ orderId: null });
+    const response = await receiveFirstyWebhook(delivery(installed));
+    expect(response.status).toBe(200);
+    expect(refresh).not.toHaveBeenCalled();
+    const insert = execute.mock.calls.at(-1)?.[0];
+    expect(JSON.stringify(insert)).toContain("firsty");
+  });
+
+  it("fails the order only for faulted or terminated events", async () => {
+    dbAnswers({ orderId: "order-1" });
+    const response = await receiveFirstyWebhook(
+      delivery({ ...installed, type: "esim.faulted" }),
+    );
+    expect(response.status).toBe(200);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(execute.mock.calls.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it("answers 503 when processing fails so Firsty retries", async () => {
+    execute.mockReset();
+    execute.mockRejectedValue(new Error("db down"));
+    const response = await receiveFirstyWebhook(delivery(installed));
+    expect(response.status).toBe(503);
+  });
+
+  it("answers 503 without a secret, 400 for non-JSON, 413 for a large body", async () => {
+    delete process.env["FIRSTY_WEBHOOK_SECRET"];
+    expect((await receiveFirstyWebhook(delivery(installed))).status).toBe(503);
+    process.env["FIRSTY_WEBHOOK_SECRET"] = SECRET;
+    const id = "msg_2";
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const bad = "not json";
+    const request = new Request("https://example.test/x", {
+      method: "POST",
+      headers: {
+        "webhook-id": id,
+        "webhook-timestamp": timestamp,
+        "webhook-signature": sign(id, timestamp, bad),
+      },
+      body: bad,
+    });
+    expect((await receiveFirstyWebhook(request)).status).toBe(400);
+    const huge = new Request("https://example.test/x", { method: "POST", body: "x".repeat(70_000) });
+    expect((await receiveFirstyWebhook(huge)).status).toBe(413);
+  });
+
+  it("serves a probe on GET", async () => {
+    const response = await receiveFirstyWebhook(new Request("https://example.test/x"));
+    expect(await response.json()).toEqual({ ok: true, endpoint: "firsty-webhook" });
+  });
+
+  it("accepts a rotated signature list and rejects a malformed timestamp", () => {
+    const body = "{}";
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const good = sign("m", timestamp, body);
+    expect(
+      verifyFirstySignature({
+        rawBody: body,
+        webhookId: "m",
+        webhookTimestamp: timestamp,
+        signatureHeader: `v1,AAAA ${good}`,
+        secret: SECRET,
+      }),
+    ).toBe(true);
+    expect(
+      verifyFirstySignature({
+        rawBody: body,
+        webhookId: "m",
+        webhookTimestamp: "12abc",
+        signatureHeader: good,
+        secret: SECRET,
+      }),
+    ).toBe(false);
+  });
+});

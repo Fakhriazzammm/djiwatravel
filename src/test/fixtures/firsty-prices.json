@@ -1,0 +1,59 @@
+{
+ "eurToIdr": 19000,
+ "on": "2026-12-21",
+ "fixedCosts": [
+  {
+   "costTypeCode": "esim.order",
+   "eurCents": 75,
+   "clientOverride": false
+  },
+  {
+   "costTypeCode": "esim.recurring",
+   "eurCents": 66,
+   "clientOverride": false
+  }
+ ],
+ "dataUsageRates": [
+  {
+   "countryCode": "AD",
+   "eurPerGb": "2.220000",
+   "clientOverride": false
+  },
+  {
+   "countryCode": "AF",
+   "eurPerGb": "5.840000",
+   "clientOverride": false
+  },
+  {
+   "countryCode": "DE",
+   "eurPerGb": "0.680000",
+   "clientOverride": false
+  },
+  {
+   "countryCode": "ID",
+   "eurPerGb": "0.630000",
+   "clientOverride": false
+  },
+  {
+   "countryCode": "JP",
+   "eurPerGb": "0.710000",
+   "clientOverride": false
+  },
+  {
+   "countryCode": "MY",
+   "eurPerGb": "0.490000",
+   "clientOverride": false
+  },
+  {
+   "countryCode": "SG",
+   "eurPerGb": "0.860000",
+   "clientOverride": false
+  },
+  {
+   "countryCode": "US",
+   "eurPerGb": "0.740000",
+   "clientOverride": false
+  }
+ ],
+ "local": {}
+}

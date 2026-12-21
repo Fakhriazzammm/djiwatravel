@@ -131,6 +131,7 @@ import { Route as ApiTasksAnalyticsReportRouteImport } from './routes/api.tasks.
 import { Route as ApiTasksEsimSyncRouteImport } from './routes/api.tasks.esim-sync'
 import { Route as ApiTasksFinanceReconcileRouteImport } from './routes/api.tasks.finance-reconcile'
 import { Route as ApiWebhooksDjiwaTravelRouteImport } from './routes/api.webhooks.djiwa-travel'
+import { Route as ApiWebhooksFirstyRouteImport } from './routes/api.webhooks.firsty'
 import { Route as ApiWebhooksHelipodEmailRouteImport } from './routes/api.webhooks.helipod-email'
 import { Route as ApiWebhooksMayarForwardRouteImport } from './routes/api.webhooks.mayar-forward'
 import { Route as ApiWebhooksTriposimRouteImport } from './routes/api.webhooks.triposim'
@@ -761,6 +762,11 @@ const ApiWebhooksDjiwaTravelRoute = ApiWebhooksDjiwaTravelRouteImport.update({
   path: '/api/webhooks/djiwa-travel',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiWebhooksFirstyRoute = ApiWebhooksFirstyRouteImport.update({
+  id: '/api/webhooks/firsty',
+  path: '/api/webhooks/firsty',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWebhooksHelipodEmailRoute = ApiWebhooksHelipodEmailRouteImport.update({
   id: '/api/webhooks/helipod-email',
   path: '/api/webhooks/helipod-email',
@@ -953,6 +959,7 @@ export interface FileRoutesByFullPath {
   '/api/tasks/esim-sync': typeof ApiTasksEsimSyncRoute
   '/api/tasks/finance-reconcile': typeof ApiTasksFinanceReconcileRoute
   '/api/webhooks/djiwa-travel': typeof ApiWebhooksDjiwaTravelRoute
+  '/api/webhooks/firsty': typeof ApiWebhooksFirstyRoute
   '/api/webhooks/helipod-email': typeof ApiWebhooksHelipodEmailRoute
   '/api/webhooks/mayar-forward': typeof ApiWebhooksMayarForwardRoute
   '/api/webhooks/triposim': typeof ApiWebhooksTriposimRoute
@@ -1090,6 +1097,7 @@ export interface FileRoutesByTo {
   '/api/tasks/esim-sync': typeof ApiTasksEsimSyncRoute
   '/api/tasks/finance-reconcile': typeof ApiTasksFinanceReconcileRoute
   '/api/webhooks/djiwa-travel': typeof ApiWebhooksDjiwaTravelRoute
+  '/api/webhooks/firsty': typeof ApiWebhooksFirstyRoute
   '/api/webhooks/helipod-email': typeof ApiWebhooksHelipodEmailRoute
   '/api/webhooks/mayar-forward': typeof ApiWebhooksMayarForwardRoute
   '/api/webhooks/triposim': typeof ApiWebhooksTriposimRoute
@@ -1228,6 +1236,7 @@ export interface FileRoutesById {
   '/api/tasks/esim-sync': typeof ApiTasksEsimSyncRoute
   '/api/tasks/finance-reconcile': typeof ApiTasksFinanceReconcileRoute
   '/api/webhooks/djiwa-travel': typeof ApiWebhooksDjiwaTravelRoute
+  '/api/webhooks/firsty': typeof ApiWebhooksFirstyRoute
   '/api/webhooks/helipod-email': typeof ApiWebhooksHelipodEmailRoute
   '/api/webhooks/mayar-forward': typeof ApiWebhooksMayarForwardRoute
   '/api/webhooks/triposim': typeof ApiWebhooksTriposimRoute
@@ -1367,6 +1376,7 @@ export interface FileRouteTypes {
     | '/api/tasks/esim-sync'
     | '/api/tasks/finance-reconcile'
     | '/api/webhooks/djiwa-travel'
+    | '/api/webhooks/firsty'
     | '/api/webhooks/helipod-email'
     | '/api/webhooks/mayar-forward'
     | '/api/webhooks/triposim'
@@ -1504,6 +1514,7 @@ export interface FileRouteTypes {
     | '/api/tasks/esim-sync'
     | '/api/tasks/finance-reconcile'
     | '/api/webhooks/djiwa-travel'
+    | '/api/webhooks/firsty'
     | '/api/webhooks/helipod-email'
     | '/api/webhooks/mayar-forward'
     | '/api/webhooks/triposim'
@@ -1641,6 +1652,7 @@ export interface FileRouteTypes {
     | '/api/tasks/esim-sync'
     | '/api/tasks/finance-reconcile'
     | '/api/webhooks/djiwa-travel'
+    | '/api/webhooks/firsty'
     | '/api/webhooks/helipod-email'
     | '/api/webhooks/mayar-forward'
     | '/api/webhooks/triposim'
@@ -1774,6 +1786,7 @@ export interface RootRouteChildren {
   ApiTasksEsimSyncRoute: typeof ApiTasksEsimSyncRoute
   ApiTasksFinanceReconcileRoute: typeof ApiTasksFinanceReconcileRoute
   ApiWebhooksDjiwaTravelRoute: typeof ApiWebhooksDjiwaTravelRoute
+  ApiWebhooksFirstyRoute: typeof ApiWebhooksFirstyRoute
   ApiWebhooksHelipodEmailRoute: typeof ApiWebhooksHelipodEmailRoute
   ApiWebhooksMayarForwardRoute: typeof ApiWebhooksMayarForwardRoute
   ApiWebhooksTriposimRoute: typeof ApiWebhooksTriposimRoute
@@ -2642,6 +2655,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWebhooksDjiwaTravelRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/webhooks/firsty': {
+      id: '/api/webhooks/firsty'
+      path: '/api/webhooks/firsty'
+      fullPath: '/api/webhooks/firsty'
+      preLoaderRoute: typeof ApiWebhooksFirstyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/webhooks/helipod-email': {
       id: '/api/webhooks/helipod-email'
       path: '/api/webhooks/helipod-email'
@@ -2917,6 +2937,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTasksEsimSyncRoute: ApiTasksEsimSyncRoute,
   ApiTasksFinanceReconcileRoute: ApiTasksFinanceReconcileRoute,
   ApiWebhooksDjiwaTravelRoute: ApiWebhooksDjiwaTravelRoute,
+  ApiWebhooksFirstyRoute: ApiWebhooksFirstyRoute,
   ApiWebhooksHelipodEmailRoute: ApiWebhooksHelipodEmailRoute,
   ApiWebhooksMayarForwardRoute: ApiWebhooksMayarForwardRoute,
   ApiWebhooksTriposimRoute: ApiWebhooksTriposimRoute,
