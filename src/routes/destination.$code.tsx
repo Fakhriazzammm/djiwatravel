@@ -553,7 +553,10 @@ function Destination() {
     match.fit.find(isBuyable) ??
     match.longer.find(isBuyable);
   const sellerCode = picks.find((pick) => pick.tag === "best_seller")?.pkg.packageCode;
-  const rowTagMap = rowTags([...match.fit, ...match.longer], sellerCode);
+  const rowTagMap = new Map([
+    ...rowTags([...match.fit, ...match.longer], sellerCode),
+    ...rowTags(regionalList, undefined),
+  ]);
   const tagOf = (pkg: ViewPackage): PackageTag => rowTagMap.get(pkg.packageCode);
   const choose = (pkg: ViewPackage) => setSelectedCode(pkg.packageCode);
   const row = (pkg: ViewPackage, index: number, coverage: boolean) => (
