@@ -405,14 +405,6 @@ function Profile() {
       detail: unread > 0 ? `${unread} baru` : "Terbaru",
       ...(unread > 0 ? { badge: unread } : {}),
     },
-    {
-      id: "affiliate",
-      label: "Komisi",
-      detail: affiliate
-        ? `Rp${affiliate.available.toLocaleString("id-ID")}${affiliate.pending > 0 ? ` · +${affiliate.pending.toLocaleString("id-ID")} tertahan` : ""}`
-        : "Ajak teman",
-      ...(affiliate && affiliate.available > 0 ? { tone: "ok" as const } : {}),
-    },
     { id: "support", label: "Bantuan", detail: "Chat support" },
     { id: "guides", label: "Panduan", detail: "Artikel" },
     {
@@ -567,6 +559,26 @@ function Profile() {
       <h2 className={capClass}>Data saya</h2>
       <section className={groupClass} aria-label="Data saya">
         <ProfileServiceGrid tiles={tiles} onCalendar={() => setCalendarOpen(true)} />
+      </section>
+
+      <h2 className={capClass}>Komisi affiliate</h2>
+      <section className={groupClass} aria-label="Komisi affiliate">
+        <dl className="grid grid-cols-2 divide-x divide-border/60 px-1 py-3.5 text-center">
+          <div className="px-3">
+            <dt className="text-[12px] text-muted-foreground">Bisa dicairkan</dt>
+            <dd
+              className={`mt-0.5 text-[20px] font-semibold tabular-nums ${affiliate && affiliate.available > 0 ? "text-success" : ""}`}
+            >
+              Rp{(affiliate?.available ?? 0).toLocaleString("id-ID")}
+            </dd>
+          </div>
+          <div className="px-3">
+            <dt className="text-[12px] text-muted-foreground">Masih ditahan</dt>
+            <dd className="mt-0.5 text-[20px] font-semibold tabular-nums">
+              Rp{(affiliate?.pending ?? 0).toLocaleString("id-ID")}
+            </dd>
+          </div>
+        </dl>
       </section>
 
       <h2 className={capClass}>Pesanan terakhir</h2>
