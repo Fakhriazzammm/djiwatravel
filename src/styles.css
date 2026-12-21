@@ -411,3 +411,36 @@ body {
     }
   }
 }
+
+/* Indeterminate progress bar shown while an admin action or page load is running. */
+.admin-progress {
+  position: relative;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--brand-red) 14%, transparent);
+}
+.admin-progress::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 38%;
+  border-radius: 9999px;
+  background: var(--brand-red);
+  animation: admin-progress 1.1s ease-in-out infinite;
+}
+@keyframes admin-progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(270%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-progress::after {
+    width: 100%;
+    animation: none;
+    opacity: 0.55;
+  }
+}

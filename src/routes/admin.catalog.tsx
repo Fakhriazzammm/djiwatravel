@@ -15,7 +15,7 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 
@@ -110,6 +110,7 @@ function AdminCatalogPage() {
   const firstyOps = data.firsty.state === "ok" ? data.firsty : null;
   const search = Route.useSearch();
   const router = useRouter();
+  const pageLoading = useRouterState({ select: (state) => state.isLoading });
   const { slice, kpi, balance, meta, ruleSummary, shortageAlerts } = data;
 
   const [qDraft, setQDraft] = useState(search.q);
@@ -159,6 +160,7 @@ function AdminCatalogPage() {
   const touched = markupPercent.trim() !== "" || markupFixed.trim() !== "";
   const selectionCount = scopeAllFiltered ? slice.filteredCount : selected.size;
   const [previewing, setPreviewing] = useState(false);
+  const working = busy || previewing || inlineBusy || pageLoading;
   const lossBlocked = (preview?.summary.lossMaking ?? 0) > 0;
   const bulkReady = markupProblems.length === 0 && selectionCount > 0 && !busy && !previewing;
   const editorOpen = selectionCount > 0 || editing !== null;
@@ -346,6 +348,9 @@ function AdminCatalogPage() {
   return (
     <AdminShell title="Katalog & Pricing" subtitle="Monitor katalog provider, saldo, dan profit">
       <div className={`space-y-2 ${editorOpen ? "pb-72" : ""}`}>
+        <div className="h-[3px]" aria-hidden={!working}>
+          {working ? <div className="admin-progress" role="progressbar" aria-label="Memproses" /> : null}
+        </div>
         <AdminStatStrip
           columns={firstyOps ? 4 : 3}
           items={[
@@ -569,7 +574,10 @@ function AdminCatalogPage() {
 
         {/* Desktop table (one screen: only this body scrolls) */}
         <AdminSurface className="hidden overflow-hidden p-0 xl:block">
-          <div className="max-h-[calc(100vh-19rem)] overflow-auto">
+          <div
+            className={`max-h-[calc(100vh-19rem)] overflow-auto transition-opacity duration-200 ${pageLoading ? "opacity-60" : ""}`}
+            aria-busy={pageLoading}
+          >
             <table className="w-full border-collapse text-[12.5px]">
               <thead className="sticky top-0 z-10 bg-secondary text-left text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
                 <tr>
@@ -1036,6 +1044,7 @@ function AdminCatalogPage() {
               aria-label="Ubah profit"
               className="pointer-events-auto w-full max-w-xl space-y-2.5 rounded-2xl border border-border bg-surface p-3 shadow-[0_8px_32px_rgba(0,0,0,0.18)]"
             >
+              {busy || previewing ? <div className="admin-progress" role="progressbar" aria-label="Memproses" /> : null}
               <div className="flex items-center justify-between gap-2">
                 <p className="min-w-0 truncate text-[13px] font-semibold">
                   {editing ? editing.packageCode : `${selectionCount} paket dipilih`}
@@ -1174,7 +1183,13 @@ function AdminCatalogPage() {
                 disabled={!bulkReady || !preview || lossBlocked}
                 className="min-h-11 w-full rounded-xl bg-brand-red text-[14px] font-semibold text-white disabled:opacity-40"
               >
-                {busy ? "Menyimpan…" : `Terapkan ke ${selectionCount.toLocaleString("id-ID")} paket`}
+                {busy ? (
+                  <span className="inline-flex items-center justify-center gap-2">
+                    <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" /> Menyimpan…
+                  </span>
+                ) : (
+                  `Terapkan ke ${selectionCount.toLocaleString("id-ID")} paket`
+                )}
               </button>
             </div>
           </div>
