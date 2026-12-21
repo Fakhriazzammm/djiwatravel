@@ -576,6 +576,17 @@ function Destination() {
     setLongerVisible(LONGER_PAGE);
   }, [destination.code]);
 
+  // Only offer quota types this destination really has (Firsty has no daily-quota plans).
+  const dailyCount = livePool.filter((pkg) => matchesQuota(pkg, "daily")).length;
+  const totalCount = livePool.filter((pkg) => matchesQuota(pkg, "total")).length;
+  const quotaOptions = [
+    ["all", "Semua", livePool.length],
+    ...(totalCount > 0 ? [["total", "Total", totalCount]] : []),
+    ...(dailyCount > 0 ? [["daily", "Harian", dailyCount]] : []),
+  ] as Array<[QuotaFilter, string, number]>;
+  useEffect(() => {
+    if (quota !== "all" && !quotaOptions.some(([key]) => key === quota)) setQuota("all");
+  }, [quota, quotaOptions.length]);
   const quotaPool = livePool.filter((pkg) => matchesQuota(pkg, quota));
   // Range tabs (slider off): count per bucket, the active one falls back to the seller's, then the first.
   const bucketCounts = new Map<DurationFilterId, number>();
@@ -829,24 +840,19 @@ function Destination() {
             )}
             <div className="mt-2 flex items-center justify-between gap-2">
               <div className="flex gap-1.5">
-                {(
-                  [
-                    ["all", "Semua"],
-                    ["total", "Total"],
-                    ["daily", "Harian"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <Chip
-                    key={key}
-                    active={quota === key}
-                    onClick={() => {
-                      setQuota(key);
-                      setSelectedCode(null);
-                    }}
-                  >
-                    {label}
-                  </Chip>
-                ))}
+                {quotaOptions.length > 2 &&
+                  quotaOptions.map(([key, label, count]) => (
+                    <Chip
+                      key={key}
+                      active={quota === key}
+                      onClick={() => {
+                        setQuota(key);
+                        setSelectedCode(null);
+                      }}
+                    >
+                      {label} <span className="font-normal opacity-60">{count}</span>
+                    </Chip>
+                  ))}
               </div>
               <span className="text-xs text-muted-foreground">{match.fit.length} paket</span>
             </div>
