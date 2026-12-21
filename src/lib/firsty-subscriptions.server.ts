@@ -192,3 +192,19 @@ export async function readAdminSubscriptionHandler({ data }: { data: unknown }) 
   const { orderId } = z.object({ orderId: z.string().uuid() }).parse(data);
   return { subscription: await readSubscriptionForOrder(orderId), plans: await listFirstySubscriptionPlansHandler() };
 }
+
+/** Package plans a subscription plan may include: data, relative alignment (Firsty's rule). */
+export async function listSubscribablePlansHandler() {
+  await requireAdmin();
+  const { fetchFirstyPlans } = await import("./firsty");
+  const { firstyPlanDisplayName } = await import("./firsty-catalog");
+  const plans = await fetchFirstyPlans();
+  return plans
+    .filter((p) => p.type === "data" && p.alignment === "relative" && !p.recurring)
+    .map((p) => ({
+      planReference: p.planReference,
+      label: `${firstyPlanDisplayName(p, p.planReference)} · ${p.validity.count} ${p.validity.unit}`,
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label))
+    .slice(0, 400);
+}

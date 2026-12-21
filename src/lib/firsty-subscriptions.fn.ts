@@ -34,3 +34,8 @@ export const getMemberFirstySubscription = createServerFn({ method: "GET" })
     const { memberSubscriptionHandler } = await import("./firsty-subscriptions.member.server");
     return memberSubscriptionHandler({ data });
   });
+
+export const listSubscribablePlans = createServerFn({ method: "GET" }).handler(async () => {
+  const { listSubscribablePlansHandler } = await import("./firsty-subscriptions.server");
+  return listSubscribablePlansHandler();
+});

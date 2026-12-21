@@ -26,6 +26,7 @@ import {
   SectionHeading,
   StatusPill,
 } from "@/components/admin-shell";
+import { AdminFirstySubscriptionPlanForm } from "@/components/admin-firsty-subscription-plan-form";
 import { AdminFirstyWebhookCard } from "@/components/admin-firsty-webhook-card";
 import { AdminPendingScreen } from "@/components/admin-loading";
 import { FixedLayer } from "@/components/motion-primitives";
@@ -362,6 +363,7 @@ function AdminCatalogPage() {
           ) : null}
         </div>
         {firstyOps && <AdminFirstyWebhookCard />}
+        {firstyOps && <AdminFirstySubscriptionPlanForm />}
         <AdminStatStrip
           columns={firstyOps ? 4 : 3}
           items={[
