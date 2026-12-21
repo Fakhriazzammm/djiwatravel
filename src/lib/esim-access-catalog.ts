@@ -31,7 +31,7 @@ type EsimAccessPackageQuery = {
 };
 
 export type ResellerCatalogPackage = {
-  provider: "esimaccess" | "triposim" | "iak" | "firsty";
+  provider: "esimaccess" | "iak" | "firsty";
   packageCode: string;
   slug: string;
   name: string;
@@ -51,7 +51,7 @@ export type ResellerCatalogPackage = {
   providerSnapshot: ProviderPackage;
 };
 
-const CATALOG_PROVIDERS = ["esimaccess", "triposim", "iak", "firsty"] as const;
+const CATALOG_PROVIDERS = ["esimaccess", "iak", "firsty"] as const;
 
 /** The provider a package came from; unknown or absent values stay eSIM Access. */
 function catalogProvider(value: unknown): ResellerCatalogPackage["provider"] {

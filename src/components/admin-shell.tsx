@@ -550,11 +550,11 @@ export function SectionHeading({ title, detail }: { title: string; detail?: stri
 export function ProviderPill({ provider }: { provider: string | null | undefined }) {
   if (!provider) return null;
   const look =
-    provider === "triposim"
-      ? { label: "TripoSIM", cls: "bg-emerald-100 text-emerald-800" }
+    provider === "firsty"
+      ? { label: "Firsty", cls: "bg-emerald-100 text-emerald-800" }
       : provider === "iak"
-        ? { label: "IAK", cls: "bg-amber-100 text-amber-800" }
-        : { label: "eSIM Access", cls: "bg-sky-100 text-sky-800" };
+        ? { label: "IAK (lama)", cls: "bg-amber-100 text-amber-800" }
+        : { label: "eSIM Access (lama)", cls: "bg-sky-100 text-sky-800" };
   return (
     <span
       title={`Diproses lewat ${look.label}`}

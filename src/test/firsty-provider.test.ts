@@ -17,6 +17,7 @@ import {
   firstyPackageCode,
   firstyPlanCostEur,
   firstyPlanReference,
+  firstyPlanDisplayName,
   firstyPlanToProviderPackage,
   isFirstyPackageCode,
 } from "@/lib/firsty-catalog";
@@ -170,6 +171,12 @@ describe("Firsty client", () => {
     await expect(fetchFirstyBalance()).resolves.toMatchObject({ availableEur: 0 });
   });
 
+  it("names a plan by region and quota instead of Firsty's internal code", () => {
+    const named = { ...plan("XTWHUYRTEYWXRN"), name: "ASIA 10GB TS NR", coverage: { regionName: "Asia", countryCodes: ["SG"] } };
+    expect(firstyPlanDisplayName({ ...named, allowance: { unit: "mb", count: 10_000 } }, "XTWHUYRTEYWXRN")).toBe("Asia 10 GB");
+    expect(firstyPlanDisplayName({ ...named, coverage: { regionName: "", countryCodes: [] } }, "XTWHUYRTEYWXRN")).toBe("ASIA 10GB TS NR");
+  });
+
   it("reports a missing credential instead of calling the API", async () => {
     delete process.env["FIRSTY_CLIENT_ID"];
     const { calls } = stubFetch(() => json({}));
@@ -233,14 +240,16 @@ describe("Firsty provider routing and markup", () => {
     expect(firstyPlanReference("firsty:SG050GB030DGLN")).toBe("SG050GB030DGLN");
     expect(providerForPackageCode("firsty:SG050GB030DGLN")).toBe("firsty");
     expect(providerForPackageCode("iak:some-product")).toBe("iak");
-    expect(providerForPackageCode("6ea0359b-8162-4f10-9ac0-f2456c11d5d3")).toBe("triposim");
     expect(providerForPackageCode("PKG_ID_1GB_7D")).toBe("esimaccess");
   });
 
-  it("only makes Firsty the new-sales provider when the flag says so", () => {
-    expect(activeEsimProvider()).toBe("esimaccess");
-    process.env["ESIM_PROVIDER"] = "firsty";
+  it("sells only through Firsty, and keeps routing earlier orders to their own provider", () => {
     expect(activeEsimProvider()).toBe("firsty");
+    process.env["ESIM_PROVIDER"] = "iak";
+    expect(activeEsimProvider()).toBe("firsty");
+    expect(providerForPackageCode("firsty:SG050GB030DGLN")).toBe("firsty");
+    expect(providerForPackageCode("iak:jpn_10gb30d")).toBe("iak");
+    expect(providerForPackageCode("JC080")).toBe("esimaccess");
   });
 
   it("prices a Firsty plan with the existing markup rules", () => {

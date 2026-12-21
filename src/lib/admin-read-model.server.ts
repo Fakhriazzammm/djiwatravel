@@ -29,7 +29,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 /** Provider credit as shown to admins: never includes keys, only the balance and a reference rate. */
 export type ProviderBalanceView = {
   /** Provider whose wallet this is, so admins top up the right account. */
-  supplier: "esimaccess" | "triposim" | "iak" | "firsty";
+  supplier: "esimaccess" | "iak" | "firsty";
   providerLabel: string;
   state: "ok" | "unavailable";
   usd: number | null;

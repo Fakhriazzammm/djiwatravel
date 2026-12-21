@@ -1,18 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   buildEsimAccessSignature,
-  esimAccessQuerySchema,
   providerErrorMessage,
 } from "@/lib/esim-access";
 
 describe("eSIM Access API contract", () => {
-  it("accepts the documented dataType package filter", () => {
-    expect(esimAccessQuerySchema.parse({ locationCode: "JP", dataType: "2" })).toEqual({
-      locationCode: "JP",
-      dataType: "2",
-    });
-  });
-
   it("builds the documented HMAC signature from the exact request string", () => {
     expect(
       buildEsimAccessSignature({

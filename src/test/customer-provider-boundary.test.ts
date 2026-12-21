@@ -11,7 +11,6 @@ describe("customer provider boundary", () => {
       "routes/esim.finder.tsx",
       "routes/checkout.$id.tsx",
       "lib/guest-orders.server.ts",
-      "lib/esim-access-provisioner.ts",
     ].map((file) => path.join(root, file));
     const seen = new Set<string>();
     while (pending.length) {

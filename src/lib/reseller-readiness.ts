@@ -17,20 +17,6 @@ export function getResellerReadiness(env: NodeJS.ProcessEnv = process.env): Read
       detail: "Server-side credential tersedia",
     },
     {
-      name: "TripoSIM credentials",
-      ready: Boolean(env["TRIPOSIM_CLIENT_ID"] && env["TRIPOSIM_CLIENT_SECRET"]),
-      detail: "Server-side credential tersedia",
-      external: env["ESIM_PROVIDER"] !== "triposim",
-    },
-    {
-      name: "TripoSIM webhook",
-      ready: Boolean(env["TRIPOSIM_WEBHOOK_SECRET"]),
-      detail: env["TRIPOSIM_WEBHOOK_SECRET"]
-        ? "Signing secret tersedia"
-        : "TRIPOSIM_WEBHOOK_SECRET belum dikonfigurasi",
-      external: env["ESIM_PROVIDER"] !== "triposim",
-    },
-    {
       name: "Profile encryption",
       ready: Boolean(env["ESIM_PROFILE_ENCRYPTION_KEY"]),
       detail: "AES-256-GCM key tersedia",

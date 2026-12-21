@@ -2,9 +2,8 @@ import { sql } from "drizzle-orm";
 import { fetchFirstyEsim, firstyEsimToProfileRecord } from "./firsty-order";
 import { db } from "@/db/client.server";
 import { queryEsimAccessProfilesServer } from "./esim-access";
-import { fetchTripoOrder } from "./triposim";
 import { fetchIakOrder, isRealIccid } from "./iak";
-import { iakOrderToProfileRecord, tripoEsimToProfileRecord } from "./esim-provider";
+import { iakOrderToProfileRecord } from "./esim-provider";
 import { protectProviderProfile } from "./esim-profile-protection";
 import { mapProviderStatus } from "./esim-access-webhooks";
 import { CODE_USED, SUPERSEDED, deriveProfileState } from "./esim-profile-state";
@@ -142,7 +141,6 @@ export async function refreshTravelOrderProvisioning(
   const provisioning = provisioningRows.rows[0] as
     { id?: string; provider?: string | null; provider_order_no?: string | null } | undefined;
   const provider =
-    provisioning?.provider === "triposim" ||
     provisioning?.provider === "iak" ||
     provisioning?.provider === "firsty"
       ? provisioning.provider
@@ -162,7 +160,6 @@ export async function refreshTravelOrderProvisioning(
   const alreadyInstallable = installed.rows.length > 0;
   if (alreadyInstallable && !options.force) return { status: "READY", installable: true };
 
-  // TripoSIM issues the eSIM synchronously, so its order already carries the profile and usage.
   let records: ProviderRecord[];
   if (provider === "iak") {
     const order = await fetchIakOrder(providerOrderNo);
@@ -182,8 +179,6 @@ export async function refreshTravelOrderProvisioning(
   } else if (provider === "firsty") {
     // Always re-read from Firsty: webhooks only say that something changed.
     records = [firstyEsimToProfileRecord(await fetchFirstyEsim(providerOrderNo))];
-  } else if (provider === "triposim") {
-    records = ((await fetchTripoOrder(providerOrderNo)).esims ?? []).map(tripoEsimToProfileRecord);
   } else {
     records = firstProviderRecordList(await queryEsimAccessProfilesServer({ orderNo: providerOrderNo }));
   }

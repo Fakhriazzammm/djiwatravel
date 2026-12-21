@@ -79,7 +79,7 @@ const RULE_COLUMNS = sql`
 export async function loadActivePriceRules(): Promise<PriceRule[]> {
   const result = await db.execute(
     sql`select ${RULE_COLUMNS} from esim_price_rules
-        where provider = 'esimaccess' and active and effective_from <= now()
+        where provider = 'firsty' and active and effective_from <= now()
           and (effective_until is null or effective_until > now())
         order by case scope_type when 'package' then 1 when 'country' then 2 else 3 end, effective_from desc`,
   );
@@ -244,7 +244,7 @@ async function writeScopeRule(
   const previous = await tx.execute(
     sql`select id::text as id, coalesce(version, 1)::int as version, markup_value::text as markup_value
         from esim_price_rules
-        where provider = 'esimaccess' and active
+        where provider = 'firsty' and active
           and scope_type = ${params.scopeType} and coalesce(scope_key, '*') = ${scopeKey ?? "*"}
           and markup_type = ${params.markupType}
         order by effective_from desc limit 1`,
@@ -254,7 +254,7 @@ async function writeScopeRule(
 
   await tx.execute(
     sql`update esim_price_rules set active = false, effective_until = now()
-        where provider = 'esimaccess' and active
+        where provider = 'firsty' and active
           and scope_type = ${params.scopeType} and coalesce(scope_key, '*') = ${scopeKey ?? "*"}
           and markup_type = ${params.markupType}`,
   );
@@ -263,7 +263,7 @@ async function writeScopeRule(
     sql`insert into esim_price_rules
           (provider, scope_type, scope_key, markup_type, markup_value, currency_code, active,
            effective_from, created_by, reason, version, batch_id, supersedes_id)
-        values ('esimaccess', ${params.scopeType}, ${scopeKey}, ${params.markupType}, ${params.markupValue}, 'IDR', true,
+        values ('firsty', ${params.scopeType}, ${scopeKey}, ${params.markupType}, ${params.markupValue}, 'IDR', true,
            now(), ${params.actor}, ${params.reason}, ${previousRow ? num(previousRow, "version") + 1 : 1}, ${params.batchId},
            ${previousRow ? text(previousRow, "id") : null})
         returning id::text as id`,

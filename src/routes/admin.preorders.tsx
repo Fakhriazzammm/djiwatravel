@@ -16,7 +16,6 @@ import {
   readAdminFirstyOps,
   readAdminPreorders,
   runAdminPreorderAction,
-  startAdminWalletTopUp,
 } from "@/lib/admin-preorders.fn";
 
 export const Route = createFileRoute("/admin/preorders")({
@@ -38,31 +37,6 @@ function AdminPreorders() {
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-
-  const [topUpUsd, setTopUpUsd] = useState("50");
-  const openTopUp = async () => {
-    const amountUsd = Number(topUpUsd);
-    if (!Number.isInteger(amountUsd) || amountUsd < 1) {
-      setNotice({ error: true, text: "Isi nominal dolar bulat, minimal 1." });
-      return;
-    }
-    setBusy("topup");
-    try {
-      const { checkoutUrl } = await startAdminWalletTopUp({ data: { amountUsd } });
-      window.open(checkoutUrl, "_blank", "noopener,noreferrer");
-      setNotice({
-        error: false,
-        text: "Checkout pembayaran dibuka. Saldo bertambah setelah bayar.",
-      });
-    } catch (error) {
-      setNotice({
-        error: true,
-        text: error instanceof Error ? error.message : "Checkout isi saldo gagal dibuka.",
-      });
-    } finally {
-      setBusy(null);
-    }
-  };
 
   const refresh = async () => {
     setRefreshing(true);
@@ -123,29 +97,6 @@ function AdminPreorders() {
               Perbarui saldo
             </button>
           </div>
-          {data.canTopUp ? (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <label className="text-[11px] text-muted-foreground" htmlFor="topup-usd">
-                Isi saldo (US$)
-              </label>
-              <input
-                id="topup-usd"
-                inputMode="numeric"
-                value={topUpUsd}
-                onChange={(event) => setTopUpUsd(event.target.value.replace(/[^0-9]/g, ""))}
-                className="min-h-11 w-24 rounded-xl border border-border bg-background px-3 text-xs"
-              />
-              <button
-                type="button"
-                onClick={() => void openTopUp()}
-                disabled={busy === "topup"}
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-foreground px-3 text-xs font-semibold text-background disabled:opacity-50"
-              >
-                {busy === "topup" ? <LoaderCircle className="size-4 animate-spin" /> : null}
-                Isi saldo lewat kartu
-              </button>
-            </div>
-          ) : null}
           <AdminFirstyPanel ops={data.firsty} />
           <AdminStatStrip
             className="mt-3"
