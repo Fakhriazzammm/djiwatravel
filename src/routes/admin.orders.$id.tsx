@@ -25,6 +25,7 @@ import {
   StatusPill,
 } from "@/components/admin-shell";
 import { AdminEsimSharePanel } from "@/components/admin-esim-share-panel";
+import { AdminFirstyEsimActions } from "@/components/admin-firsty-esim-actions";
 import { AdminEsimQrPanel } from "@/components/admin-esim-qr-panel";
 
 export const Route = createFileRoute("/admin/orders/$id")({
@@ -217,6 +218,9 @@ function AdminOrderDetail() {
                     {order.topupForOrderId.slice(0, 8)}
                   </Link>
                 </p>
+              )}
+              {order.provisioning.esimSupplier === "firsty" && (
+                <AdminFirstyEsimActions orderId={id} packages={order.firstyPackages} />
               )}
               {order.firstyPackages.length > 0 && (
                 <ul className="mt-3 divide-y text-[13px]">
