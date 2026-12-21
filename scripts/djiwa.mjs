@@ -363,7 +363,7 @@ COMMANDS.status = {
     const travelScript = [
       `echo head=$(git -C ${TRAVEL.dir} rev-parse --short HEAD)`,
       `echo deployed=$(cut -c1-7 ${TRAVEL.dir}/.deployed-sha 2>/dev/null)`,
-      `for u in ${TRAVEL.service} djiwa-autodeploy.timer djiwatravel-esim-sync.timer djiwatravel-affiliate-sweep.timer; do echo unit:$u=$(systemctl is-active $u); done`,
+      `for u in ${TRAVEL.service} djiwa-autodeploy.timer djiwatravel-esim-sync.timer djiwatravel-affiliate-sweep.timer djiwatravel-firsty-reconcile.timer; do echo unit:$u=$(systemctl is-active $u); done`,
       `(flock -n 9 && echo lock=free || echo lock=held) 9>/tmp/djiwa-autodeploy.lock`,
       `echo load=$(cut -d' ' -f1 /proc/loadavg)`,
       `echo lastdeploy=$(sudo -n journalctl -u djiwa-autodeploy --since "-1day" --no-pager 2>/dev/null | grep -E "=== OK|ROLLBACK|GAGAL" | tail -1 | cut -c40-140)`,

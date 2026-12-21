@@ -1,0 +1,7 @@
+[Unit]
+Description=Djiwa Travel Firsty package, usage and order reconciliation
+After=djiwatravel.service
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/djiwatravel-task.env
+ExecStart=/usr/bin/curl -fsS -m 300 -X POST -H "x-djiwa-task-secret: ${FIRSTY_RECONCILE_TASK_SECRET}" http://127.0.0.1:3000/api/tasks/firsty-reconcile
