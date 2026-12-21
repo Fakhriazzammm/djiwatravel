@@ -479,7 +479,7 @@ export function reorderIntent(order: {
   return {
     packageId: order.packageId,
     kind: renewal ? "renewal" : "reorder",
-    label: renewal ? "Perpanjang paket" : "Beli lagi",
+    label: order.status === "INSTALLED" ? "Tambah kuota" : "Beli lagi",
     href: "/checkout/$id",
     fallbackDestinationCode: order.locationCodes?.[0] ?? null,
   };
