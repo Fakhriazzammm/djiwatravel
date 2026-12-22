@@ -54,7 +54,7 @@ export function HomePromoSlider({ slides }: { slides: PromoSlide[] }) {
             to={s.href}
             aria-roledescription="slide"
             aria-label={`${i + 1} dari ${slides.length}: ${s.title}`}
-            className={`relative flex min-h-[132px] w-full shrink-0 snap-center flex-col justify-between overflow-hidden p-3.5 text-white ${GRADIENTS[i % GRADIENTS.length]}`}
+            className={`relative flex min-h-[148px] w-full shrink-0 snap-center flex-col justify-between overflow-hidden p-3.5 text-white ${GRADIENTS[i % GRADIENTS.length]}`}
           >
             {s.imageUrl && (
               <>
@@ -64,10 +64,18 @@ export function HomePromoSlider({ slides }: { slides: PromoSlide[] }) {
                   loading={i === 0 ? "eager" : "lazy"}
                   className="absolute inset-0 size-full object-cover"
                 />
-                <span className="absolute inset-0 bg-[linear-gradient(90deg,rgb(0_0_0/0.72),rgb(0_0_0/0.15))]" />
+                <span className="absolute inset-0 bg-[linear-gradient(90deg,rgb(70_12_22/0.88),rgb(70_12_22/0.55)_45%,rgb(70_12_22/0)_80%)]" />
               </>
             )}
-            <span className="relative max-w-[78%]">
+            {s.mascotUrl && (
+              <img
+                src={s.mascotUrl}
+                alt=""
+                loading={i === 0 ? "eager" : "lazy"}
+                className="pointer-events-none absolute bottom-1 right-1 h-[118px] w-auto drop-shadow-[0_6px_10px_rgb(0_0_0/0.3)]"
+              />
+            )}
+            <span className="relative max-w-[62%]">
               <span className="block text-[17px] font-bold leading-tight">{s.title}</span>
               {s.subtitle && (
                 <span className="mt-1 block text-xs leading-snug text-white/85">{s.subtitle}</span>
@@ -80,10 +88,7 @@ export function HomePromoSlider({ slides }: { slides: PromoSlide[] }) {
         ))}
       </div>
       {slides.length > 1 && (
-        <div
-          className="pointer-events-none absolute bottom-2 right-3 flex gap-1"
-          aria-hidden="true"
-        >
+        <div className="pointer-events-none absolute right-3 top-2.5 flex gap-1" aria-hidden="true">
           {slides.map((s, i) => (
             <span
               key={s.id}

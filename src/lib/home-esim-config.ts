@@ -28,6 +28,8 @@ export type PromoSlide = {
   href: string;
   /** Optional site-local image (`/assets/...`); without one the slide is a brand gradient. */
   imageUrl?: string | undefined;
+  /** Optional site-local mascot cut-out (`/assets/...`), drawn at the right edge. */
+  mascotUrl?: string | undefined;
   startsAt?: string | undefined;
   endsAt?: string | undefined;
 };
@@ -87,6 +89,7 @@ export const DEFAULT_PROMO_SLIDES: PromoSlide[] = [
     ctaLabel: "Cari eSIM",
     href: "/search",
     imageUrl: "/assets/promo/natal-tahun-baru-2026.jpg",
+    mascotUrl: "/assets/promo/mascot-gift-v1.png",
     endsAt: "2027-01-04T16:59:59.000Z",
   },
   {
@@ -96,6 +99,8 @@ export const DEFAULT_PROMO_SLIDES: PromoSlide[] = [
     subtitle: "Pasang di rumah lewat QR, langsung online di negara tujuan.",
     ctaLabel: "Lihat destinasi",
     href: "/search",
+    imageUrl: "/assets/promo/scene-sunset.jpg",
+    mascotUrl: "/assets/promo/mascot-suitcase-v1.png",
   },
   {
     id: "bayar-mudah",
@@ -104,6 +109,8 @@ export const DEFAULT_PROMO_SLIDES: PromoSlide[] = [
     subtitle: "Tanpa kartu kredit, tanpa roaming mahal.",
     ctaLabel: "Mulai pesan",
     href: "/search",
+    imageUrl: "/assets/promo/scene-fuji.jpg",
+    mascotUrl: "/assets/promo/mascot-qr-v1.png",
   },
 ];
 
@@ -202,10 +209,15 @@ function parsePromoSlides(value: unknown): PromoSlide[] {
     if (!INTERNAL_PATH.test(href) || href.startsWith("//")) {
       throw new Error(`Tujuan slide ${index + 1} harus berupa alamat di situs ini, mis. /search`);
     }
-    const imageUrl = typeof s["imageUrl"] === "string" ? s["imageUrl"].trim() : "";
-    if (imageUrl && !/^\/assets\/[A-Za-z0-9/_\-.]+$/.test(imageUrl)) {
-      throw new Error(`Gambar slide ${index + 1} harus berada di /assets/`);
-    }
+    const asset = (field: unknown, label: string) => {
+      const v = typeof field === "string" ? field.trim() : "";
+      if (v && !/^\/assets\/[A-Za-z0-9/_\-.]+$/.test(v)) {
+        throw new Error(`${label} slide ${index + 1} harus berada di /assets/`);
+      }
+      return v || undefined;
+    };
+    const imageUrl = asset(s["imageUrl"], "Gambar");
+    const mascotUrl = asset(s["mascotUrl"], "Maskot");
     const startsAt = isoOrUndefined(s["startsAt"], "startsAt");
     const endsAt = isoOrUndefined(s["endsAt"], "endsAt");
     if (startsAt && endsAt && Date.parse(endsAt) <= Date.parse(startsAt)) {
@@ -218,7 +230,8 @@ function parsePromoSlides(value: unknown): PromoSlide[] {
       subtitle: text(s["subtitle"], "Deskripsi", 120, false),
       ctaLabel: text(s["ctaLabel"], "Tombol", 24),
       href,
-      imageUrl: imageUrl || undefined,
+      imageUrl,
+      mascotUrl,
       startsAt,
       endsAt,
     };

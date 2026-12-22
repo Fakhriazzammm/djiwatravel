@@ -396,6 +396,13 @@ export function AdminHomeEsimPanel({
                   value={slide.imageUrl ?? ""}
                   onChange={(e) => patch({ imageUrl: e.target.value || undefined })}
                 />
+                <input
+                  aria-label="Maskot slide"
+                  className={input}
+                  placeholder="Maskot: /assets/promo/mascot-....png (opsional)"
+                  value={slide.mascotUrl ?? ""}
+                  onChange={(e) => patch({ mascotUrl: e.target.value || undefined })}
+                />
                 <div className="grid gap-2 sm:grid-cols-2">
                   <label className="grid gap-1 text-xs text-muted-foreground">
                     Mulai
