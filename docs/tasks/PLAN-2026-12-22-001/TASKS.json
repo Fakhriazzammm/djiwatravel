@@ -1,0 +1,125 @@
+{
+  "plan_id": "PLAN-2026-12-22-001",
+  "goal": "Selaraskan integrasi Firsty Djiwa Travel dengan dokumentasi Firsty: webhook 2xx dulu, idempotency key di PATCH, ulang tulis setelah hasil tak pasti, timeout di setiap request",
+  "created_by": "claude-code",
+  "repo": "Fakhriazzammm/djiwatravel",
+  "branch": "fix/firsty-doc-conformance",
+  "base_main_sha": "8117e30",
+  "executor": "pi",
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Webhook Firsty: jawab 200 dulu, kerja berat lewat runDetached",
+      "type": "feature",
+      "spec_file": "docs/tasks/PLAN-2026-12-22-001/T1.md",
+      "spec": "receiveFirstyWebhook tetap sinkron untuk method, secret, 413, 401, 400, dedupe, findOrderId dan 503 order_not_stored_yet. Sync paket/langganan, refresh provisioning, update status gagal, dan insert provider_webhook_events pindah ke processEvent yang dijalankan runDetached setelah 200.",
+      "files": [
+        "src/lib/run-detached.server.ts",
+        "src/lib/firsty-webhook.server.ts",
+        "src/test/firsty-webhook.test.ts"
+      ],
+      "tests": [
+        "sync paket lambat tidak menunda respons 200",
+        "DJIWA- tanpa order tersimpan tetap 503 dan tidak menjalankan pekerjaan latar",
+        "tanda tangan salah tetap 401 tanpa menyentuh db",
+        "kegagalan latar dilog dan tidak menjadi unhandled rejection; event tidak tercatat",
+        "duplikat tetap 200 duplicate:true"
+      ],
+      "acceptance": [
+        "tidak ada pemanggilan syncFirstyPackages/refreshTravelOrderProvisioning/syncFirstySubscription sebelum Response dikembalikan",
+        "runDetached memakai .catch dengan log, tanpa waitUntil, dan menyediakan whenDetachedIdle untuk tes",
+        "isMissingTableError tetap ditoleransi",
+        "npx vitest run, npx tsc --noEmit, npx eslint . lulus tanpa kegagalan baru"
+      ],
+      "depends_on": [],
+      "size": "M",
+      "risk": "med",
+      "requires_approval": false,
+      "executor": "pi",
+      "status": "todo"
+    },
+    {
+      "id": "T2",
+      "title": "firstyPatch wajib idempotency key; 423 retryable; perbarui semua pemanggil",
+      "type": "feature",
+      "spec_file": "docs/tasks/PLAN-2026-12-22-001/T2.md",
+      "spec": "firstyPatch(path, body, idempotencyKey) mengirim x-idempotency-key dan mengulang 423 untuk semua method non-GET. Pemanggil memakai key per-invokasi djiwa-<op>-<UUID>, bukan key tetap per order+operasi.",
+      "files": [
+        "src/lib/firsty.ts",
+        "src/lib/admin-firsty-esim.server.ts",
+        "src/lib/admin-firsty-webhooks.server.ts",
+        "src/test/firsty-provider.test.ts"
+      ],
+      "tests": [
+        "header x-idempotency-key ada di PATCH",
+        "423 diulang dengan key yang sama",
+        "dua aksi admin berbeda tidak berbagi key",
+        "komentar palsu 'no idempotency key' sudah hilang"
+      ],
+      "acceptance": [
+        "grep firstyPatch: semua pemanggil memberi argumen ketiga",
+        "tsc gagal jika argumen ketiga dihilangkan",
+        "suspend-reactivate-suspend dalam 48 jam memakai tiga key berbeda",
+        "gate vitest, tsc, eslint lulus"
+      ],
+      "depends_on": ["T1"],
+      "size": "S",
+      "risk": "med",
+      "requires_approval": false,
+      "executor": "pi",
+      "status": "todo"
+    },
+    {
+      "id": "T3",
+      "title": "Ulangi tulis/baca setelah 5xx atau gagal transport dengan key sama",
+      "type": "feature",
+      "spec_file": "docs/tasks/PLAN-2026-12-22-001/T3.md",
+      "spec": "firstyRequest mengulang 5xx dan kegagalan transport sampai MAX_ATTEMPTS=4 dengan firstyRetryDelayMs dan key yang sama; menolak tulis tanpa key; FirstyApiError mendapat isUnknownOutcome; 4xx non-retryable dan 402/isBalanceLow tidak berubah.",
+      "files": ["src/lib/firsty.ts", "src/test/firsty-provider.test.ts"],
+      "tests": [
+        "POST 503 lalu 200 memakai key yang sama dan mengembalikan hasil",
+        "5xx terus-menerus berhenti setelah 4 percobaan dengan FirstyApiError",
+        "400/402/403/404/409/422 hanya satu percobaan; 402 isBalanceLow true",
+        "tulis tanpa key ditolak sebelum fetch",
+        "401 refresh-sekali tetap lulus"
+      ],
+      "acceptance": [
+        "jumlah fetch sesuai tes, key identik di semua percobaan",
+        "GET 5xx diulang dengan backoff",
+        "gate vitest, tsc, eslint lulus"
+      ],
+      "depends_on": ["T2"],
+      "size": "M",
+      "risk": "med",
+      "requires_approval": false,
+      "executor": "pi",
+      "status": "todo"
+    },
+    {
+      "id": "T4",
+      "title": "Timeout setiap request Firsty (tulis 65 s, baca 20 s, token 15 s, anggaran 280 s)",
+      "type": "feature",
+      "spec_file": "docs/tasks/PLAN-2026-12-22-001/T4.md",
+      "spec": "firstyRequest memasang AbortSignal.timeout per percobaan; abort/timeout diperlakukan sebagai hasil tak pasti yang diulang dengan key sama (T3); anggaran total 280 s menjaga lease provisioning 5 menit; requestToken punya timeout sendiri.",
+      "files": ["src/lib/firsty.ts", "src/test/firsty-provider.test.ts"],
+      "tests": [
+        "setiap fetch menerima AbortSignal; tulis dan baca memakai timeout berbeda",
+        "TimeoutError pada POST diulang dengan key sama lalu sukses",
+        "timeout terus-menerus berakhir sebagai FirstyApiError status 0 isUnknownOutcome true",
+        "anggaran total mencegah percobaan baru yang melewati 280 s",
+        "HTTP error nyata tetap membawa status dan code"
+      ],
+      "acceptance": [
+        "tidak ada request Firsty tanpa signal",
+        "waktu terburuk satu panggilan tulis < 300 s",
+        "gate vitest, tsc, eslint lulus"
+      ],
+      "depends_on": ["T3"],
+      "size": "S",
+      "risk": "med",
+      "requires_approval": false,
+      "executor": "pi",
+      "status": "todo"
+    }
+  ]
+}
