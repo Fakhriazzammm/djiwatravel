@@ -59,6 +59,7 @@ import { Route as AdminTeamRouteImport } from './routes/admin.team'
 import { Route as AdminTemplatesRouteImport } from './routes/admin.templates'
 import { Route as AdminTodayRouteImport } from './routes/admin.today'
 import { Route as AdminTrafficRouteImport } from './routes/admin.traffic'
+import { Route as AdminVouchersRouteImport } from './routes/admin.vouchers'
 import { Route as ApiCustomerNotificationsRouteImport } from './routes/api.customer-notifications'
 import { Route as ApiCustomerProfileRouteImport } from './routes/api.customer-profile'
 import { Route as ApiCustomerRefundRouteImport } from './routes/api.customer-refund'
@@ -394,6 +395,11 @@ const AdminTodayRoute = AdminTodayRouteImport.update({
 const AdminTrafficRoute = AdminTrafficRouteImport.update({
   id: '/admin/traffic',
   path: '/admin/traffic',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminVouchersRoute = AdminVouchersRouteImport.update({
+  id: '/admin/vouchers',
+  path: '/admin/vouchers',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCustomerNotificationsRoute =
@@ -886,6 +892,7 @@ export interface FileRoutesByFullPath {
   '/admin/templates': typeof AdminTemplatesRoute
   '/admin/today': typeof AdminTodayRoute
   '/admin/traffic': typeof AdminTrafficRoute
+  '/admin/vouchers': typeof AdminVouchersRoute
   '/api/customer-notifications': typeof ApiCustomerNotificationsRoute
   '/api/customer-profile': typeof ApiCustomerProfileRoute
   '/api/customer-refund': typeof ApiCustomerRefundRoute
@@ -1024,6 +1031,7 @@ export interface FileRoutesByTo {
   '/admin/templates': typeof AdminTemplatesRoute
   '/admin/today': typeof AdminTodayRoute
   '/admin/traffic': typeof AdminTrafficRoute
+  '/admin/vouchers': typeof AdminVouchersRoute
   '/api/customer-notifications': typeof ApiCustomerNotificationsRoute
   '/api/customer-profile': typeof ApiCustomerProfileRoute
   '/api/customer-refund': typeof ApiCustomerRefundRoute
@@ -1163,6 +1171,7 @@ export interface FileRoutesById {
   '/admin/templates': typeof AdminTemplatesRoute
   '/admin/today': typeof AdminTodayRoute
   '/admin/traffic': typeof AdminTrafficRoute
+  '/admin/vouchers': typeof AdminVouchersRoute
   '/api/customer-notifications': typeof ApiCustomerNotificationsRoute
   '/api/customer-profile': typeof ApiCustomerProfileRoute
   '/api/customer-refund': typeof ApiCustomerRefundRoute
@@ -1303,6 +1312,7 @@ export interface FileRouteTypes {
     | '/admin/templates'
     | '/admin/today'
     | '/admin/traffic'
+    | '/admin/vouchers'
     | '/api/customer-notifications'
     | '/api/customer-profile'
     | '/api/customer-refund'
@@ -1441,6 +1451,7 @@ export interface FileRouteTypes {
     | '/admin/templates'
     | '/admin/today'
     | '/admin/traffic'
+    | '/admin/vouchers'
     | '/api/customer-notifications'
     | '/api/customer-profile'
     | '/api/customer-refund'
@@ -1579,6 +1590,7 @@ export interface FileRouteTypes {
     | '/admin/templates'
     | '/admin/today'
     | '/admin/traffic'
+    | '/admin/vouchers'
     | '/api/customer-notifications'
     | '/api/customer-profile'
     | '/api/customer-refund'
@@ -1718,6 +1730,7 @@ export interface RootRouteChildren {
   AdminTemplatesRoute: typeof AdminTemplatesRoute
   AdminTodayRoute: typeof AdminTodayRoute
   AdminTrafficRoute: typeof AdminTrafficRoute
+  AdminVouchersRoute: typeof AdminVouchersRoute
   ApiCustomerNotificationsRoute: typeof ApiCustomerNotificationsRoute
   ApiCustomerProfileRoute: typeof ApiCustomerProfileRoute
   ApiCustomerRefundRoute: typeof ApiCustomerRefundRoute
@@ -2149,6 +2162,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/traffic'
       fullPath: '/admin/traffic'
       preLoaderRoute: typeof AdminTrafficRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/vouchers': {
+      id: '/admin/vouchers'
+      path: '/admin/vouchers'
+      fullPath: '/admin/vouchers'
+      preLoaderRoute: typeof AdminVouchersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/customer-notifications': {
@@ -2869,6 +2889,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminTemplatesRoute: AdminTemplatesRoute,
   AdminTodayRoute: AdminTodayRoute,
   AdminTrafficRoute: AdminTrafficRoute,
+  AdminVouchersRoute: AdminVouchersRoute,
   ApiCustomerNotificationsRoute: ApiCustomerNotificationsRoute,
   ApiCustomerProfileRoute: ApiCustomerProfileRoute,
   ApiCustomerRefundRoute: ApiCustomerRefundRoute,
@@ -2952,13 +2973,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

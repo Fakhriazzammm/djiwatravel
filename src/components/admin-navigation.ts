@@ -20,6 +20,7 @@ import {
   ShoppingCart,
   ShieldCheck,
   Tags,
+  TicketPercent,
   UserRound,
   UsersRound,
   Wallet,
@@ -43,6 +44,7 @@ export const adminNavigation = [
   ["Audit log", "/admin/audit-log", FileClock],
   ["Team", "/admin/team", UserRound],
   ["Settings", "/admin/settings", Settings],
+  ["Voucher", "/admin/vouchers", TicketPercent],
 ] as const;
 
 export const adminNavigationGroups = [
@@ -53,6 +55,7 @@ export const adminNavigationGroups = [
       ["Pesanan eSIM", "/admin/orders", ListChecks],
       ["Katalog & Harga", "/admin/catalog", Tags],
       adminNavigation[11],
+      adminNavigation[17],
       ["Aktivasi & Provisioning", "/admin/provisioning", ShieldCheck],
       ["Pengaturan eSIM", "/admin/settings#esim", Settings],
     ],

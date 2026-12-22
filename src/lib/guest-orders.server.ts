@@ -21,6 +21,7 @@ import { getResellerCatalog } from "./reseller-catalog-cache";
 import { loadLiveResellerPackage } from "./esim-access-catalog";
 import { resolveOrderFulfillment } from "./sellability.server";
 import { sanitizeDeviceSignature } from "./device-signature.server";
+import { redeemVoucherInTx } from "./voucher.server";
 import { decryptEsimSecret } from "./esim-secret-crypto";
 import { bareActivationCode } from "./esim-install-link";
 import { readMayarSnapshot } from "./payment-snapshot";
@@ -47,7 +48,7 @@ async function requireCompleteWalletCustomer() {
 }
 
 /** A true guest may check out; a present session must verify before its order is created. */
-async function optionalSessionCustomer() {
+export async function optionalSessionCustomer() {
   const { getRequestHeader } = await import("@tanstack/react-start/server");
   const cookie = getRequestHeader("cookie") ?? "";
   return resolveOptionalCustomerSession(cookie, requireBetterAuthUser);
@@ -69,6 +70,7 @@ const createGuestOrderSchema = z.object({
   idempotencyKey: z.string().uuid(),
   accessToken: z.string().min(32).max(256),
   preorderRequested: z.boolean().optional().default(false),
+  voucherCode: z.string().trim().max(40).optional(),
   deviceSignature: z.unknown().optional(),
 });
 
@@ -164,7 +166,20 @@ export const createGuestOrderDraftHandler = async ({
     providerPriceUnits: pkg.providerPriceUnits,
   };
 
+  let payable = price.sellingPriceIdr;
   await db.transaction(async (tx) => {
+    // Locks the voucher and re-checks every rule; throws (no order) if it no longer applies.
+    const voucher = data.voucherCode
+      ? await redeemVoucherInTx(tx, {
+          code: data.voucherCode,
+          product: "esim",
+          orderId: id,
+          priceIdr: price.sellingPriceIdr,
+          customer: sessionCustomer,
+          email: data.email,
+        })
+      : null;
+    payable = price.sellingPriceIdr - (voucher?.discountIdr ?? 0);
     await tx.insert(customerOrders).values({
       id,
       publicOrderCode,
@@ -174,7 +189,10 @@ export const createGuestOrderDraftHandler = async ({
       currencyCode: "IDR",
       subtotalAmount: String(price.providerCostIdr),
       markupAmount: String(price.markupIdr),
-      totalAmount: String(price.sellingPriceIdr),
+      totalAmount: String(payable),
+      ...(voucher
+        ? { voucherCode: voucher.code, discountAmount: String(voucher.discountIdr) }
+        : {}),
       idempotencyKey: data.idempotencyKey,
       ...(sessionCustomer
         ? {
@@ -217,7 +235,7 @@ export const createGuestOrderDraftHandler = async ({
     id,
     publicOrderCode,
     status: "ORDER_CREATED",
-    amount: price.sellingPriceIdr,
+    amount: payable,
     createdAtMs: now.getTime(),
     paymentExpiresAtMs: expiresAt.getTime(),
     packageCode: pkg.packageCode,

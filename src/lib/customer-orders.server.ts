@@ -20,6 +20,7 @@ import { loadLiveResellerPackage } from "./esim-access-catalog";
 import { getResellerCatalog } from "./reseller-catalog-cache";
 import { resolveOrderFulfillment } from "./sellability.server";
 import { sanitizeDeviceSignature } from "./device-signature.server";
+import { redeemVoucherInTx } from "./voucher.server";
 
 export const AUTH_PAYMENT_METHODS = ["qris", "djiwa_pay"] as const;
 
@@ -30,6 +31,7 @@ export const createAuthenticatedOrderSchema = z.object({
   preorderRequested: z.boolean().optional().default(false),
   /** Firsty top-up: the member's own order whose eSIM receives the package. */
   topupForOrderId: z.string().uuid().optional(),
+  voucherCode: z.string().trim().max(40).optional(),
   deviceSignature: z.unknown().optional(),
 });
 
@@ -127,8 +129,10 @@ export async function createAuthenticatedOrderDraftHandler({
     throw new Error("Pre-order wajib dibayar penuh lewat QRIS.");
 
   if (data.topupForOrderId) {
-    if (fulfillmentMode === "preorder") throw new Error("Tambah data tidak tersedia untuk pre-order.");
-    if (!isFirstyPackageCode(pkg.packageCode)) throw new Error("Tambah data hanya untuk eSIM Firsty.");
+    if (fulfillmentMode === "preorder")
+      throw new Error("Tambah data tidak tersedia untuk pre-order.");
+    if (!isFirstyPackageCode(pkg.packageCode))
+      throw new Error("Tambah data hanya untuk eSIM Firsty.");
     const origin = await db.execute(sql`
       select p.provider_order_no from public.customer_orders o
       join public.esim_provisioning_orders p on p.order_id = o.id
@@ -143,6 +147,17 @@ export async function createAuthenticatedOrderDraftHandler({
   const publicOrderCode = randomBytes(12).toString("hex").toUpperCase();
 
   await db.transaction(async (tx) => {
+    // Locks the voucher and re-checks every rule; throws (no order) if it no longer applies.
+    const voucher = data.voucherCode
+      ? await redeemVoucherInTx(tx, {
+          code: data.voucherCode,
+          product: "esim",
+          orderId: id,
+          priceIdr: price.sellingPriceIdr,
+          customer: user,
+          email: profile.email,
+        })
+      : null;
     await tx.insert(customerOrders).values({
       id,
       publicOrderCode,
@@ -152,7 +167,10 @@ export async function createAuthenticatedOrderDraftHandler({
       currencyCode: "IDR",
       subtotalAmount: String(price.providerCostIdr),
       markupAmount: String(price.markupIdr),
-      totalAmount: String(price.sellingPriceIdr),
+      totalAmount: String(price.sellingPriceIdr - (voucher?.discountIdr ?? 0)),
+      ...(voucher
+        ? { voucherCode: voucher.code, discountAmount: String(voucher.discountIdr) }
+        : {}),
       idempotencyKey: data.idempotencyKey,
       ...(data.topupForOrderId ? { topupForOrderId: data.topupForOrderId } : {}),
       // Ownership is set at creation and never left null.

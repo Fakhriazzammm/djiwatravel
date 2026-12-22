@@ -17,6 +17,8 @@ import { isCustomerProfileComplete } from "@/lib/customer-profile";
 import { formatWhatsapp, isValidWhatsapp, normalizeWhatsapp } from "@/lib/phone";
 import { CUSTOMER_PROFILE_UPDATED_EVENT, loadCustomerProfile } from "@/lib/customer-profile-client";
 import { DeviceCompatibility } from "@/components/device-compatibility";
+import { CheckoutVoucherPicker } from "@/components/checkout-voucher";
+import type { CheckoutVoucher } from "@/lib/voucher";
 import { nextFrame, paymentProgressLabel, type PaymentProgressStage } from "@/lib/payment-progress";
 import { trackAnalytics, trackOrderStart } from "@/lib/analytics";
 import {
@@ -60,6 +62,9 @@ export type CheckoutFormData = Awaited<ReturnType<typeof loadCheckout>>;
  */
 /** Server messages written for customers; anything else (DB, provider internals) stays generic. */
 const SAFE_ORDER_ERRORS = [
+  "voucher",
+  "Voucher",
+  "Minimal belanja",
   "sedang diproses",
   "tidak ditemukan atau sudah tidak tersedia",
   "Checkout sementara tidak tersedia",
@@ -74,7 +79,10 @@ export function CheckoutForm({
   variant = "page",
   topupForOrderId,
 }: CheckoutFormData & { variant?: "page" | "sheet"; topupForOrderId?: string }) {
-  const price = pkg.priceIdr;
+  const [voucher, setVoucher] = useState<CheckoutVoucher | null>(null);
+  const grossPrice = pkg.priceIdr;
+  // What the customer pays. The server recomputes the discount when it creates the order.
+  const price = grossPrice - (voucher?.discountIdr ?? 0);
   const nav = useNavigate();
   const [email, setEmail] = useState("");
   const [wa, setWa] = useState("");
@@ -168,6 +176,7 @@ export function CheckoutForm({
         guestCheckout: !user,
         preorderRequested: Boolean(pkg.preorderAvailable && !pkg.sellable),
         ...(topupForOrderId && user ? { topupForOrderId } : {}),
+        ...(voucher ? { voucherCode: voucher.code } : {}),
       });
       trackOrderStart(`/plan/${pkg.packageCode}`, o.id);
       // Go straight to the payment page: leaving the customer on the order screen when a
@@ -183,6 +192,7 @@ export function CheckoutForm({
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
       console.error("[checkout] createOrder failed", error);
+      if (voucher && /voucher|Minimal belanja/i.test(message)) setVoucher(null);
       setError(
         SAFE_ORDER_ERRORS.some((known) => message.includes(known))
           ? message
@@ -225,7 +235,7 @@ export function CheckoutForm({
           </p>
           <p className="mt-1 text-xs text-muted-foreground">Cakupan: {packageCoverageLabel(pkg)}</p>
         </div>
-        <p className="shrink-0 text-right text-sm font-bold">{rupiah(price)}</p>
+        <p className="shrink-0 text-right text-sm font-bold">{rupiah(grossPrice)}</p>
       </div>
 
       <h2 className={`${label} mt-4`}>Dikirim ke</h2>
@@ -303,6 +313,29 @@ export function CheckoutForm({
         </p>
       </>
       <DeviceCompatibility />
+
+      <CheckoutVoucherPicker
+        packageCode={pkg.packageCode}
+        email={email}
+        applied={voucher}
+        onApply={setVoucher}
+      />
+      {voucher && (
+        <dl className="mt-3 space-y-1 px-1 text-sm">
+          <div className="flex justify-between text-muted-foreground">
+            <dt>Harga paket</dt>
+            <dd>{rupiah(grossPrice)}</dd>
+          </div>
+          <div className="flex justify-between font-medium text-primary">
+            <dt>Voucher {voucher.code}</dt>
+            <dd>−{rupiah(voucher.discountIdr)}</dd>
+          </div>
+          <div className="flex justify-between font-semibold">
+            <dt>Total bayar</dt>
+            <dd>{rupiah(price)}</dd>
+          </div>
+        </dl>
+      )}
 
       <h2 className={`${label} mt-4`}>Pembayaran</h2>
       <div className={group}>
