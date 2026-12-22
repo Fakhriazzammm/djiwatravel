@@ -8,7 +8,7 @@ import { LazyEsimCatalog } from "@/components/esim-catalog";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import { EsimDetailView } from "@/components/esim-detail-view";
 import { EsimStatusBadge } from "@/components/esim-status-badge";
-import { Page, Wordmark, btnPrimary } from "@/components/shell";
+import { Page, StickyCta, Wordmark, btnPrimary } from "@/components/shell";
 import { destinationArt } from "@/lib/destination-art";
 import { useOrders, type Order } from "@/lib/orders";
 import { canTopup } from "@/lib/esim-topup";
@@ -513,7 +513,12 @@ function MyEsim() {
   const featured =
     active.find((o) => effectiveOrderStatus(o.status, o.expiresAt) === "INSTALLED") ?? active[0];
   const [pickedId, setPickedId] = useState<string | null>(null);
-  const chips = [...active, ...pending, ...history];
+  const [showHistory, setShowHistory] = useState(false);
+  const chips = [
+    ...active,
+    ...pending,
+    ...(showHistory || active.length + pending.length === 0 ? history : []),
+  ];
   const current = chips.find((o) => o.id === pickedId) ?? featured ?? chips[0];
 
   const onTabKey = (event: KeyboardEvent<HTMLButtonElement>, current: Tab) => {
@@ -542,24 +547,7 @@ function MyEsim() {
           )}
         </Link>
       </header>
-      <div
-        role="tablist"
-        aria-label="Bagian eSIM"
-        className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-secondary p-1"
-      >
-        {SECTIONS.map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={section === key}
-            onClick={() => setSection(key)}
-            className={`tap min-h-9 rounded-[9px] text-[13px] font-semibold transition-colors ${FOCUS} ${section === key ? "bg-surface shadow-sm" : "text-muted-foreground"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+
       {section === "beli" ? (
         <div className="mt-3">
           <LazyEsimCatalog />
@@ -606,6 +594,9 @@ function MyEsim() {
                 >
                   <span className="block max-w-36 truncate text-[13px] font-bold leading-tight">
                     {locationCodesLabel(o.locationCodes ?? [])}
+                    {/^\d+(\.\d+)?\s?(GB|MB)/i.exec(o.packageName ?? "")?.[0]
+                      ? ` ${/^\d+(\.\d+)?\s?(GB|MB)/i.exec(o.packageName ?? "")?.[0]}`
+                      : ""}
                   </span>
                   <span className={`block text-[11px] font-semibold leading-tight ${meta.cls}`}>
                     {meta.label}
@@ -613,6 +604,15 @@ function MyEsim() {
                 </button>
               );
             })}
+            {history.length > 0 && active.length + pending.length > 0 && !showHistory && (
+              <button
+                type="button"
+                onClick={() => setShowHistory(true)}
+                className={`tap shrink-0 rounded-2xl bg-secondary px-3.5 text-[12px] font-semibold text-muted-foreground ${FOCUS}`}
+              >
+                Riwayat {history.length}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setSection("beli")}
@@ -627,6 +627,26 @@ function MyEsim() {
       {section === "saya" && orders !== null && orders.length > 0 && (
         <InstallAppCard className="mt-4" />
       )}
+      <StickyCta compact>
+        <div
+          role="tablist"
+          aria-label="Bagian eSIM"
+          className="mx-auto grid max-w-md grid-cols-3 gap-1"
+        >
+          {SECTIONS.map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={section === key}
+              onClick={() => setSection(key)}
+              className={`tap min-h-9 rounded-full text-[13px] font-semibold transition-colors ${FOCUS} ${section === key ? "bg-brand-red/10 text-brand-red" : "text-muted-foreground"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </StickyCta>
     </Page>
   );
 }
