@@ -189,9 +189,10 @@ async function firstyRequest<T>(
       tokenCache.delete(baseUrl);
       continue;
     }
-    // 429 is answered before an idempotency key is stored, and 423 means the same key is still
-    // running: both are safe to repeat with the same request.
-    const retryable = response.status === 429 || (response.status === 423 && method === "POST");
+    // 429 is answered before a keyed request is stored and 423 means the same keyed request is
+    // still running; both are safe to repeat with the same key. Only writes carry a key, so the
+    // 423 branch can never fire for a GET.
+    const retryable = response.status === 429 || (response.status === 423 && method !== "GET");
     if (retryable && attempt < MAX_ATTEMPTS - 1) {
       await new Promise((resolve) =>
         setTimeout(resolve, firstyRetryDelayMs(attempt, response.headers.get("retry-after"))),
@@ -220,9 +221,16 @@ export function firstyGet<T>(
   return firstyRequest<T>("GET", path, { query });
 }
 
-/** PATCH changes only the fields sent; it is not retried on 423 (no idempotency key). */
-export function firstyPatch<T>(path: string, body: unknown): Promise<T> {
-  return firstyRequest<T>("PATCH", path, { body });
+/**
+ * PATCH with a mandatory `x-idempotency-key`. Firsty caches a keyed request for 48 hours: the same
+ * key with the same body returns the cached answer, the same key with a different body is refused
+ * `422 idempotency_key_reused`, and a repeat while the first request is still running is `423` and
+ * safe to retry with the same key. Callers use a fresh key per invocation (see
+ * `admin-firsty-esim.server.ts`) so an independent repeat of a lifecycle action is not collapsed
+ * into the first request's cached answer.
+ */
+export function firstyPatch<T>(path: string, body: unknown, idempotencyKey: string): Promise<T> {
+  return firstyRequest<T>("PATCH", path, { body, idempotencyKey });
 }
 
 /** POST with a mandatory idempotency key: a retried order returns the first answer instead of a second eSIM. */

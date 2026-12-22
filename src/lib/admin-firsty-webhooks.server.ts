@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { requireAdmin } from "./admin-guard";
 import { firstyGet, firstyPatch } from "./firsty";
 import {
@@ -32,9 +33,15 @@ export async function syncFirstyWebhookHandler(): Promise<FirstyWebhookStatus> {
   const { wanted, list, status } = await read();
   if (status.state !== "gap") return status;
   const ours = list.find((e) => e.webhookEndpointReference === status.reference)!;
-  await firstyPatch(`/management/webhooks/${encodeURIComponent(status.reference)}`, {
-    eventTypes: [...new Set([...ours.eventTypes, ...wanted])],
-    active: true,
-  });
+  // A fresh key per invocation: a fixed key would replay the first response when a later sync
+  // sends a different `eventTypes` body and Firsty would answer `422 idempotency_key_reused`.
+  await firstyPatch(
+    `/management/webhooks/${encodeURIComponent(status.reference)}`,
+    {
+      eventTypes: [...new Set([...ours.eventTypes, ...wanted])],
+      active: true,
+    },
+    `djiwa-mgmt-webhook-${status.reference}-${randomUUID()}`,
+  );
   return (await read()).status;
 }

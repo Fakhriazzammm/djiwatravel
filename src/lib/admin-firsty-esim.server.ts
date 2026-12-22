@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client.server";
@@ -39,9 +40,17 @@ export async function adminFirstyEsimHandler({ data }: { data: unknown }) {
       input.action === "reactivate" ||
       input.action === "terminate"
     ) {
-      const res = await firstyPatch<{ data?: { lifecycleStatus?: string } }>(`${base}/lifecycle`, {
-        operation: input.action,
-      });
+      // A key per invocation: a fixed `DJIWA-<orderId>-<op>` key would replay the cached answer to
+      // an earlier suspend when suspend -> reactivate -> suspend repeats the same path and body
+      // inside Firsty's 48-hour cache, so the second suspend would never reach Firsty even though
+      // we record it as done. A per-invocation key loses cross-click dedupe, which is fine: state
+      // conflicts are answered `409` and mapped by the handler below.
+      const idempotencyKey = `djiwa-lifecycle-${input.orderId}-${input.action}-${randomUUID()}`;
+      const res = await firstyPatch<{ data?: { lifecycleStatus?: string } }>(
+        `${base}/lifecycle`,
+        { operation: input.action },
+        idempotencyKey,
+      );
       after = { lifecycleStatus: res.data?.lifecycleStatus ?? null };
     } else if (input.action === "activate_package") {
       const res = await firstyPost<{ data?: { status?: string } }>(

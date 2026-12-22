@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -8,6 +9,7 @@ import {
   fetchEurToIdr,
   fetchFirstyPriceList,
   firstyAccessToken,
+  firstyPatch,
   providerUnitsToEur,
   resetFirstyCache,
   type FirstyPlan,
@@ -38,7 +40,12 @@ function plan(reference: string): FirstyPlan {
   return found;
 }
 
-type Recorded = { url: string; method: string };
+type Recorded = {
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  body: string | null;
+};
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -51,7 +58,13 @@ function stubFetch(handler: (url: string, init: RequestInit) => Response) {
   const calls: Recorded[] = [];
   const fn = vi.fn(async (input: unknown, init?: RequestInit) => {
     const url = input instanceof URL ? input.toString() : String(input);
-    calls.push({ url, method: init?.method ?? "GET" });
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    calls.push({
+      url,
+      method: init?.method ?? "GET",
+      headers,
+      body: typeof init?.body === "string" ? init.body : null,
+    });
     return handler(url, init ?? {});
   });
   globalThis.fetch = fn as unknown as typeof fetch;
@@ -182,6 +195,96 @@ describe("Firsty client", () => {
     const { calls } = stubFetch(() => json({}));
     await expect(fetchFirstyBalance()).rejects.toThrow(/FIRSTY_CLIENT_ID/);
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("Firsty writes", () => {
+  beforeEach(() => {
+    resetFirstyCache();
+    process.env["FIRSTY_CLIENT_ID"] = "976396";
+    process.env["FIRSTY_CLIENT_SECRET"] = "test-secret";
+    delete process.env["FIRSTY_API_BASE_URL"];
+    delete process.env["FIRSTY_ENVIRONMENT"];
+  });
+
+  afterEach(() => {
+    resetFirstyCache();
+    delete process.env["FIRSTY_CLIENT_ID"];
+    delete process.env["FIRSTY_CLIENT_SECRET"];
+  });
+
+  it("sends the mandatory idempotency key on PATCH", async () => {
+    const { calls } = stubFetch((url) =>
+      url.includes("/auth/token")
+        ? json({ access_token: "token", expires_in: 86_400 })
+        : json({ data: { lifecycleStatus: "suspended" } }),
+    );
+    await firstyPatch(
+      "/profiles/P/esims/E/lifecycle",
+      { operation: "suspend" },
+      "djiwa-lifecycle-order-suspend-key-1",
+    );
+    const patch = calls.find((call) => call.method === "PATCH")!;
+    expect(patch).toBeDefined();
+    expect(patch.headers["x-idempotency-key"]).toBe("djiwa-lifecycle-order-suspend-key-1");
+    expect(patch.headers["content-type"]).toBe("application/json");
+    expect(JSON.parse(patch.body ?? "{}")).toEqual({ operation: "suspend" });
+  });
+
+  it("retries 423 with the same key and returns the 200 answer", async () => {
+    vi.useFakeTimers();
+    try {
+      let lifecycleCalls = 0;
+      const { calls } = stubFetch((url) => {
+        if (url.includes("/auth/token")) return json({ access_token: "token", expires_in: 86_400 });
+        lifecycleCalls += 1;
+        if (lifecycleCalls === 1) return json({ code: "request_in_progress" }, 423);
+        return json({ data: { lifecycleStatus: "active" } });
+      });
+      const promise = firstyPatch(
+        "/profiles/P/esims/E/lifecycle",
+        { operation: "reactivate" },
+        "djiwa-lifecycle-order-reactivate-key-2",
+      );
+      await vi.advanceTimersByTimeAsync(60_000);
+      await expect(promise).resolves.toMatchObject({ data: { lifecycleStatus: "active" } });
+      const patches = calls.filter((call) => call.method === "PATCH");
+      expect(patches).toHaveLength(2);
+      expect(patches[0]!.headers["x-idempotency-key"]).toBe(
+        "djiwa-lifecycle-order-reactivate-key-2",
+      );
+      expect(patches[1]!.headers["x-idempotency-key"]).toBe(
+        "djiwa-lifecycle-order-reactivate-key-2",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("gives each lifecycle action its own per-invocation key", async () => {
+    const { calls } = stubFetch((url) =>
+      url.includes("/auth/token")
+        ? json({ access_token: "token", expires_in: 86_400 })
+        : json({ data: { lifecycleStatus: "ok" } }),
+    );
+    const orderId = "8a0b3d52-6f3e-4c55-9a52-0a6b5b2f1c11";
+    await firstyPatch(
+      "/profiles/P/esims/E/lifecycle",
+      { operation: "suspend" },
+      `djiwa-lifecycle-${orderId}-suspend-${randomUUID()}`,
+    );
+    await firstyPatch(
+      "/profiles/P/esims/E/lifecycle",
+      { operation: "reactivate" },
+      `djiwa-lifecycle-${orderId}-reactivate-${randomUUID()}`,
+    );
+    const keys = calls
+      .filter((call) => call.method === "PATCH")
+      .map((call) => call.headers["x-idempotency-key"]);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).not.toBe(keys[1]);
+    expect(keys[0]?.startsWith(`djiwa-lifecycle-${orderId}-suspend-`)).toBe(true);
+    expect(keys[1]?.startsWith(`djiwa-lifecycle-${orderId}-reactivate-`)).toBe(true);
   });
 });
 
