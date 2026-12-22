@@ -8,8 +8,11 @@ import {
   fetchFirstyPlans,
   fetchEurToIdr,
   fetchFirstyPriceList,
+  FirstyApiError,
   firstyAccessToken,
+  firstyGet,
   firstyPatch,
+  firstyPost,
   providerUnitsToEur,
   resetFirstyCache,
   type FirstyPlan,
@@ -285,6 +288,151 @@ describe("Firsty writes", () => {
     expect(keys[0]).not.toBe(keys[1]);
     expect(keys[0]?.startsWith(`djiwa-lifecycle-${orderId}-suspend-`)).toBe(true);
     expect(keys[1]?.startsWith(`djiwa-lifecycle-${orderId}-reactivate-`)).toBe(true);
+  });
+
+  it("retries a POST after 5xx with the same idempotency key", async () => {
+    vi.useFakeTimers();
+    try {
+      let posts = 0;
+      const { calls } = stubFetch((url) => {
+        if (url.includes("/auth/token")) return json({ access_token: "token", expires_in: 86_400 });
+        posts += 1;
+        if (posts === 1) return json({ code: "service_unavailable" }, 503);
+        return json({ data: { orderId: "order-1" } });
+      });
+      const promise = firstyPost("/profiles/P/esims", { plan: "X" }, "djiwa-order-key-1");
+      await vi.advanceTimersByTimeAsync(10_000);
+      await expect(promise).resolves.toMatchObject({ data: { orderId: "order-1" } });
+      const postCalls = calls.filter(
+        (call) => call.method === "POST" && !call.url.includes("/auth/token"),
+      );
+      expect(postCalls).toHaveLength(2);
+      expect(postCalls[0]!.headers["x-idempotency-key"]).toBe("djiwa-order-key-1");
+      expect(postCalls[1]!.headers["x-idempotency-key"]).toBe("djiwa-order-key-1");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops after four attempts when every answer is 5xx", async () => {
+    vi.useFakeTimers();
+    try {
+      const { calls } = stubFetch((url) =>
+        url.includes("/auth/token")
+          ? json({ access_token: "token", expires_in: 86_400 })
+          : json({ code: "service_unavailable" }, 503),
+      );
+      const settled = firstyPost("/profiles/P/esims", { plan: "X" }, "djiwa-order-key-2").then(
+        () => null,
+        (error: unknown) => error,
+      );
+      await vi.advanceTimersByTimeAsync(30_000);
+      const error = await settled;
+      expect(error).toBeInstanceOf(FirstyApiError);
+      expect((error as FirstyApiError).status).toBe(503);
+      expect((error as FirstyApiError).isUnknownOutcome).toBe(true);
+      expect(
+        calls.filter((call) => call.method === "POST" && !call.url.includes("/auth/token")),
+      ).toHaveLength(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([400, 402, 403, 404, 409, 422])("does not retry a %i answer", async (status) => {
+    const { calls } = stubFetch((url) =>
+      url.includes("/auth/token")
+        ? json({ access_token: "token", expires_in: 86_400 })
+        : json({ code: "client_error" }, status),
+    );
+    const error = await firstyPost(
+      "/profiles/P/esims",
+      { plan: "X" },
+      `djiwa-order-key-${status}`,
+    ).catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(FirstyApiError);
+    expect((error as FirstyApiError).status).toBe(status);
+    if (status === 402) expect((error as FirstyApiError).isBalanceLow).toBe(true);
+    expect(
+      calls.filter((call) => call.method === "POST" && !call.url.includes("/auth/token")),
+    ).toHaveLength(1);
+  });
+
+  it("retries a transport failure with the same key", async () => {
+    vi.useFakeTimers();
+    try {
+      let posts = 0;
+      const { calls } = stubFetch((url) => {
+        if (url.includes("/auth/token")) return json({ access_token: "token", expires_in: 86_400 });
+        posts += 1;
+        if (posts === 1) throw new TypeError("fetch failed");
+        return json({ data: { orderId: "order-2" } });
+      });
+      const promise = firstyPost("/profiles/P/esims", { plan: "X" }, "djiwa-order-key-3");
+      await vi.advanceTimersByTimeAsync(10_000);
+      await expect(promise).resolves.toMatchObject({ data: { orderId: "order-2" } });
+      const postCalls = calls.filter(
+        (call) => call.method === "POST" && !call.url.includes("/auth/token"),
+      );
+      expect(postCalls).toHaveLength(2);
+      expect(postCalls[1]!.headers["x-idempotency-key"]).toBe("djiwa-order-key-3");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reports a persistent transport failure as status 0 unknown_outcome", async () => {
+    vi.useFakeTimers();
+    try {
+      const { calls } = stubFetch((url) => {
+        if (url.includes("/auth/token")) return json({ access_token: "token", expires_in: 86_400 });
+        throw new TypeError("fetch failed");
+      });
+      const settled = firstyPost("/profiles/P/esims", { plan: "X" }, "djiwa-order-key-4").then(
+        () => null,
+        (error: unknown) => error,
+      );
+      await vi.advanceTimersByTimeAsync(30_000);
+      const error = await settled;
+      expect(error).toBeInstanceOf(FirstyApiError);
+      expect((error as FirstyApiError).status).toBe(0);
+      expect((error as FirstyApiError).code).toBe("unknown_outcome");
+      expect((error as FirstyApiError).isUnknownOutcome).toBe(true);
+      expect(
+        calls.filter((call) => call.method === "POST" && !call.url.includes("/auth/token")),
+      ).toHaveLength(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("rejects a write without an idempotency key before any fetch", async () => {
+    const { calls } = stubFetch(() => json({}));
+    await expect(
+      firstyPatch("/profiles/P/esims/E/lifecycle", { operation: "suspend" }, ""),
+    ).rejects.toThrow(/idempotency key/i);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("retries a GET after 5xx with backoff", async () => {
+    vi.useFakeTimers();
+    try {
+      let gets = 0;
+      const { calls } = stubFetch((url) => {
+        if (url.includes("/auth/token")) return json({ access_token: "token", expires_in: 86_400 });
+        gets += 1;
+        if (gets === 1) return json({ code: "service_unavailable" }, 503);
+        return json({ data: { balance: 0, reserved: 0, updatedAt: "" } });
+      });
+      const promise = firstyGet("/billing", { limit: 1 });
+      await vi.advanceTimersByTimeAsync(10_000);
+      await expect(promise).resolves.toMatchObject({ data: { balance: 0 } });
+      const getCalls = calls.filter((call) => call.method === "GET");
+      expect(getCalls).toHaveLength(2);
+      expect(getCalls[0]!.url).toContain("/billing");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

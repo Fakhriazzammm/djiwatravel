@@ -147,6 +147,13 @@ export class FirstyApiError extends Error {
   get isBalanceLow(): boolean {
     return this.status === 402;
   }
+  /**
+   * A 5xx or a transport failure that threw before any answer arrived: the request may or may
+   * not have been stored, so a write has to be repeated with the same idempotency key.
+   */
+  get isUnknownOutcome(): boolean {
+    return this.status === 0 || this.status >= 500;
+  }
 }
 
 const MAX_ATTEMPTS = 4;
@@ -163,6 +170,14 @@ async function firstyRequest<T>(
   path: string,
   init: { query?: Record<string, string | number | undefined>; body?: unknown; idempotencyKey?: string },
 ): Promise<T> {
+  // An unknown-outcome write is repeated with the same key (errors-and-retries, "Repeating a
+  // write"). A non-GET without a key can never be repeated safely, so it is a programming error
+  // and is rejected before any network call.
+  if (method !== "GET" && !init.idempotencyKey) {
+    throw new Error(
+      `Firsty ${method} ${path} needs an idempotency key: never retry a keyless write`,
+    );
+  }
   const baseUrl = firstyBaseUrl();
   const url = new URL(`${baseUrl}${path}`);
   for (const [key, value] of Object.entries(init.query ?? {})) {
@@ -178,11 +193,29 @@ async function firstyRequest<T>(
       headers["content-type"] = "application/json";
       if (init.idempotencyKey) headers["x-idempotency-key"] = init.idempotencyKey;
     }
-    const response = await fetch(url, {
-      method,
-      headers,
-      ...(method !== "GET" ? { body: JSON.stringify(init.body) } : {}),
-    });
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method,
+        headers,
+        ...(method !== "GET" ? { body: JSON.stringify(init.body) } : {}),
+      });
+    } catch (error) {
+      // The connection failed before an answer arrived (fetch TypeError, or AbortError /
+      // TimeoutError once a request carries a timeout). The outcome is unknown: repeat with the
+      // same key while attempts remain, then report it as status 0 so callers can reconcile.
+      if (attempt < MAX_ATTEMPTS - 1) {
+        await new Promise((resolve) => setTimeout(resolve, firstyRetryDelayMs(attempt, null)));
+        continue;
+      }
+      throw new FirstyApiError(
+        method,
+        path,
+        0,
+        "unknown_outcome",
+        error instanceof Error ? error.message : String(error),
+      );
+    }
     // 401: fetch a new token once. If that fails too the credentials are wrong.
     if (response.status === 401 && !refreshed) {
       refreshed = true;
@@ -190,9 +223,13 @@ async function firstyRequest<T>(
       continue;
     }
     // 429 is answered before a keyed request is stored and 423 means the same keyed request is
-    // still running; both are safe to repeat with the same key. Only writes carry a key, so the
-    // 423 branch can never fire for a GET.
-    const retryable = response.status === 429 || (response.status === 423 && method !== "GET");
+    // still running; 5xx may or may not have stored the request. All three, and a transport
+    // failure above, are safe to repeat with the same key. Only writes carry a key, so the 423
+    // branch can never fire for a GET; a read still retries a 5xx (errors-and-retries).
+    const retryable =
+      response.status === 429 ||
+      (response.status === 423 && method !== "GET") ||
+      response.status >= 500;
     if (retryable && attempt < MAX_ATTEMPTS - 1) {
       await new Promise((resolve) =>
         setTimeout(resolve, firstyRetryDelayMs(attempt, response.headers.get("retry-after"))),
