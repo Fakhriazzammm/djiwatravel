@@ -40,7 +40,6 @@ import {
 import {
   activationTimeline,
   buildTravelChecklist,
-  formatData,
   calendarDaysUntil,
   checklistProgress,
   parseDepartureDate,
