@@ -14,7 +14,11 @@ import {
   firstyPatch,
   firstyPost,
   providerUnitsToEur,
+  READ_TIMEOUT_MS,
   resetFirstyCache,
+  RETRY_BUDGET_MS,
+  TOKEN_TIMEOUT_MS,
+  WRITE_TIMEOUT_MS,
   type FirstyPlan,
   type FirstyPriceList,
 } from "@/lib/firsty";
@@ -48,6 +52,7 @@ type Recorded = {
   method: string;
   headers: Record<string, string>;
   body: string | null;
+  signal: AbortSignal | null;
 };
 
 function json(body: unknown, status = 200): Response {
@@ -67,6 +72,7 @@ function stubFetch(handler: (url: string, init: RequestInit) => Response) {
       method: init?.method ?? "GET",
       headers,
       body: typeof init?.body === "string" ? init.body : null,
+      signal: init?.signal ?? null,
     });
     return handler(url, init ?? {});
   });
@@ -430,6 +436,125 @@ describe("Firsty writes", () => {
       const getCalls = calls.filter((call) => call.method === "GET");
       expect(getCalls).toHaveLength(2);
       expect(getCalls[0]!.url).toContain("/billing");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("Firsty request timeouts", () => {
+  beforeEach(() => {
+    resetFirstyCache();
+    process.env["FIRSTY_CLIENT_ID"] = "976396";
+    process.env["FIRSTY_CLIENT_SECRET"] = "test-secret";
+    delete process.env["FIRSTY_API_BASE_URL"];
+    delete process.env["FIRSTY_ENVIRONMENT"];
+  });
+
+  afterEach(() => {
+    resetFirstyCache();
+    delete process.env["FIRSTY_CLIENT_ID"];
+    delete process.env["FIRSTY_CLIENT_SECRET"];
+    vi.restoreAllMocks();
+  });
+
+  it("gives every Firsty fetch an AbortSignal, with a shorter read than write timeout", async () => {
+    const timeoutSpy = vi.spyOn(AbortSignal, "timeout");
+    const { calls } = stubFetch((url) =>
+      url.includes("/auth/token")
+        ? json({ access_token: "token", expires_in: 86_400 })
+        : json({ data: { balance: 0, reserved: 0, updatedAt: "" } }),
+    );
+    await firstyGet("/billing", { limit: 1 });
+    await firstyPost("/profiles/P/esims", { plan: "X" }, "djiwa-timeout-write-key");
+    expect(calls).toHaveLength(3);
+    expect(calls.every((call) => call.signal instanceof AbortSignal)).toBe(true);
+    expect(timeoutSpy).toHaveBeenCalledWith(TOKEN_TIMEOUT_MS);
+    expect(timeoutSpy).toHaveBeenCalledWith(READ_TIMEOUT_MS);
+    expect(timeoutSpy).toHaveBeenCalledWith(WRITE_TIMEOUT_MS);
+    expect(READ_TIMEOUT_MS).toBeLessThan(WRITE_TIMEOUT_MS);
+  });
+
+  it("retries a POST timeout with the same key and then succeeds", async () => {
+    vi.useFakeTimers();
+    try {
+      let posts = 0;
+      const { calls } = stubFetch((url) => {
+        if (url.includes("/auth/token")) return json({ access_token: "token", expires_in: 86_400 });
+        posts += 1;
+        if (posts === 1) throw new DOMException("timeout", "TimeoutError");
+        return json({ data: { orderId: "order-timeout-1" } });
+      });
+      const promise = firstyPost("/profiles/P/esims", { plan: "X" }, "djiwa-timeout-key-1");
+      await vi.advanceTimersByTimeAsync(10_000);
+      await expect(promise).resolves.toMatchObject({ data: { orderId: "order-timeout-1" } });
+      const postCalls = calls.filter(
+        (call) => call.method === "POST" && !call.url.includes("/auth/token"),
+      );
+      expect(postCalls).toHaveLength(2);
+      expect(postCalls[0]!.headers["x-idempotency-key"]).toBe("djiwa-timeout-key-1");
+      expect(postCalls[1]!.headers["x-idempotency-key"]).toBe("djiwa-timeout-key-1");
+      expect(postCalls.every((call) => call.signal instanceof AbortSignal)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reports a persistent timeout as status 0 unknown_outcome", async () => {
+    vi.useFakeTimers();
+    try {
+      const { calls } = stubFetch((url) => {
+        if (url.includes("/auth/token")) return json({ access_token: "token", expires_in: 86_400 });
+        throw new DOMException("timeout", "TimeoutError");
+      });
+      const settled = firstyPost("/profiles/P/esims", { plan: "X" }, "djiwa-timeout-key-2").then(
+        () => null,
+        (error: unknown) => error,
+      );
+      await vi.advanceTimersByTimeAsync(30_000);
+      const error = await settled;
+      expect(error).toBeInstanceOf(FirstyApiError);
+      expect((error as FirstyApiError).status).toBe(0);
+      expect((error as FirstyApiError).code).toBe("unknown_outcome");
+      expect((error as FirstyApiError).isUnknownOutcome).toBe(true);
+      expect(
+        calls.filter((call) => call.method === "POST" && !call.url.includes("/auth/token")),
+      ).toHaveLength(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops scheduling a retry once the budget would overrun 280 s", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(0);
+      let posts = 0;
+      const { calls } = stubFetch((url) => {
+        if (url.includes("/auth/token")) return json({ access_token: "token", expires_in: 86_400 });
+        posts += 1;
+        // Jump the clock inside the first attempt so the retry would finish past the budget.
+        vi.setSystemTime(RETRY_BUDGET_MS + 1);
+        return json({ code: "service_unavailable" }, 503);
+      });
+      const settled = firstyPost(
+        "/profiles/P/esims",
+        { plan: "X" },
+        "djiwa-timeout-budget-key",
+      ).then(
+        () => null,
+        (error: unknown) => error,
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      const error = await settled;
+      expect(error).toBeInstanceOf(FirstyApiError);
+      expect((error as FirstyApiError).status).toBe(0);
+      expect((error as FirstyApiError).code).toBe("unknown_outcome");
+      expect((error as FirstyApiError).isUnknownOutcome).toBe(true);
+      expect(posts).toBe(1);
+      expect(
+        calls.filter((call) => call.method === "POST" && !call.url.includes("/auth/token")),
+      ).toHaveLength(1);
     } finally {
       vi.useRealTimers();
     }

@@ -85,6 +85,16 @@ export type FirstyBalance = {
 const TOKEN_EXPIRY_MARGIN_MS = 60_000;
 const DEFAULT_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 
+// Firsty documents that a write can take up to a minute while it waits on the network
+// (errors-and-retries), so a shorter write timeout would turn a success into an unknown outcome;
+// writes get 65 s, reads 20 s and the token exchange 15 s. Both the fetch and the body read share
+// one signal per attempt. RETRY_BUDGET_MS caps the whole call so one stuck request cannot hold the
+// 5 minute provisioning lease in `mayar-provisioning.server.ts` (4 x 65 s + backoff <= ~11 s ~ 271 s).
+export const WRITE_TIMEOUT_MS = 65_000;
+export const READ_TIMEOUT_MS = 20_000;
+export const TOKEN_TIMEOUT_MS = 15_000;
+export const RETRY_BUDGET_MS = 280_000;
+
 const tokenCache = new Map<string, { token: string; expiresAtMs: number }>();
 const inflightTokens = new Map<string, Promise<string>>();
 
@@ -102,6 +112,7 @@ async function requestToken(baseUrl: string): Promise<string> {
       "content-type": "application/x-www-form-urlencoded",
     },
     body: body.toString(),
+    signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
   });
   const text = await response.text();
   if (!response.ok) {
@@ -165,6 +176,21 @@ export function firstyRetryDelayMs(attempt: number, retryAfter: string | null, r
   return Math.min(500 * 2 ** attempt, 8000) * (0.5 + random() / 2);
 }
 
+/**
+ * A retry is scheduled only while the whole call still fits the budget: the time already spent,
+ * the next attempt's own timeout and the backoff delay must stay under RETRY_BUDGET_MS. Going over
+ * turns the call into an unknown-outcome error instead of overrunning the 5 minute provisioning
+ * lease in `mayar-provisioning.server.ts`.
+ */
+function retryBudgetExhausted(startMs: number, timeoutMs: number, delayMs: number): boolean {
+  return Date.now() - startMs + timeoutMs + delayMs > RETRY_BUDGET_MS;
+}
+
+/** A repeat-safe transport failure/timeout: status 0 so callers reconcile, `isUnknownOutcome` true. */
+function firstyUnknownOutcome(method: string, path: string, detail: string): FirstyApiError {
+  return new FirstyApiError(method, path, 0, "unknown_outcome", detail);
+}
+
 async function firstyRequest<T>(
   method: "GET" | "POST" | "PATCH",
   path: string,
@@ -185,6 +211,8 @@ async function firstyRequest<T>(
     const text = `${value}`.trim();
     if (text !== "") url.searchParams.set(key, text);
   }
+  const timeoutMs = method === "GET" ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS;
+  const startMs = Date.now();
   let refreshed = false;
   for (let attempt = 0; ; attempt += 1) {
     const token = await firstyAccessToken(baseUrl);
@@ -194,49 +222,61 @@ async function firstyRequest<T>(
       if (init.idempotencyKey) headers["x-idempotency-key"] = init.idempotencyKey;
     }
     let response: Response;
+    let text: string;
     try {
       response = await fetch(url, {
         method,
         headers,
+        signal: AbortSignal.timeout(timeoutMs),
         ...(method !== "GET" ? { body: JSON.stringify(init.body) } : {}),
       });
-    } catch (error) {
-      // The connection failed before an answer arrived (fetch TypeError, or AbortError /
-      // TimeoutError once a request carries a timeout). The outcome is unknown: repeat with the
-      // same key while attempts remain, then report it as status 0 so callers can reconcile.
-      if (attempt < MAX_ATTEMPTS - 1) {
-        await new Promise((resolve) => setTimeout(resolve, firstyRetryDelayMs(attempt, null)));
+      // 401: fetch a new token once. If that fails too the credentials are wrong.
+      if (response.status === 401 && !refreshed) {
+        refreshed = true;
+        tokenCache.delete(baseUrl);
         continue;
       }
-      throw new FirstyApiError(
+      // 429 is answered before a keyed request is stored and 423 means the same keyed request is
+      // still running; 5xx may or may not have stored the request. All three, and a transport
+      // failure or timeout caught below, are safe to repeat with the same key. Only writes carry
+      // a key, so the 423 branch can never fire for a GET; a read still retries a 5xx.
+      const retryable =
+        response.status === 429 ||
+        (response.status === 423 && method !== "GET") ||
+        response.status >= 500;
+      if (retryable && attempt < MAX_ATTEMPTS - 1) {
+        const delay = firstyRetryDelayMs(attempt, response.headers.get("retry-after"));
+        if (retryBudgetExhausted(startMs, timeoutMs, delay)) {
+          throw firstyUnknownOutcome(
+            method,
+            path,
+            "Firsty retry budget exhausted before the next attempt",
+          );
+        }
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        continue;
+      }
+      // Read the body inside the same try so a stalled body is aborted by the timeout too.
+      text = await response.text();
+    } catch (error) {
+      // The connection failed before an answer arrived, or the timeout/abort cut the request or
+      // its body short (fetch TypeError, AbortError, TimeoutError, or the budget marker above).
+      // The outcome is unknown: repeat with the same key while attempts remain, then report it as
+      // status 0 so callers can reconcile.
+      if (error instanceof FirstyApiError) throw error;
+      if (attempt < MAX_ATTEMPTS - 1) {
+        const delay = firstyRetryDelayMs(attempt, null);
+        if (!retryBudgetExhausted(startMs, timeoutMs, delay)) {
+          await new Promise((resolve) => setTimeout(resolve, delay));
+          continue;
+        }
+      }
+      throw firstyUnknownOutcome(
         method,
         path,
-        0,
-        "unknown_outcome",
         error instanceof Error ? error.message : String(error),
       );
     }
-    // 401: fetch a new token once. If that fails too the credentials are wrong.
-    if (response.status === 401 && !refreshed) {
-      refreshed = true;
-      tokenCache.delete(baseUrl);
-      continue;
-    }
-    // 429 is answered before a keyed request is stored and 423 means the same keyed request is
-    // still running; 5xx may or may not have stored the request. All three, and a transport
-    // failure above, are safe to repeat with the same key. Only writes carry a key, so the 423
-    // branch can never fire for a GET; a read still retries a 5xx (errors-and-retries).
-    const retryable =
-      response.status === 429 ||
-      (response.status === 423 && method !== "GET") ||
-      response.status >= 500;
-    if (retryable && attempt < MAX_ATTEMPTS - 1) {
-      await new Promise((resolve) =>
-        setTimeout(resolve, firstyRetryDelayMs(attempt, response.headers.get("retry-after"))),
-      );
-      continue;
-    }
-    const text = await response.text();
     if (!response.ok) {
       let code: string | null = null;
       try {
