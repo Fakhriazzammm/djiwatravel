@@ -15,6 +15,7 @@ import { TravelChecklist } from "@/components/travel-checklist";
 import { EsimSubscriptionNote } from "@/components/esim-subscription-note";
 import { EsimTopupPanel } from "@/components/esim-topup-panel";
 import { canTopup } from "@/lib/esim-topup";
+import { EsimUsagePackages } from "@/components/esim-usage-packages";
 import { EsimUsageInsight } from "@/components/esim-usage-insight";
 import { refreshFirstyUsage } from "@/lib/firsty-usage-refresh.fn";
 import { TravelUsageCard } from "@/components/travel-usage-card";
@@ -339,9 +340,13 @@ function Detail() {
       )}
       {detailTab === "usage" && (
         <>
-          <div className="mt-4">
-            <TravelUsageCard view={usage} compact />
-          </div>
+          {liveUsage ? (
+            <EsimUsagePackages orderId={id} low={usage.low} version={usage.measuredAt} />
+          ) : (
+            <div className="mt-4">
+              <TravelUsageCard view={usage} compact />
+            </div>
+          )}
         </>
       )}
       {detailTab === "guide" && (

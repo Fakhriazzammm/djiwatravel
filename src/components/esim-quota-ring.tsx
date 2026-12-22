@@ -43,7 +43,7 @@ export function QuotaRing({
           cy="22"
           r="18"
           fill="none"
-          stroke={low ? "#FF9F0A" : "#B63D4B"}
+          stroke={low ? "#FF9F0A" : "#10b981"}
           strokeWidth="4"
           strokeLinecap="round"
           pathLength={100}
