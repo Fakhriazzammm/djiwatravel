@@ -257,18 +257,13 @@ function Detail() {
 
       {claimedLink && status === "READY" && <OwnerShareNotice link={claimedLink} />}
 
-      <div className="mt-2.5 flex rounded-2xl bg-surface py-2.5" data-testid="esim-detail-stats">
-        {[
-          ["Paket", quotaLabel],
-          ["Durasi", `${durationDays} hari`],
-          ...(canInstall ? [["Berlaku", `±${exp}`]] : []),
-        ].map(([k, v]) => (
-          <div key={k} className="flex-1 border-r border-border text-center last:border-r-0">
-            <small className="block text-[11px] text-muted-foreground">{k}</small>
-            <b className="text-[14px]">{v}</b>
-          </div>
-        ))}
-      </div>
+      <EsimDataGrid
+        usage={usage}
+        quotaLabel={quotaLabel}
+        durationDays={durationDays}
+        expiresLabel={canInstall ? exp : null}
+        active={status === "INSTALLED"}
+      />
 
       <DetailSegments value={detailTab} onChange={setDetailTab} />
 
@@ -401,5 +396,84 @@ function Detail() {
         My eSIM
       </Link>
     </Page>
+  );
+}
+
+/** Every figure the customer asks about at a glance: used, left, total, validity, freshness. */
+function EsimDataGrid({
+  usage,
+  quotaLabel,
+  durationDays,
+  expiresLabel,
+  active,
+}: {
+  usage: ReturnType<typeof usageView>;
+  quotaLabel: string;
+  durationDays: number;
+  expiresLabel: string | null;
+  active: boolean;
+}) {
+  const measured = usage.kind === "measured";
+  const usedPercent =
+    measured && usage.remainingPercent !== null ? Math.max(0, 100 - usage.remainingPercent) : null;
+  const cells: Array<[string, string]> = [
+    ["Terpakai", usage.usedBytes !== null ? formatData(usage.usedBytes) : "—"],
+    [
+      "Sisa kuota",
+      usage.kind === "unlimited"
+        ? "Unlimited"
+        : usage.remainingBytes !== null
+          ? formatData(usage.remainingBytes)
+          : "—",
+    ],
+    ["Total kuota", quotaLabel],
+    ["Masa aktif", durationDays >= 180 ? `${durationDays} hari 🎁` : `${durationDays} hari`],
+    ["Berlaku hingga", expiresLabel ? `±${expiresLabel}` : "Setelah dipasang"],
+    [
+      "Diperbarui",
+      usage.measuredAt ? snapshotAgeLabel(usage.measuredAt) : active ? "Menunggu data" : "—",
+    ],
+  ];
+  return (
+    <section
+      className="mt-2.5 rounded-2xl bg-surface p-3.5"
+      aria-label="Data eSIM"
+      data-testid="esim-detail-stats"
+    >
+      {usedPercent !== null && (
+        <div className="mb-3">
+          <div className="flex items-baseline justify-between text-[12px]">
+            <span className="font-semibold">Pemakaian</span>
+            <span className={usage.low ? "font-semibold text-brand-red" : "text-muted-foreground"}>
+              {Math.round(usedPercent)}% terpakai
+            </span>
+          </div>
+          <div
+            className="mt-1.5 h-2 overflow-hidden rounded-full bg-secondary"
+            role="progressbar"
+            aria-valuenow={Math.round(usedPercent)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Kuota terpakai"
+          >
+            <div
+              className={`h-full rounded-full transition-[width] duration-700 motion-reduce:transition-none ${usage.low ? "bg-brand-red" : "bg-emerald-500"}`}
+              style={{ width: `${usedPercent}%` }}
+            />
+          </div>
+        </div>
+      )}
+      <dl className="grid grid-cols-3 gap-x-2 gap-y-3">
+        {cells.map(([k, v]) => (
+          <div key={k} className="min-w-0">
+            <dt className="text-[11px] text-muted-foreground">{k}</dt>
+            <dd className="truncate text-[14px] font-semibold tabular-nums">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {!measured && usage.kind !== "unlimited" && (
+        <p className="mt-2.5 text-[11.5px] text-muted-foreground">{usage.note}</p>
+      )}
+    </section>
   );
 }
