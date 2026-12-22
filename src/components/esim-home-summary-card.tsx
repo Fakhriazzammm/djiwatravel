@@ -41,7 +41,7 @@ function SummaryLink({
   switch (target.kind) {
     case "finder":
       return (
-        <Link to="/esim/finder" {...props}>
+        <Link to="/my-esim" search={{ tab: "beli" }} {...props}>
           {children}
         </Link>
       );

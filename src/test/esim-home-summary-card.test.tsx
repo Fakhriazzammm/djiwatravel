@@ -139,7 +139,7 @@ describe("EsimHomeSummaryCard", () => {
     expect(onSearchPackages).toHaveBeenCalledTimes(1);
     const catalogLinks = screen.getAllByRole("link", { name: /semua paket/i });
     expect(catalogLinks).toHaveLength(1);
-    expect(catalogLinks[0]).toHaveAttribute("href", "/esim/finder");
+    expect(catalogLinks[0]).toHaveAttribute("href", "/my-esim?tab=beli");
     expect(screen.queryByTestId("esim-wallet-rail")).not.toBeInTheDocument();
   });
 

@@ -71,6 +71,8 @@ export const Route = createFileRoute("/my-esim/")({
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),
+  validateSearch: (search: Record<string, unknown>): { tab?: "beli" } =>
+    search["tab"] === "beli" ? { tab: "beli" } : {},
   component: MyEsim,
 });
 
@@ -458,7 +460,7 @@ const HISTORY_PAGE = 5;
 
 type Section = "saya" | "beli" | "lainnya";
 const SECTIONS: ReadonlyArray<readonly [Section, string]> = [
-  ["saya", "Saya"],
+  ["saya", "eSIM Saya"],
   ["beli", "Beli eSIM"],
   ["lainnya", "Lainnya"],
 ];
@@ -594,7 +596,9 @@ function MyEsim() {
   const orders = useOrders();
   const unread = useUnreadNotifications(true);
   const reduce = useReducedMotion();
-  const [section, setSection] = useState<Section>("saya");
+  const [section, setSection] = useState<Section>(
+    Route.useSearch().tab === "beli" ? "beli" : "saya",
+  );
   const [picked, setPicked] = useState<Tab | null>(null);
   const [historyLimit, setHistoryLimit] = useState(HISTORY_PAGE);
   const groups = useMemo(() => {
@@ -696,7 +700,7 @@ function MyEsim() {
           <div
             role="tablist"
             aria-label="eSIM saya"
-            className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]"
+            className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]"
           >
             {chips.map((o) => {
               const state = effectiveOrderStatus(o.status, o.expiresAt);

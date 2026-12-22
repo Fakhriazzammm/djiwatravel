@@ -105,7 +105,13 @@ export function HomeServiceBento({
     );
     if (service.id === "esim") {
       return (
-        <Link key={service.id} to="/esim/finder" className={className} style={style}>
+        <Link
+          key={service.id}
+          to="/my-esim"
+          search={{ tab: "beli" }}
+          className={className}
+          style={style}
+        >
           {body}
         </Link>
       );
