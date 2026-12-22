@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Loader2, TicketPercent, X } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { checkVoucher, listCheckoutVouchers } from "@/lib/voucher.fn";
@@ -32,11 +32,24 @@ export function CheckoutVoucherPicker({
   const [code, setCode] = useState("");
   const [checking, setChecking] = useState(false);
   const [codeError, setCodeError] = useState("");
+  // Best voucher is applied once per package; after the customer removes it, it stays removed.
+  const autoApplied = useRef(false);
+  const onApplyRef = useRef(onApply);
+  onApplyRef.current = onApply;
 
   useEffect(() => {
     let cancelled = false;
+    autoApplied.current = false;
     listCheckoutVouchers({ data: { packageCode } })
-      .then((res) => !cancelled && setVouchers(res.vouchers))
+      .then((res) => {
+        if (cancelled) return;
+        setVouchers(res.vouchers);
+        const best = res.vouchers.find((v) => !v.blockedReason);
+        if (best && !autoApplied.current) {
+          autoApplied.current = true;
+          onApplyRef.current(best);
+        }
+      })
       .catch(() => !cancelled && setVouchers([]));
     return () => {
       cancelled = true;
@@ -82,7 +95,10 @@ export function CheckoutVoucherPicker({
           </div>
           <button
             type="button"
-            onClick={() => onApply(null)}
+            onClick={() => {
+              autoApplied.current = true;
+              onApply(null);
+            }}
             aria-label="Lepas voucher"
             className="flex size-8 items-center justify-center rounded-full bg-background text-muted-foreground"
           >
