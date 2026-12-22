@@ -206,6 +206,10 @@ export function CheckoutForm({
   const input =
     "w-full bg-transparent h-12 px-4 text-[16px] outline-none placeholder:text-muted-foreground";
   const sheet = variant === "sheet";
+  // Top-up: extra data on an eSIM the customer already installed. Only members can top up (the
+  // server checks ownership), so a guest is asked to sign in instead of silently buying a new eSIM.
+  const isTopup = Boolean(topupForOrderId);
+  const topupBlocked = isTopup && !user;
   return (
     <>
       {error && (
@@ -222,10 +226,12 @@ export function CheckoutForm({
           className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-xl"
           aria-hidden="true"
         >
-          🌐
+          {isTopup ? "➕" : "🌐"}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-muted-foreground">Paket internet</p>
+          <p className="text-xs font-medium text-muted-foreground">
+            {isTopup ? "Tambah kuota" : "Paket internet"}
+          </p>
           <p className="font-semibold">{packageDestinationLabel(pkg)}</p>
           <p className="text-sm text-muted-foreground">
             {packageDataLabel(pkg)} ·{" "}
@@ -238,8 +244,29 @@ export function CheckoutForm({
         <p className="shrink-0 text-right text-sm font-bold">{rupiah(grossPrice)}</p>
       </div>
 
-      <h2 className={`${label} mt-4`}>Dikirim ke</h2>
-      {!user && (
+      {isTopup && (
+        <div
+          className="mt-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-[13px]"
+          data-testid="checkout-topup-note"
+        >
+          <p className="font-semibold text-emerald-900">Masuk ke eSIM yang sudah terpasang</p>
+          <p className="mt-0.5 text-emerald-900/80">
+            Bukan eSIM baru. Tidak perlu scan QR atau pasang ulang: kuota bertambah otomatis setelah
+            pembayaran.
+          </p>
+        </div>
+      )}
+
+      <h2 className={`${label} mt-4`}>{isTopup ? "Struk dikirim ke" : "Dikirim ke"}</h2>
+      {topupBlocked && (
+        <p
+          role="alert"
+          className="mb-3 rounded-2xl border border-brand-red/20 bg-brand-red-soft p-3 text-sm"
+        >
+          Masuk dengan akun pemilik eSIM untuk menambah kuota.
+        </p>
+      )}
+      {!user && !isTopup && (
         <div className="mb-3 rounded-2xl border border-brand-red/20 bg-brand-red-soft p-3 text-sm">
           <p className="font-semibold">Checkout sebagai tamu</p>
           <p className="mt-1 text-muted-foreground">
@@ -449,7 +476,7 @@ export function CheckoutForm({
           </p>
         )}
         <button
-          disabled={!canPay || submitting || !packageCheckoutReady}
+          disabled={!canPay || submitting || !packageCheckoutReady || topupBlocked}
           onClick={pay}
           className={`${btnRed} disabled:opacity-40`}
         >
@@ -460,7 +487,9 @@ export function CheckoutForm({
                 ? `Bayar dengan Djiwa Pay · ${rupiah(price)}`
                 : pkg.preorderAvailable && !pkg.sellable
                   ? `Pre-order · ${rupiah(price)}`
-                  : `Buat pesanan · ${rupiah(price)}`
+                  : isTopup
+                    ? `Tambah kuota · ${rupiah(price)}`
+                    : `Buat pesanan · ${rupiah(price)}`
               : "Stok belum terverifikasi"}
         </button>
       </Footer>

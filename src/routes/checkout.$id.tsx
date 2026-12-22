@@ -27,7 +27,7 @@ function Checkout() {
   return (
     // Checkout is a focused task: no tab bar, so the pay bar can sit at the very bottom.
     <Page tabs={false}>
-      <BackBar title="Checkout" />
+      <BackBar title={topup ? "Tambah kuota" : "Checkout"} />
       <CheckoutForm {...data} {...(topup ? { topupForOrderId: topup } : {})} />
     </Page>
   );
