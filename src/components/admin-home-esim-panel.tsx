@@ -384,7 +384,7 @@ export function AdminHomeEsimPanel({
                   <input
                     aria-label="Tujuan tombol"
                     className={input}
-                    placeholder="/search"
+                    placeholder="/esim/finder"
                     value={slide.href}
                     onChange={(e) => patch({ href: e.target.value })}
                   />
@@ -441,7 +441,7 @@ export function AdminHomeEsimPanel({
                       title: "",
                       subtitle: "",
                       ctaLabel: "Lihat",
-                      href: "/search",
+                      href: "/esim/finder",
                     },
                   ],
                 })

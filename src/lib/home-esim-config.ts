@@ -24,7 +24,7 @@ export type PromoSlide = {
   title: string;
   subtitle: string;
   ctaLabel: string;
-  /** Internal path only ("/search", "/destinations/JP"); never an external URL. */
+  /** Internal path only ("/esim/finder", "/destination/JP"); never an external URL. */
   href: string;
   /** Optional site-local image (`/assets/...`); without one the slide is a brand gradient. */
   imageUrl?: string | undefined;
@@ -87,7 +87,7 @@ export const DEFAULT_PROMO_SLIDES: PromoSlide[] = [
     title: "Liburan Natal & Tahun Baru: diskon 10%",
     subtitle: "Pakai kode NATAL10 untuk eSIM internasional. Berlaku sampai 4 Januari.",
     ctaLabel: "Cari eSIM",
-    href: "/search",
+    href: "/esim/finder",
     imageUrl: "/assets/promo/natal-tahun-baru-2026.jpg",
     mascotUrl: "/assets/promo/mascot-gift-v1.png",
     endsAt: "2027-01-04T16:59:59.000Z",
@@ -98,7 +98,7 @@ export const DEFAULT_PROMO_SLIDES: PromoSlide[] = [
     title: "eSIM aktif sebelum kamu mendarat",
     subtitle: "Pasang di rumah lewat QR, langsung online di negara tujuan.",
     ctaLabel: "Lihat destinasi",
-    href: "/search",
+    href: "/esim/finder",
     imageUrl: "/assets/promo/scene-sunset.jpg",
     mascotUrl: "/assets/promo/mascot-suitcase-v1.png",
   },
@@ -108,7 +108,7 @@ export const DEFAULT_PROMO_SLIDES: PromoSlide[] = [
     title: "Bayar QRIS atau Djiwa Pay",
     subtitle: "Tanpa kartu kredit, tanpa roaming mahal.",
     ctaLabel: "Mulai pesan",
-    href: "/search",
+    href: "/esim/finder",
     imageUrl: "/assets/promo/scene-fuji.jpg",
     mascotUrl: "/assets/promo/mascot-qr-v1.png",
   },
@@ -207,7 +207,9 @@ function parsePromoSlides(value: unknown): PromoSlide[] {
     ids.add(id);
     const href = text(s["href"], "Tujuan", 200);
     if (!INTERNAL_PATH.test(href) || href.startsWith("//")) {
-      throw new Error(`Tujuan slide ${index + 1} harus berupa alamat di situs ini, mis. /search`);
+      throw new Error(
+        `Tujuan slide ${index + 1} harus berupa alamat di situs ini, mis. /esim/finder`,
+      );
     }
     const asset = (field: unknown, label: string) => {
       const v = typeof field === "string" ? field.trim() : "";

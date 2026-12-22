@@ -208,3 +208,14 @@ describe("recent purchases toggle", () => {
     expect(() => parseHomeEsimConfig({ ...valid, recentPurchasesEnabled: "no" })).toThrow();
   });
 });
+
+describe("default promo slides", () => {
+  it("link only to routes that exist", async () => {
+    const { existsSync } = await import("node:fs");
+    const { DEFAULT_PROMO_SLIDES } = await import("@/lib/home-esim-config");
+    for (const slide of DEFAULT_PROMO_SLIDES) {
+      const file = slide.href.slice(1).split(/[?#]/)[0]!.replace(/\//g, ".");
+      expect(existsSync(`src/routes/${file}.tsx`), slide.href).toBe(true);
+    }
+  });
+});
