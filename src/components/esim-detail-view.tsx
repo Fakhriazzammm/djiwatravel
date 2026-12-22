@@ -240,7 +240,8 @@ export function EsimDetailView({
       <button type="button" onClick={() => void refreshStatus()} className={statusPrimary}>
         Perbarui status
       </button>
-    ) : status === "READY" || status === "INSTALLED" ? (
+    ) : (status === "READY" || status === "INSTALLED") && embedded ? null : status === "READY" ||
+      status === "INSTALLED" ? (
       <>
         <button type="button" onClick={() => void refreshStatus()} className={statusPrimary}>
           Perbarui status
@@ -432,7 +433,7 @@ export function EsimDetailView({
             <Headphones className="size-4" aria-hidden="true" /> Chat support
           </span>
         </button>
-        {!isHistory && (
+        {!isHistory && !embedded && (
           <Link to={reorder.href} params={{ id: reorder.packageId }} className={btnSoft}>
             <Plus className="size-4" aria-hidden="true" /> {reorder.label}
           </Link>

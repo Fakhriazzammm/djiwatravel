@@ -542,7 +542,6 @@ function MyEsim() {
           )}
         </Link>
       </header>
-      <InstallAppCard className="mt-4" />
       <div
         role="tablist"
         aria-label="Bagian eSIM"
@@ -624,6 +623,9 @@ function MyEsim() {
           </div>
           {current && <EsimDetailView key={current.id} id={current.id} embedded />}
         </>
+      )}
+      {section === "saya" && orders !== null && orders.length > 0 && (
+        <InstallAppCard className="mt-4" />
       )}
     </Page>
   );
