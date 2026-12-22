@@ -4,6 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronRight, Globe2, Plus, ReceiptText, RefreshCw, Sparkles } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useMemo, useState, type KeyboardEvent } from "react";
+import { LazyEsimCatalog } from "@/components/esim-catalog";
 import { EsimStatusBadge } from "@/components/esim-status-badge";
 import { Page, Wordmark, btnPrimary } from "@/components/shell";
 import { destinationArt } from "@/lib/destination-art";
@@ -434,9 +435,51 @@ const TAB_LABEL: Record<Tab, string> = {
 const TABS = Object.keys(TAB_LABEL) as Tab[];
 const HISTORY_PAGE = 5;
 
+type Section = "saya" | "beli" | "lainnya";
+const SECTIONS: ReadonlyArray<readonly [Section, string]> = [
+  ["saya", "Saya"],
+  ["beli", "Beli eSIM"],
+  ["lainnya", "Lainnya"],
+];
+
+/** Everything else about eSIMs, one tap away: receipts, commission, help, notifications. */
+function EsimMore() {
+  const rows = [
+    {
+      to: "/my-orders" as const,
+      label: "Riwayat pesanan & struk",
+      hint: "Semua pembelian dan top-up",
+    },
+    { to: "/affiliate" as const, label: "Komisi", hint: "Saldo dan link bagikan" },
+    { to: "/notifications" as const, label: "Notifikasi", hint: "Status eSIM dan kuota" },
+    { to: "/support" as const, label: "Bantuan", hint: "Chat dengan support" },
+  ];
+  return (
+    <nav
+      aria-label="Lainnya"
+      className="mt-3 divide-y divide-border/60 overflow-hidden rounded-[20px] bg-surface"
+    >
+      {rows.map((row) => (
+        <Link
+          key={row.to}
+          to={row.to}
+          className={`tap flex min-h-12 items-center gap-3 px-4 py-2 ${FOCUS}`}
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold">{row.label}</span>
+            <span className="block text-[12px] text-muted-foreground">{row.hint}</span>
+          </span>
+          <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 function MyEsim() {
   const orders = useOrders();
   const reduce = useReducedMotion();
+  const [section, setSection] = useState<Section>("saya");
   const [picked, setPicked] = useState<Tab | null>(null);
   const [historyLimit, setHistoryLimit] = useState(HISTORY_PAGE);
   const groups = useMemo(() => {
@@ -482,16 +525,41 @@ function MyEsim() {
           <p className="text-[12px] font-medium text-muted-foreground">Dompet perjalanan</p>
           <h1 className="text-[22px] font-bold leading-tight tracking-tight">My eSIM</h1>
         </div>
-        <Link
-          to="/esim/finder"
+        <button
+          type="button"
+          onClick={() => setSection("beli")}
           className={`tap inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full bg-foreground px-3.5 text-[13px] font-semibold text-background ${FOCUS}`}
         >
           <Plus className="size-4" aria-hidden="true" />
           Beli eSIM
-        </Link>
+        </button>
       </header>
       <InstallAppCard className="mt-4" />
-      {orders === null ? (
+      <div
+        role="tablist"
+        aria-label="Bagian eSIM"
+        className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-secondary p-1"
+      >
+        {SECTIONS.map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={section === key}
+            onClick={() => setSection(key)}
+            className={`tap min-h-9 rounded-[9px] text-[13px] font-semibold transition-colors ${FOCUS} ${section === key ? "bg-surface shadow-sm" : "text-muted-foreground"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {section === "beli" ? (
+        <div className="mt-3">
+          <LazyEsimCatalog />
+        </div>
+      ) : section === "lainnya" ? (
+        <EsimMore />
+      ) : orders === null ? (
         <OrderLoading list label="Memuat eSIM…" />
       ) : orders.length === 0 ? (
         <div className="mt-16 rounded-[24px] bg-surface p-4 text-center shadow-[inset_0_0_0_1px_rgba(60,60,67,0.1)]">
