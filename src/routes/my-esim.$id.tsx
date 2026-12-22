@@ -15,6 +15,7 @@ import { TravelChecklist } from "@/components/travel-checklist";
 import { EsimSubscriptionNote } from "@/components/esim-subscription-note";
 import { EsimTopupPanel } from "@/components/esim-topup-panel";
 import { canTopup } from "@/lib/esim-topup";
+import { refreshFirstyUsage } from "@/lib/firsty-usage-refresh.fn";
 import { TravelUsageCard } from "@/components/travel-usage-card";
 import { TravelSupportDialog } from "@/components/travel-support-dialog";
 import { EsimShareSheet } from "@/components/esim-share-sheet";
@@ -112,6 +113,33 @@ function Detail() {
     setLastSyncedAt(next.savedAt);
   }, [o]);
 
+  // Live Firsty usage: pull from the provider on open, then every minute while the tab is visible.
+  // The server reuses a reading younger than a minute, so this never floods Firsty.
+  const liveUsage = Boolean(
+    o &&
+    o.fromMemberAccount === true &&
+    !o.topupForOrderId &&
+    o.packageId.startsWith("firsty:") &&
+    (o.status === "READY" || o.status === "INSTALLED"),
+  );
+  useEffect(() => {
+    if (!liveUsage) return;
+    let alive = true;
+    const pull = async () => {
+      if (document.visibilityState !== "visible") return;
+      const result = await refreshFirstyUsage({ data: id }).catch(() => null);
+      if (alive && result?.refreshed) await refreshOrdersFromServer().catch(() => undefined);
+    };
+    void pull();
+    const timer = window.setInterval(() => void pull(), 60_000);
+    document.addEventListener("visibilitychange", pull);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", pull);
+    };
+  }, [liveUsage, id]);
+
   const refreshStatus = async () => {
     setSyncFailed(false);
     try {
@@ -153,7 +181,7 @@ function Detail() {
     usedGb: o.usedGb ?? null,
     measuredAt: o.usageMeasuredAt ?? null,
     unlimited: o.unlimited === true,
-    active: canInstall,
+    active: status === "READY" || status === "INSTALLED",
     lowPercent: homeConfig.lowQuotaPercent,
   });
   const checklist = buildTravelChecklist({
