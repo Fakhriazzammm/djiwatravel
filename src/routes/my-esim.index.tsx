@@ -445,11 +445,6 @@ const SECTIONS: ReadonlyArray<readonly [Section, string]> = [
 /** Everything else about eSIMs, one tap away: receipts, commission, help, notifications. */
 function EsimMore() {
   const rows = [
-    {
-      to: "/my-orders" as const,
-      label: "Riwayat pesanan & struk",
-      hint: "Semua pembelian dan top-up",
-    },
     { to: "/affiliate" as const, label: "Komisi", hint: "Saldo dan link bagikan" },
     { to: "/notifications" as const, label: "Notifikasi", hint: "Status eSIM dan kuota" },
     { to: "/support" as const, label: "Bantuan", hint: "Chat dengan support" },

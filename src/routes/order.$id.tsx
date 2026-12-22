@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Check, Printer, Receipt, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Page, btnPrimary, btnRed, btnSoft } from "@/components/shell";
@@ -253,6 +253,15 @@ function OrderPage() {
     void notifyEsimReady(current?.packageName ?? current?.packageId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.status, notifyReady]);
+
+  // One home for a usable eSIM: its detail, quota, install guide and receipt live in /my-esim/:id.
+  // Unpaid, preparing, failed and pre-order orders keep this page, which owns their payment and recovery steps.
+  const navigate = useNavigate();
+  const usable = current?.status === "READY" || current?.status === "INSTALLED";
+  useEffect(() => {
+    if (!usable || view !== "main") return;
+    void navigate({ to: "/my-esim/$id", params: { id }, replace: true });
+  }, [usable, view, id, navigate]);
 
   if (!orders)
     return (

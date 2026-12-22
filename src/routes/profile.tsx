@@ -414,7 +414,18 @@ function Profile() {
       ...(calendarConnected && !calendarSyncIssue ? { tone: "ok" as const } : {}),
     },
   ];
-  const recentOrders = orders.slice(0, 3);
+  const esimSummary = (() => {
+    const own = orders.filter((o) => !o.topupForOrderId);
+    if (own.length === 0) return "Belum ada eSIM. Beli yang pertama";
+    const states = own.map((o) => effectiveOrderStatus(o.status, o.expiresAt));
+    const active = states.filter((x) => x === "READY" || x === "INSTALLED").length;
+    const preparing = states.filter((x) => x === "PAID" || x === "PROVISIONING").length;
+    return (
+      [active ? `${active} aktif` : "", preparing ? `${preparing} disiapkan` : ""]
+        .filter(Boolean)
+        .join(" · ") || `${own.length} eSIM`
+    );
+  })();
   const groupClass = "overflow-hidden rounded-[20px] bg-surface";
   const rowClass =
     "tap relative flex min-h-[52px] w-full items-center gap-3 px-4 text-left text-[16px]";
@@ -581,69 +592,18 @@ function Profile() {
         </dl>
       </section>
 
-      <h2 className={capClass}>Pesanan terakhir</h2>
-      <section className={groupClass} aria-label="Pesanan terakhir">
-        {recentOrders.length === 0 ? (
-          <p className="px-4 py-3 text-[15px] text-muted-foreground">Belum ada pesanan.</p>
-        ) : (
-          recentOrders.map((o, index) => {
-            const status = effectiveOrderStatus(o.status, o.expiresAt);
-            const finished = ["EXPIRED", "REFUNDED", "CANCELLED", "PROVISIONING_FAILED"].includes(
-              status,
-            );
-            const art = destinationArt(o.locationCodes?.[0]);
-            const code = (o.publicOrderCode ?? o.id).slice(0, 6).toUpperCase();
-            const date = new Date(o.createdAt).toLocaleDateString("id-ID", {
-              day: "numeric",
-              month: "short",
-            });
-            return (
-              <Link
-                key={o.id}
-                to="/order/$id"
-                params={{ id: o.id }}
-                className={`${rowClass} min-h-[76px] py-3 ${index > 0 ? "border-t border-border/60" : ""}`}
-              >
-                <span
-                  className={`grid size-10 shrink-0 place-items-center rounded-2xl ${art.tint} ${finished ? "opacity-60 grayscale" : ""}`}
-                >
-                  {art.src ? (
-                    <img
-                      src={art.src}
-                      alt=""
-                      width={36}
-                      height={36}
-                      loading="lazy"
-                      decoding="async"
-                      className="size-9 object-contain"
-                    />
-                  ) : null}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[16px] font-semibold leading-tight">
-                    {o.packageName ?? o.packageId}
-                  </span>
-                  <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
-                    {rupiah(o.amount)} · {date} · #{code}
-                  </span>
-                  <span className="mt-1.5 block">
-                    <EsimStatusBadge status={status} />
-                  </span>
-                </span>
-                <RowChevron />
-              </Link>
-            );
-          })
-        )}
-        {orders.length > 0 && (
-          <Link
-            to="/my-orders"
-            className={`${rowClass} min-h-[46px] justify-center border-t border-border/60 text-[15px] font-medium text-[#0a84ff]`}
-          >
-            Lihat semua pesanan
-          </Link>
-        )}
-      </section>
+      <h2 className={capClass}>eSIM</h2>
+      <nav aria-label="eSIM" className={groupClass}>
+        <Link to="/my-esim" className={`${rowClass} min-h-[56px]`}>
+          <span className="flex-1">
+            eSIM saya
+            <span className="block text-[13px] font-normal text-muted-foreground">
+              {esimSummary}
+            </span>
+          </span>
+          <RowChevron />
+        </Link>
+      </nav>
 
       <h2 className={capClass}>Program</h2>
       <nav aria-label="Program" className={groupClass}>

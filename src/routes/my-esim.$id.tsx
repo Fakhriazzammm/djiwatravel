@@ -49,6 +49,7 @@ import {
 } from "@/lib/travel-journey";
 import { buildSupportContext, supportTopicsFor } from "@/lib/travel-support";
 import { locationCodesLabel } from "@/lib/package-copy";
+import { rupiah } from "@/lib/pricing";
 
 /** Support channel; single place to swap in a real number. */
 
@@ -374,6 +375,38 @@ function Detail() {
             </div>
           )}
         </>
+      )}
+
+      {detailTab === "receipt" && (
+        <section className="mt-4 rounded-2xl bg-surface px-4 py-1" aria-label="Struk pembelian">
+          <div className={group}>
+            {[
+              ["Paket", packageName],
+              ["Harga", rupiah(o.amount)],
+              [
+                "Tanggal",
+                new Date(o.createdAt).toLocaleDateString("id-ID", {
+                  day: "numeric",
+                  month: "long",
+                  year: "numeric",
+                }),
+              ],
+              ["Kode pesanan", o.publicOrderCode ?? o.id.slice(0, 6).toUpperCase()],
+            ].map(([k, v]) => (
+              <div key={k} className={row}>
+                <span className="text-[14px] text-muted-foreground">{k}</span>
+                <span className="truncate text-right text-[14px] font-medium">{v}</span>
+              </div>
+            ))}
+          </div>
+          <Link
+            to="/receipt/$id"
+            params={{ id: o.id }}
+            className="block py-2.5 text-center text-[14px] font-semibold text-brand-red"
+          >
+            Buka struk lengkap
+          </Link>
+        </section>
       )}
 
       <OfflineSnapshotBanner

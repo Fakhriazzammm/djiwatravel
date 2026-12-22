@@ -72,7 +72,7 @@ export function ProfileServiceGrid({
     esim: "/my-esim",
     trips: "/my-trips",
     wallet: "/wallet",
-    orders: "/my-orders",
+    orders: "/my-esim",
     notifications: "/notifications",
     support: "/support",
     guides: "/panduan",

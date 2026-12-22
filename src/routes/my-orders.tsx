@@ -1,6 +1,6 @@
 import { OrderLoading } from "@/components/order-loading";
 import { BackBar, Page, btnPrimary } from "@/components/shell";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { effectiveOrderStatus, esimStatusBadge, type EsimBadgeTone } from "@/lib/esim-status";
 import { useOrders } from "@/lib/orders";
@@ -8,6 +8,10 @@ import { rupiah } from "@/lib/pricing";
 import { customerPreorderState } from "@/lib/esim-preorder";
 
 export const Route = createFileRoute("/my-orders")({
+  // Orders are eSIMs: their one home is /my-esim (Saya > Riwayat).
+  beforeLoad: () => {
+    throw redirect({ to: "/my-esim", replace: true });
+  },
   head: () => ({
     meta: [
       { title: "Pesanan saya — Djiwa Travel" },

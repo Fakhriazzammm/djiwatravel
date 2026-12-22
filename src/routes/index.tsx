@@ -478,11 +478,7 @@ function Home() {
           <HomeServiceBento mode={heroTab} />
         </section>
 
-        <HomeEsimPasses
-          orders={orders}
-          lowQuotaPercent={homeConfig.lowQuotaPercent}
-          onBuy={setCheckoutCode}
-        />
+        <HomeEsimPasses orders={orders} lowQuotaPercent={homeConfig.lowQuotaPercent} />
 
         {homeConfig.myTripsWidgetEnabled && (
           <section aria-labelledby="home-trips-title">

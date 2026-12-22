@@ -6,12 +6,13 @@ import type { OrderStatus } from "@/lib/orders";
 import type { ActivationTimeline } from "@/lib/travel-journey";
 import { EsimStatusCard, statusPrimary, statusSecondary } from "@/components/esim-status-card";
 
-export type DetailTab = "summary" | "usage" | "guide";
+export type DetailTab = "summary" | "usage" | "guide" | "receipt";
 
 const DETAIL_TABS: { id: DetailTab; label: string }[] = [
   { id: "summary", label: "Ringkasan" },
   { id: "usage", label: "Penggunaan" },
   { id: "guide", label: "Panduan" },
+  { id: "receipt", label: "Struk" },
 ];
 
 /**

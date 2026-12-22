@@ -23,10 +23,9 @@ describe("customer order list (/my-orders)", () => {
     expect(page).toContain('to="/explore"');
   });
 
-  it("is the destination of both profile order entry points", () => {
-    expect(read("src/components/profile/profile-service-grid.tsx")).toContain(
-      'orders: "/my-orders"',
-    );
-    expect(read("src/routes/profile.tsx")).toContain('to="/my-orders"');
+  it("redirects to /my-esim, the one home for eSIMs, and profile links there", () => {
+    expect(page).toContain('redirect({ to: "/my-esim"');
+    expect(read("src/components/profile/profile-service-grid.tsx")).toContain('orders: "/my-esim"');
+    expect(read("src/routes/profile.tsx")).toContain('to="/my-esim"');
   });
 });
