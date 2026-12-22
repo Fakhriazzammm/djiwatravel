@@ -9,6 +9,7 @@ import { EsimStatusBadge } from "@/components/esim-status-badge";
 import { Page, Wordmark, btnPrimary } from "@/components/shell";
 import { destinationArt } from "@/lib/destination-art";
 import { useOrders, type Order } from "@/lib/orders";
+import { canTopup } from "@/lib/esim-topup";
 import { useHomeEsimConfig } from "@/hooks/use-home-esim-config";
 import { effectiveOrderStatus } from "@/lib/esim-status";
 import { locationCodesLabel } from "@/lib/package-copy";
@@ -82,7 +83,9 @@ export function EsimCard({ o, index = 0 }: { o: Order; index?: number }) {
     status,
     locationCodes: o.locationCodes,
   });
-  const showReorder = history || lowQuota;
+  const topup = canTopup(o, status);
+  // A live Firsty eSIM takes extra data in place; buying a new eSIM is only for the others.
+  const showReorder = history || (lowQuota && !topup);
   const inProgress = !ready && !history;
 
   return (
@@ -211,6 +214,18 @@ export function EsimCard({ o, index = 0 }: { o: Order; index?: number }) {
           <ReceiptText className="size-4" aria-hidden="true" />
           Lihat struk
         </Link>
+        {topup && (
+          <Link
+            to="/my-esim/$id"
+            params={{ id: o.id }}
+            search={{ topup: "1" }}
+            className={`tap inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-[13px] font-semibold text-brand-red ${FOCUS}`}
+            data-testid="esim-card-topup"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            Tambah kuota
+          </Link>
+        )}
         {showReorder && (
           <Link
             to={reorder.href}

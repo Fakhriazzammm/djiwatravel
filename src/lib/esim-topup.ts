@@ -22,6 +22,22 @@ export function topupChoices(originCodes: readonly string[], packages: readonly 
     .sort((a, b) => a.priceIdr - b.priceIdr);
 }
 
+/**
+ * Whether this order's eSIM can take extra data: a live Firsty eSIM owned by the signed-in account
+ * (the server only accepts member top-ups), and not itself a top-up.
+ */
+export function canTopup(
+  o: Pick<Order, "packageId" | "fromMemberAccount" | "topupForOrderId">,
+  status: string,
+) {
+  return (
+    o.packageId.trim().startsWith("firsty:") &&
+    o.fromMemberAccount === true &&
+    !o.topupForOrderId &&
+    (status === "READY" || status === "INSTALLED")
+  );
+}
+
 /** Top-up orders placed on this eSIM, newest first, without abandoned checkouts. */
 export function topupHistory(originId: string, orders: readonly Order[]) {
   return orders

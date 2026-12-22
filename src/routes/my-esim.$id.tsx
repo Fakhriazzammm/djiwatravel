@@ -14,6 +14,7 @@ import { snapshotAgeLabel } from "@/lib/offline-travel-snapshot";
 import { TravelChecklist } from "@/components/travel-checklist";
 import { EsimSubscriptionNote } from "@/components/esim-subscription-note";
 import { EsimTopupPanel } from "@/components/esim-topup-panel";
+import { canTopup } from "@/lib/esim-topup";
 import { TravelUsageCard } from "@/components/travel-usage-card";
 import { TravelSupportDialog } from "@/components/travel-support-dialog";
 import { EsimShareSheet } from "@/components/esim-share-sheet";
@@ -59,6 +60,8 @@ export const Route = createFileRoute("/my-esim/$id")({
       { name: "robots", content: "noindex" },
     ],
   }),
+  validateSearch: (search: Record<string, unknown>): { topup?: "1" } =>
+    search["topup"] === "1" || search["topup"] === 1 ? { topup: "1" } : {},
   component: Detail,
 });
 
@@ -67,6 +70,7 @@ const isFirstyPackageId = (id: string) => id.trim().startsWith("firsty:");
 function Detail() {
   const homeConfig = useHomeEsimConfig();
   const { id } = Route.useParams();
+  const openTopup = Route.useSearch().topup === "1";
   const orders = useOrders();
   const [detailTab, setDetailTab] = useState<DetailTab>("summary");
   const [actionMessage, setActionMessage] = useState<string | null>(null);
@@ -247,12 +251,9 @@ function Detail() {
 
       {isFirstyPackageId(o.packageId) && <EsimSubscriptionNote orderId={o.id} />}
 
-      {isFirstyPackageId(o.packageId) &&
-        !o.topupForOrderId &&
-        o.fromMemberAccount &&
-        (status === "READY" || status === "INSTALLED") && (
-          <EsimTopupPanel origin={o} orders={orders ?? []} highlight={usage.low} />
-        )}
+      {canTopup(o, status) && (
+        <EsimTopupPanel origin={o} orders={orders ?? []} highlight={usage.low || openTopup} />
+      )}
 
       {claimedLink && status === "READY" && <OwnerShareNotice link={claimedLink} />}
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { topupChoices, topupHistory } from "@/lib/esim-topup";
+import { canTopup, topupChoices, topupHistory } from "@/lib/esim-topup";
 import type { ViewPackage } from "@/lib/package-view";
 import type { Order } from "@/lib/orders";
 
@@ -61,5 +61,19 @@ describe("topupHistory", () => {
       order("other", "READY", 5, "another"),
     ]);
     expect(history.map((o) => o.id)).toEqual(["t2", "t1"]);
+  });
+});
+
+describe("canTopup", () => {
+  const base = { packageId: "firsty:564E4H7S946G1N", fromMemberAccount: true };
+  it("allows a live member Firsty eSIM, READY or INSTALLED", () => {
+    expect(canTopup(base, "INSTALLED")).toBe(true);
+    expect(canTopup(base, "READY")).toBe(true);
+  });
+  it("refuses guests, other providers, pending eSIMs and top-up orders", () => {
+    expect(canTopup({ ...base, fromMemberAccount: false }, "INSTALLED")).toBe(false);
+    expect(canTopup({ ...base, packageId: "iak:JP1" }, "INSTALLED")).toBe(false);
+    expect(canTopup(base, "PROVISIONING")).toBe(false);
+    expect(canTopup({ ...base, topupForOrderId: "x" }, "READY")).toBe(false);
   });
 });
