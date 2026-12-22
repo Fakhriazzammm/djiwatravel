@@ -1,10 +1,12 @@
 import { InstallAppCard } from "@/components/install-app-card";
 import { OrderLoading } from "@/components/order-loading";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronRight, Globe2, Plus, ReceiptText, RefreshCw, Sparkles } from "lucide-react";
+import { Bell, ChevronRight, Globe2, Plus, ReceiptText, RefreshCw, Sparkles } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useMemo, useState, type KeyboardEvent } from "react";
 import { LazyEsimCatalog } from "@/components/esim-catalog";
+import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
+import { EsimDetailView } from "@/components/esim-detail-view";
 import { EsimStatusBadge } from "@/components/esim-status-badge";
 import { Page, Wordmark, btnPrimary } from "@/components/shell";
 import { destinationArt } from "@/lib/destination-art";
@@ -471,8 +473,16 @@ function EsimMore() {
   );
 }
 
+const STATE_META = (state: string) =>
+  state === "READY" || state === "INSTALLED"
+    ? { label: "Aktif", cls: "text-success" }
+    : HISTORY_STATUSES.includes(state)
+      ? { label: "Riwayat", cls: "text-muted-foreground" }
+      : { label: "Disiapkan", cls: "text-amber-700" };
+
 function MyEsim() {
   const orders = useOrders();
+  const unread = useUnreadNotifications(true);
   const reduce = useReducedMotion();
   const [section, setSection] = useState<Section>("saya");
   const [picked, setPicked] = useState<Tab | null>(null);
@@ -502,7 +512,9 @@ function MyEsim() {
   // The installed eSIM in use wins the pass; otherwise the newest ready one.
   const featured =
     active.find((o) => effectiveOrderStatus(o.status, o.expiresAt) === "INSTALLED") ?? active[0];
-  const restActive = active.filter((o) => o !== featured);
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const chips = [...active, ...pending, ...history];
+  const current = chips.find((o) => o.id === pickedId) ?? featured ?? chips[0];
 
   const onTabKey = (event: KeyboardEvent<HTMLButtonElement>, current: Tab) => {
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
@@ -516,18 +528,19 @@ function MyEsim() {
   return (
     <Page>
       <header className="flex items-center justify-between gap-3 pt-4">
-        <div className="min-w-0">
-          <p className="text-[12px] font-medium text-muted-foreground">Dompet perjalanan</p>
-          <h1 className="text-[22px] font-bold leading-tight tracking-tight">My eSIM</h1>
-        </div>
-        <button
-          type="button"
-          onClick={() => setSection("beli")}
-          className={`tap inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full bg-foreground px-3.5 text-[13px] font-semibold text-background ${FOCUS}`}
+        <h1 className="text-[22px] font-bold leading-tight tracking-tight">eSIM saya</h1>
+        <Link
+          to="/notifications"
+          aria-label={unread > 0 ? `Notifikasi, ${unread} belum dibaca` : "Notifikasi"}
+          className={`tap relative grid size-9 place-items-center rounded-full bg-surface ${FOCUS}`}
         >
-          <Plus className="size-4" aria-hidden="true" />
-          Beli eSIM
-        </button>
+          <Bell className="size-[18px]" aria-hidden="true" />
+          {unread > 0 && (
+            <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-brand-red px-1 text-center text-[10px] font-bold leading-4 text-white">
+              {unread}
+            </span>
+          )}
+        </Link>
       </header>
       <InstallAppCard className="mt-4" />
       <div
@@ -576,132 +589,40 @@ function MyEsim() {
         <>
           <div
             role="tablist"
-            aria-label="Status eSIM"
-            className="mt-4 flex gap-2 overflow-x-auto [scrollbar-width:none]"
+            aria-label="eSIM saya"
+            className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]"
           >
-            {TABS.map((key) => {
-              const selected = key === tab;
+            {chips.map((o) => {
+              const state = effectiveOrderStatus(o.status, o.expiresAt);
+              const selected = o.id === current?.id;
+              const meta = STATE_META(state);
               return (
                 <button
-                  key={key}
-                  id={`esim-tab-${key}`}
+                  key={o.id}
                   type="button"
                   role="tab"
                   aria-selected={selected}
-                  aria-controls="esim-tabpanel"
-                  tabIndex={selected ? 0 : -1}
-                  onClick={() => setPicked(key)}
-                  onKeyDown={(event) => onTabKey(event, key)}
-                  className={`relative min-h-9 shrink-0 rounded-full px-3.5 text-[13px] font-semibold transition-colors ${FOCUS} ${selected ? "text-background" : "bg-surface text-muted-foreground shadow-[inset_0_0_0_1px_rgba(60,60,67,0.12)]"}`}
+                  onClick={() => setPickedId(o.id)}
+                  className={`tap shrink-0 rounded-2xl bg-surface px-3 py-1.5 text-left ${FOCUS} ${selected ? "ring-2 ring-brand-red" : "ring-1 ring-black/5"}`}
                 >
-                  {selected && (
-                    <motion.span
-                      layoutId="esim-tab-indicator"
-                      className="absolute inset-0 rounded-full bg-foreground"
-                      transition={reduce ? { duration: 0 } : springSnappy}
-                    />
-                  )}
-                  <span className="relative inline-flex items-center gap-1.5">
-                    {TAB_LABEL[key]}
-                    <span
-                      className={`min-w-5 rounded-full px-1.5 text-[11px] tabular-nums ${selected ? "bg-background/20" : "bg-secondary"}`}
-                    >
-                      {counts[key]}
-                    </span>
+                  <span className="block max-w-36 truncate text-[13px] font-bold leading-tight">
+                    {locationCodesLabel(o.locationCodes ?? [])}
+                  </span>
+                  <span className={`block text-[11px] font-semibold leading-tight ${meta.cls}`}>
+                    {meta.label}
                   </span>
                 </button>
               );
             })}
-          </div>
-
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={tab}
-              id="esim-tabpanel"
-              role="tabpanel"
-              aria-labelledby={`esim-tab-${tab}`}
-              initial={reduce ? false : { opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }}
-              transition={reduce ? { duration: 0 } : { duration: 0.18, ease: easeIos }}
+            <button
+              type="button"
+              onClick={() => setSection("beli")}
+              className={`tap shrink-0 rounded-2xl border-2 border-dashed border-border px-3.5 text-[13px] font-semibold text-muted-foreground ${FOCUS}`}
             >
-              {tab === "active" &&
-                (featured ? (
-                  <>
-                    <EsimPass o={featured} />
-                    {restActive.length > 0 && (
-                      <Group title="eSIM aktif lainnya" items={restActive} />
-                    )}
-                    {pending.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setPicked("pending")}
-                        className={`tap mt-4 flex min-h-11 w-full items-center gap-2 rounded-2xl bg-surface px-3 text-left text-[13px] shadow-[inset_0_0_0_1px_rgba(60,60,67,0.1)] ${FOCUS}`}
-                      >
-                        <Sparkles className="size-4 text-primary" aria-hidden="true" />
-                        <span className="flex-1">
-                          <span className="font-semibold">{pending.length} pesanan</span>{" "}
-                          <span className="text-muted-foreground">sedang diproses</span>
-                        </span>
-                        <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
-                      </button>
-                    )}
-                  </>
-                ) : (
-                  <EmptyTab
-                    title="Belum ada eSIM aktif"
-                    hint={
-                      history.length > 0
-                        ? "eSIM yang sudah selesai tersimpan di Riwayat."
-                        : "Pilih paket untuk perjalananmu berikutnya."
-                    }
-                    onHistory={history.length > 0 ? () => setPicked("history") : undefined}
-                  />
-                ))}
-              {tab === "pending" &&
-                (pending.length > 0 ? (
-                  <Group title="Sedang diproses" items={pending} />
-                ) : (
-                  <EmptyTab
-                    title="Tidak ada pesanan yang diproses"
-                    hint="Semua pesananmu sudah selesai diproses."
-                  />
-                ))}
-              {tab === "history" &&
-                (history.length > 0 ? (
-                  <>
-                    {expired.length > 0 && (
-                      <Group
-                        title="Kedaluwarsa"
-                        items={expired.slice(0, historyLimit)}
-                        total={expired.length}
-                      />
-                    )}
-                    {historyLimit > expired.length && closed.length > 0 && (
-                      <Group
-                        title="Refund, dibatalkan, atau gagal"
-                        items={closed.slice(0, historyLimit - expired.length)}
-                        total={closed.length}
-                      />
-                    )}
-                    {history.length > historyLimit && (
-                      <button
-                        type="button"
-                        onClick={() => setHistoryLimit((n) => n + HISTORY_PAGE)}
-                        className={`tap mt-3 min-h-11 w-full rounded-2xl text-[14px] font-semibold text-brand-red ${FOCUS}`}
-                      >
-                        Lihat lebih banyak ({history.length - historyLimit})
-                      </button>
-                    )}
-                  </>
-                ) : (
-                  <EmptyTab
-                    title="Riwayat masih kosong"
-                    hint="eSIM yang kedaluwarsa atau dibatalkan akan muncul di sini."
-                  />
-                ))}
-            </motion.div>
-          </AnimatePresence>
+              + Beli
+            </button>
+          </div>
+          {current && <EsimDetailView key={current.id} id={current.id} embedded />}
         </>
       )}
     </Page>
