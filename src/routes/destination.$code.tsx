@@ -856,7 +856,7 @@ function Destination() {
               </>
             )}
             <div className="mt-2 flex items-center justify-between gap-2">
-              <div className="flex gap-1.5">
+              <div className="-mx-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {quotaOptions.length > 2 &&
                   quotaOptions.map(([key, label, count]) => (
                     <Chip
@@ -867,11 +867,15 @@ function Destination() {
                         setSelectedCode(null);
                       }}
                     >
-                      {label} <span className="font-normal opacity-60">{count}</span>
+                      <span className="whitespace-nowrap">
+                        {label} <span className="font-normal opacity-60">{count}</span>
+                      </span>
                     </Chip>
                   ))}
               </div>
-              <span className="text-xs text-muted-foreground">{match.fit.length} paket</span>
+              <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+                {match.fit.length} paket
+              </span>
             </div>
           </section>
 
