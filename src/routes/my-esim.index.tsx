@@ -3,6 +3,9 @@ import { OrderLoading } from "@/components/order-loading";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Bell,
+  BookOpen,
+  Headphones,
+  History,
   Home,
   Menu,
   ShoppingBag,
@@ -15,7 +18,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { getAffiliateDashboard } from "@/lib/affiliate.fn";
 import { LazyEsimCatalog } from "@/components/esim-catalog";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import { EsimDetailView } from "@/components/esim-detail-view";
@@ -459,32 +463,123 @@ const SECTIONS: ReadonlyArray<readonly [Section, string]> = [
   ["lainnya", "Lainnya"],
 ];
 
-/** Everything else about eSIMs, one tap away: receipts, commission, help, notifications. */
-function EsimMore() {
-  const rows = [
-    { to: "/affiliate" as const, label: "Komisi", hint: "Saldo dan link bagikan" },
-    { to: "/notifications" as const, label: "Notifikasi", hint: "Status eSIM dan kuota" },
-    { to: "/support" as const, label: "Bantuan", hint: "Chat dengan support" },
-  ];
+/** Everything else about eSIMs, one tap away, with live figures so each row says what is inside. */
+function EsimMore({
+  unread,
+  activeCount,
+  historyCount,
+  onHistory,
+}: {
+  unread: number;
+  activeCount: number;
+  historyCount: number;
+  onHistory: () => void;
+}) {
+  const [commission, setCommission] = useState<{ available: number; pending: number } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      void getAffiliateDashboard()
+        .then((dash) => {
+          if (alive && dash.state === "ready" && dash.account)
+            setCommission({ available: dash.stats.availableIdr, pending: dash.stats.pendingIdr });
+        })
+        .catch(() => undefined);
+    load();
+    const timer = window.setInterval(load, 60_000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+  const idr = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
+  const rowCls = `tap flex min-h-12 w-full items-center gap-3 px-3.5 py-2 text-left ${FOCUS}`;
+  const Icon = ({ children, tone }: { children: ReactNode; tone: string }) => (
+    <span className={`grid size-9 shrink-0 place-items-center rounded-[10px] ${tone}`}>
+      {children}
+    </span>
+  );
+  const Text = ({ title, hint }: { title: string; hint: string }) => (
+    <span className="min-w-0 flex-1">
+      <span className="block text-[15px] font-semibold leading-tight">{title}</span>
+      <span className="block truncate text-[12px] text-muted-foreground">{hint}</span>
+    </span>
+  );
+  const chev = <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />;
   return (
-    <nav
-      aria-label="Lainnya"
-      className="mt-3 divide-y divide-border/60 overflow-hidden rounded-[20px] bg-surface"
-    >
-      {rows.map((row) => (
-        <Link
-          key={row.to}
-          to={row.to}
-          className={`tap flex min-h-12 items-center gap-3 px-4 py-2 ${FOCUS}`}
-        >
-          <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-semibold">{row.label}</span>
-            <span className="block text-[12px] text-muted-foreground">{row.hint}</span>
+    <div className="mt-3 space-y-3">
+      <Link
+        to="/affiliate"
+        className={`tap block rounded-[20px] bg-gradient-to-br from-[#12805c] to-[#1fa97a] p-4 text-white ${FOCUS}`}
+      >
+        <span className="text-[12px] font-medium opacity-90">Komisi bisa ditarik</span>
+        <span className="mt-0.5 block text-[26px] font-bold leading-tight tabular-nums">
+          {commission ? idr(commission.available) : "Rp0"}
+        </span>
+        <span className="mt-1 flex items-center justify-between text-[12px] opacity-90">
+          <span>
+            {commission && commission.pending > 0
+              ? `${idr(commission.pending)} menunggu`
+              : "Ajak teman, dapat komisi tiap pembelian"}
           </span>
-          <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
+          <span className="inline-flex items-center gap-0.5 font-semibold">
+            Buka <ChevronRight className="size-3.5" aria-hidden="true" />
+          </span>
+        </span>
+      </Link>
+
+      <nav
+        aria-label="Lainnya"
+        className="divide-y divide-border/60 overflow-hidden rounded-[20px] bg-surface"
+      >
+        <Link to="/notifications" className={rowCls}>
+          <Icon tone="bg-[#0A84FF]/12 text-[#0A84FF]">
+            <Bell className="size-[18px]" aria-hidden="true" />
+          </Icon>
+          <Text
+            title="Notifikasi"
+            hint={unread > 0 ? `${unread} belum dibaca` : "Status eSIM dan kuota"}
+          />
+          {unread > 0 && (
+            <span className="rounded-full bg-brand-red px-1.5 text-[11px] font-bold leading-5 text-white">
+              {unread}
+            </span>
+          )}
+          {chev}
         </Link>
-      ))}
-    </nav>
+        <button type="button" onClick={onHistory} className={rowCls}>
+          <Icon tone="bg-[#8E8E93]/15 text-[#636366]">
+            <History className="size-[18px]" aria-hidden="true" />
+          </Icon>
+          <Text
+            title="Riwayat eSIM"
+            hint={historyCount > 0 ? `${historyCount} eSIM selesai` : "Belum ada riwayat"}
+          />
+          {chev}
+        </button>
+        <Link to="/panduan" className={rowCls}>
+          <Icon tone="bg-[#FF9F0A]/15 text-[#B26A00]">
+            <BookOpen className="size-[18px]" aria-hidden="true" />
+          </Icon>
+          <Text title="Panduan" hint="Cara pasang dan tips roaming" />
+          {chev}
+        </Link>
+        <Link to="/support" className={rowCls}>
+          <Icon tone="bg-[#34C759]/15 text-[#1E7A4D]">
+            <Headphones className="size-[18px]" aria-hidden="true" />
+          </Icon>
+          <Text
+            title="Bantuan"
+            hint={
+              activeCount > 0
+                ? "Kuota habis atau tidak ada sinyal? Chat support"
+                : "Chat dengan support"
+            }
+          />
+          {chev}
+        </Link>
+      </nav>
+    </div>
   );
 }
 
@@ -568,7 +663,16 @@ function MyEsim() {
           <LazyEsimCatalog />
         </div>
       ) : section === "lainnya" ? (
-        <EsimMore />
+        <EsimMore
+          unread={unread}
+          activeCount={active.length}
+          historyCount={history.length}
+          onHistory={() => {
+            setShowHistory(true);
+            setPickedId(history[0]?.id ?? null);
+            setSection("saya");
+          }}
+        />
       ) : orders === null ? (
         <OrderLoading list label="Memuat eSIM…" />
       ) : orders.length === 0 ? (
