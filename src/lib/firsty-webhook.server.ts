@@ -6,6 +6,7 @@ import { syncFirstySubscription } from "@/lib/firsty-subscriptions.server";
 import { isFirstyPackageEvent, isMissingTableError } from "@/lib/firsty-packages";
 import { syncFirstyPackages } from "@/lib/firsty-packages.server";
 import { refreshTravelOrderProvisioning } from "@/lib/esim-provisioning-refresh.server";
+import { runDetached } from "@/lib/run-detached.server";
 import {
   isFirstyFailureEvent,
   type FirstyWebhookEvent,
@@ -36,6 +37,61 @@ async function findOrderId(event: Pick<FirstyWebhookEvent, "iccid" | "esimRefere
     ) limit 1`);
   const row = rows.rows[0] as { order_id?: string } | undefined;
   return row?.order_id ?? null;
+}
+
+/**
+ * The slow part of a delivery, run after the `2xx` is sent. Any throw skips the event-log insert, so a
+ * failed unit of work is never recorded as done; with no Firsty retry after a `2xx`, the reconcile timer
+ * is the recovery path. The two status writes keep a delivered order READY and never run for other events.
+ */
+async function processEvent(event: FirstyWebhookEvent, orderId: string | null): Promise<void> {
+  if (isFirstySubscriptionEvent(event.type)) {
+    // Nudge only: re-read the subscription. Unknown ones (not started from Admin) are ignored.
+    if (event.profileReference && event.subscriptionReference) {
+      await syncFirstySubscription(event.profileReference, event.subscriptionReference).catch(
+        (error: unknown) => {
+          if (!isMissingTableError(error)) throw error;
+        },
+      );
+    }
+  }
+
+  if (orderId) {
+    if (isFirstyFailureEvent(event.type)) {
+      // Only an order still being delivered fails; a delivered eSIM that later ends normally
+      // must keep its READY order.
+      await db.execute(
+        sql`update public.esim_provisioning_orders set status = 'FAILED', provider_status = 'FAILED', last_provisioning_error = ${`firsty_${event.type}`}, updated_at = now() where order_id = ${orderId}::uuid and provider = 'firsty' and status <> 'READY'`,
+      );
+      await db.execute(
+        sql`update public.customer_orders set status = 'PROVISIONING_FAILED', updated_at = now() where id = ${orderId}::uuid and status = 'PROVISIONING'`,
+      );
+    } else {
+      // The event is only a nudge: profile and usage are re-read from Firsty, so a forged or
+      // reordered event can never write data of its own.
+      if (isFirstyPackageEvent(event.type)) {
+        // Without migration 095 there is nowhere to store packages: skip, the order refresh still runs.
+        await syncFirstyPackages(orderId, "webhook").catch((error: unknown) => {
+          if (!isMissingTableError(error)) throw error;
+        });
+      }
+      await refreshTravelOrderProvisioning(orderId, { force: true });
+    }
+  }
+
+  // Keep ids and types only; activation data never goes into the event log.
+  const stored = {
+    id: event.id,
+    type: event.type,
+    createdAt: event.timestamp,
+    esimReference: event.esimReference,
+    matched: orderId !== null,
+  };
+  const fingerprint = createHash("sha256").update(`firsty:${event.id}:${event.type}`).digest("hex");
+  await db.execute(sql`insert into public.provider_webhook_events(
+      provider, notify_id, notify_type, event_fingerprint, payload, processed_at, synced_at
+    ) values ('firsty', ${event.id}, ${event.type}, ${fingerprint}, ${JSON.stringify(stored)}::jsonb, now(), now())
+    on conflict do nothing`);
 }
 
 export async function receiveFirstyWebhook(request: Request): Promise<Response> {
@@ -70,56 +126,15 @@ export async function receiveFirstyWebhook(request: Request): Promise<Response> 
     );
     if (seen.rows.length > 0) return json({ ok: true, duplicate: true });
 
-    if (isFirstySubscriptionEvent(event.type)) {
-      // Nudge only: re-read the subscription. Unknown ones (not started from Admin) are ignored with 200.
-      if (event.profileReference && event.subscriptionReference) {
-        await syncFirstySubscription(event.profileReference, event.subscriptionReference).catch((error: unknown) => {
-          if (!isMissingTableError(error)) throw error;
-        });
-      }
-    }
     const orderId = await findOrderId(event);
     // Our own id but no order yet: the event beat the order response. Answer 503 without recording
-    // it, so Firsty retries after the order is stored.
+    // it or doing background work, so Firsty retries after the order is stored.
     if (!orderId && event.externalId?.startsWith("DJIWA-")) {
       return json({ error: "order_not_stored_yet" }, 503);
     }
-    if (orderId) {
-      if (isFirstyFailureEvent(event.type)) {
-        // Only an order still being delivered fails; a delivered eSIM that later ends normally
-        // must keep its READY order.
-        await db.execute(
-          sql`update public.esim_provisioning_orders set status = 'FAILED', provider_status = 'FAILED', last_provisioning_error = ${`firsty_${event.type}`}, updated_at = now() where order_id = ${orderId}::uuid and provider = 'firsty' and status <> 'READY'`,
-        );
-        await db.execute(
-          sql`update public.customer_orders set status = 'PROVISIONING_FAILED', updated_at = now() where id = ${orderId}::uuid and status = 'PROVISIONING'`,
-        );
-      } else {
-        // The event is only a nudge: profile and usage are re-read from Firsty, so a forged or
-        // reordered event can never write data of its own.
-        if (isFirstyPackageEvent(event.type)) {
-          // Without migration 095 there is nowhere to store packages: skip, the order refresh still runs.
-          await syncFirstyPackages(orderId, "webhook").catch((error: unknown) => {
-            if (!isMissingTableError(error)) throw error;
-          });
-        }
-        await refreshTravelOrderProvisioning(orderId, { force: true });
-      }
-    }
 
-    // Keep ids and types only; activation data never goes into the event log.
-    const stored = {
-      id: event.id,
-      type: event.type,
-      createdAt: event.timestamp,
-      esimReference: event.esimReference,
-      matched: orderId !== null,
-    };
-    const fingerprint = createHash("sha256").update(`firsty:${event.id}:${event.type}`).digest("hex");
-    await db.execute(sql`insert into public.provider_webhook_events(
-        provider, notify_id, notify_type, event_fingerprint, payload, processed_at, synced_at
-      ) values ('firsty', ${event.id}, ${event.type}, ${fingerprint}, ${JSON.stringify(stored)}::jsonb, now(), now())
-      on conflict do nothing`);
+    // Answer the 2xx first; the slow reads and writes run detached. Doc: webhooks, "Troubleshooting deliveries".
+    runDetached(`firsty-webhook:${event.type}`, () => processEvent(event, orderId));
   } catch (error) {
     console.error("[firsty] webhook processing failed", {
       type: event.type,
