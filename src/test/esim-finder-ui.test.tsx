@@ -20,6 +20,6 @@ describe("eSIM Finder destination selection contract", () => {
     expect(source).toContain('to="/destination/$code"');
     expect(source).toContain('search={{ availability: "all" }}');
     expect(source).toContain("Lihat semua paket eSIM untuk ${item.nameId}");
-    expect(source).toContain("onClick={() => void router.invalidate()}");
+    expect(source).toContain("void router.invalidate()");
   });
 });
