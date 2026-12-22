@@ -154,6 +154,7 @@ export async function createAuthenticatedOrderDraftHandler({
           product: "esim",
           orderId: id,
           priceIdr: price.sellingPriceIdr,
+          locationCodes: pkg.locationCodes,
           customer: user,
           email: profile.email,
         })

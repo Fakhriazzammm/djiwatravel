@@ -34,6 +34,7 @@ type Draft = {
   minSpendIdr: string;
   products: VoucherProduct[];
   membersOnly: boolean;
+  internationalOnly: boolean;
   listed: boolean;
   active: boolean;
   startsAt: string;
@@ -53,6 +54,7 @@ const blank: Draft = {
   minSpendIdr: "0",
   products: ["esim"],
   membersOnly: false,
+  internationalOnly: false,
   listed: true,
   active: true,
   startsAt: "",
@@ -83,6 +85,7 @@ const fromRecord = (v: VoucherRecord): Draft => ({
     (VOUCHER_PRODUCTS as readonly string[]).includes(p),
   ),
   membersOnly: v.membersOnly,
+  internationalOnly: v.internationalOnly,
   listed: v.listed,
   active: v.active,
   startsAt: toLocalInput(v.startsAt),
@@ -197,6 +200,7 @@ function AdminVouchers() {
                     <td className="px-3 py-2.5 text-xs">
                       {v.minSpendIdr > 0 ? `Min. ${rupiah(v.minSpendIdr)}` : "Tanpa minimum"}
                       {v.membersOnly && <div>Khusus member</div>}
+                      {v.internationalOnly && <div>Hanya internasional</div>}
                       <div>
                         {v.products
                           .map((p) => VOUCHER_PRODUCT_LABEL[p as VoucherProduct] ?? p)
@@ -388,6 +392,14 @@ function AdminVouchers() {
                   onChange={(e) => set("membersOnly", e.target.checked)}
                 />{" "}
                 Khusus member
+              </label>
+              <label className="flex min-h-11 items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={draft.internationalOnly}
+                  onChange={(e) => set("internationalOnly", e.target.checked)}
+                />{" "}
+                Hanya eSIM internasional (bukan Indonesia)
               </label>
             </div>
             <label className="grid gap-1 sm:col-span-2">

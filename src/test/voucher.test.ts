@@ -19,6 +19,7 @@ const base: VoucherRecord = {
   minSpendIdr: 0,
   products: ["esim"],
   membersOnly: false,
+  internationalOnly: false,
   listed: true,
   active: true,
   startsAt: null,
@@ -29,6 +30,7 @@ const base: VoucherRecord = {
 const ctx = {
   product: "esim" as const,
   priceIdr: 52_000,
+  locationCodes: ["JP"],
   isMember: false,
   usage: { total: 0, byCustomer: 0 },
 };
@@ -76,6 +78,20 @@ describe("voucherIneligibleReason", () => {
     expect(voucherIneligibleReason(base, { ...ctx, usage: { total: 1, byCustomer: 1 } })).toMatch(
       /sudah memakai/,
     );
+  });
+});
+
+describe("international-only voucher", () => {
+  const intl = { ...base, internationalOnly: true };
+  it("accepts packages without Indonesia and rejects domestic or unknown coverage", () => {
+    expect(voucherIneligibleReason(intl, ctx)).toBeNull();
+    expect(voucherIneligibleReason(intl, { ...ctx, locationCodes: ["ID"] })).toMatch(
+      /internasional/,
+    );
+    expect(voucherIneligibleReason(intl, { ...ctx, locationCodes: ["JP", "id"] })).toMatch(
+      /internasional/,
+    );
+    expect(voucherIneligibleReason(intl, { ...ctx, locationCodes: [] })).toMatch(/internasional/);
   });
 });
 

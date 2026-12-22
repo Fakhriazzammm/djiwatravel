@@ -175,6 +175,7 @@ export const createGuestOrderDraftHandler = async ({
           product: "esim",
           orderId: id,
           priceIdr: price.sellingPriceIdr,
+          locationCodes: pkg.locationCodes,
           customer: sessionCustomer,
           email: data.email,
         })

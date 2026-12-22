@@ -20,6 +20,8 @@ export type VoucherRecord = {
   minSpendIdr: number;
   products: string[];
   membersOnly: boolean;
+  /** Only packages that do not cover Indonesia. */
+  internationalOnly: boolean;
   listed: boolean;
   active: boolean;
   startsAt: string | null;
@@ -30,6 +32,10 @@ export type VoucherRecord = {
 
 /** What the server knows about a voucher's use so far (orders that were not cancelled/expired/refunded). */
 export type VoucherUsage = { total: number; byCustomer: number };
+
+/** A package is international unless it covers Indonesia; an unknown coverage is not trusted as international. */
+export const isDomesticPackage = (locationCodes: string[]) =>
+  locationCodes.length === 0 || locationCodes.some((c) => c.trim().toUpperCase() === "ID");
 
 export const normalizeVoucherCode = (raw: string) => raw.trim().replace(/\s+/g, "").toUpperCase();
 
@@ -50,6 +56,8 @@ export function computeVoucherDiscount(
 export type VoucherContext = {
   product: VoucherProduct;
   priceIdr: number;
+  /** Country codes the package covers (provider `locationCodes`). */
+  locationCodes: string[];
   isMember: boolean;
   usage: VoucherUsage;
   now?: Date;
@@ -65,6 +73,8 @@ export function voucherIneligibleReason(
   if (voucher.startsAt && Date.parse(voucher.startsAt) > now) return "Voucher belum berlaku.";
   if (voucher.endsAt && Date.parse(voucher.endsAt) <= now) return "Voucher sudah berakhir.";
   if (!voucher.products.includes(ctx.product)) return "Voucher tidak berlaku untuk produk ini.";
+  if (voucher.internationalOnly && isDomesticPackage(ctx.locationCodes))
+    return "Voucher hanya untuk eSIM internasional.";
   if (voucher.membersOnly && !ctx.isMember)
     return "Masuk sebagai member untuk memakai voucher ini.";
   if (ctx.priceIdr < voucher.minSpendIdr) return `Minimal belanja ${rupiah(voucher.minSpendIdr)}.`;
@@ -125,6 +135,7 @@ export const voucherInputSchema = z
     minSpendIdr: z.coerce.number().int().min(0).default(0),
     products: z.array(z.enum(VOUCHER_PRODUCTS)).min(1, "Pilih minimal satu produk."),
     membersOnly: z.boolean().default(false),
+    internationalOnly: z.boolean().default(false),
     listed: z.boolean().default(true),
     active: z.boolean().default(true),
     startsAt: optionalDate,

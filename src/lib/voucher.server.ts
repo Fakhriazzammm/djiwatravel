@@ -31,6 +31,7 @@ type VoucherRow = {
   min_spend_idr: number;
   products: string[];
   members_only: boolean;
+  international_only: boolean;
   listed: boolean;
   active: boolean;
   starts_at: Date | string | null;
@@ -53,6 +54,7 @@ function toRecord(r: VoucherRow): VoucherRecord {
     minSpendIdr: r.min_spend_idr,
     products: r.products,
     membersOnly: r.members_only,
+    internationalOnly: r.international_only,
     listed: r.listed,
     active: r.active,
     startsAt: iso(r.starts_at),
@@ -85,12 +87,12 @@ async function usageFor(ex: Executor, voucherId: string, key: string | null) {
 }
 
 /** The price the checkout will charge, from the same source the order handlers price against. */
-async function sellingPriceIdr(packageCode: string): Promise<number> {
+async function packageForVoucher(packageCode: string) {
   const live = await loadLiveResellerPackage(packageCode).catch(() => null);
   const pkg =
     live ?? (await getResellerCatalog()).packages.find((p) => p.packageCode === packageCode);
   if (!pkg) throw new Error("Paket eSIM tidak ditemukan atau sudah tidak tersedia");
-  return pkg.sellingPrice.sellingPriceIdr;
+  return { priceIdr: pkg.sellingPrice.sellingPriceIdr, locationCodes: pkg.locationCodes };
 }
 
 const toCheckoutVoucher = (
@@ -118,8 +120,8 @@ export async function listCheckoutVouchersHandler({
 }: {
   data: { packageCode: string; product: VoucherProduct };
 }): Promise<{ priceIdr: number; vouchers: CheckoutVoucher[] }> {
-  const [priceIdr, member] = await Promise.all([
-    sellingPriceIdr(data.packageCode),
+  const [{ priceIdr, locationCodes }, member] = await Promise.all([
+    packageForVoucher(data.packageCode),
     optionalMember(),
   ]);
   const { rows } = await pool.query<VoucherRow>(
@@ -136,6 +138,7 @@ export async function listCheckoutVouchersHandler({
     const reason = voucherIneligibleReason(v, {
       product: data.product,
       priceIdr,
+      locationCodes,
       isMember: Boolean(member),
       usage,
     });
@@ -156,8 +159,8 @@ export async function checkVoucherHandler({
   data: { code: string; packageCode: string; product: VoucherProduct; email?: string };
 }): Promise<{ ok: true; voucher: CheckoutVoucher } | { ok: false; message: string }> {
   const code = normalizeVoucherCode(data.code);
-  const [priceIdr, member] = await Promise.all([
-    sellingPriceIdr(data.packageCode),
+  const [{ priceIdr, locationCodes }, member] = await Promise.all([
+    packageForVoucher(data.packageCode),
     optionalMember(),
   ]);
   const { rows } = await pool.query<VoucherRow>(
@@ -174,6 +177,7 @@ export async function checkVoucherHandler({
   const reason = voucherIneligibleReason(v, {
     product: data.product,
     priceIdr,
+    locationCodes,
     isMember: Boolean(member),
     usage,
   });
@@ -193,6 +197,7 @@ export async function redeemVoucherInTx(
     product: VoucherProduct;
     orderId: string;
     priceIdr: number;
+    locationCodes: string[];
     customer: { id: string } | null;
     email: string | null;
   },
@@ -209,6 +214,7 @@ export async function redeemVoucherInTx(
   const reason = voucherIneligibleReason(v, {
     product: input.product,
     priceIdr: input.priceIdr,
+    locationCodes: input.locationCodes,
     isMember: Boolean(input.customer),
     usage,
   });
@@ -280,12 +286,14 @@ export async function saveAdminVoucherHandler({ data }: { data: unknown }) {
       input.endsAt,
       input.usageLimit,
       input.perCustomerLimit,
+      input.internationalOnly,
     ];
     if (before) {
       await client.query(
         `update public.vouchers set code=$2, title=$3, description=$4, kind=$5, value=$6,
            max_discount_idr=$7, min_spend_idr=$8, products=$9, members_only=$10, listed=$11,
            active=$12, starts_at=$13, ends_at=$14, usage_limit=$15, per_customer_limit=$16,
+           international_only=$17,
            updated_at=now() where id=$1`,
         values,
       );
@@ -293,8 +301,8 @@ export async function saveAdminVoucherHandler({ data }: { data: unknown }) {
       await client.query(
         `insert into public.vouchers (id, code, title, description, kind, value, max_discount_idr,
            min_spend_idr, products, members_only, listed, active, starts_at, ends_at, usage_limit,
-           per_customer_limit, created_by)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
+           per_customer_limit, international_only, created_by)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
         [...values, actor],
       );
     }

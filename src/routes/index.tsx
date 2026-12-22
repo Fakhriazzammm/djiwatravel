@@ -17,7 +17,7 @@ import { CustomerAuth } from "@/components/customer-auth";
 import { useBetterAuthUser } from "@/lib/use-better-auth-user";
 import { formatTravelGuideDate, getNewestTravelGuides } from "@/lib/travel-guides";
 import { HomeMyTripsWidget } from "@/components/home-my-trips-widget";
-import { HomeContextCard } from "@/components/home/home-context-card";
+import { HomePromoSlider } from "@/components/home/home-promo-slider";
 import { HomeDestinationMosaic } from "@/components/home/home-destination-mosaic";
 import { HomeDock } from "@/components/home/home-dock";
 import { HomeEsimPasses } from "@/components/home/home-esim-passes";
@@ -28,7 +28,6 @@ import { HomeTravoFab } from "@/components/home/home-travo-fab";
 import { EsimCheckoutSheet } from "@/components/esim-checkout-sheet";
 import { useHomeTripView } from "@/hooks/use-home-trip-view";
 import { buildEsimWalletCards } from "@/lib/esim-home-wallet";
-import { buildHomeContext } from "@/lib/home-context";
 import { EsimPackageResults } from "@/components/esim-package-results";
 import { jsonLdScript, organizationJsonLd, websiteJsonLd } from "@/lib/seo";
 import { useReducedMotion } from "motion/react";
@@ -39,7 +38,7 @@ import { useHomeEsimConfig } from "@/hooks/use-home-esim-config";
 import { useFlightsStatus } from "@/hooks/use-flights-config";
 import { getTravoEntry } from "@/lib/trip-assistant.fn";
 import { showFlightsHeroTab } from "@/lib/flights";
-import { activeHomePromo, orderHomeDestinations } from "@/lib/home-esim-config";
+import { activeHomePromo, activePromoSlides, orderHomeDestinations } from "@/lib/home-esim-config";
 
 import { GeoAnswer } from "@/components/geo-answer";
 import { HOME_FAQS, faqPageJsonLd } from "@/lib/geo";
@@ -225,10 +224,6 @@ function Home() {
   const walletCards = useMemo(
     () => (orders ? buildEsimWalletCards(orders, Date.now(), homeConfig.lowQuotaPercent) : null),
     [orders, homeConfig.lowQuotaPercent],
-  );
-  const homeContext = useMemo(
-    () => buildHomeContext(walletCards, tripView),
-    [walletCards, tripView],
   );
   const openQuickEsim = (code: string | null) => {
     if (!homeConfig.quickBuyEnabled) {
@@ -423,11 +418,7 @@ function Home() {
 
       <div className="flex flex-col gap-3.5 pb-2">
         {homeConfig.contextCardEnabled ? (
-          <HomeContextCard
-            context={homeContext}
-            onQuickEsim={openQuickEsim}
-            onBuy={setCheckoutCode}
-          />
+          <HomePromoSlider slides={activePromoSlides(homeConfig, Date.now())} />
         ) : (
           <div className="-mt-6" />
         )}

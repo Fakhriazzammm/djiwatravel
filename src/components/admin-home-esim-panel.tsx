@@ -9,11 +9,13 @@ import { HERO_PHASES, HERO_PHASE_LABEL, type HeroSkyMode } from "@/lib/home-hero
 import {
   LOW_QUOTA_MAX,
   LOW_QUOTA_MIN,
+  PROMO_SLIDES_MAX,
   PROMO_TEXT_MAX,
   activeHomePromo,
   orderHomeDestinations,
   parseHomeEsimConfig,
   type HomeEsimConfig,
+  type PromoSlide,
 } from "@/lib/home-esim-config";
 
 type RailDestination = { code: string; flag: string; nameId: string };
@@ -24,6 +26,13 @@ function toLocalInput(iso?: string): string {
   const date = new Date(iso);
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+function moveItem<T>(list: T[], index: number, by: -1 | 1): T[] {
+  const next = [...list];
+  const target = index + by;
+  if (target < 0 || target >= next.length) return next;
+  [next[index], next[target]] = [next[target] as T, next[index] as T];
+  return next;
 }
 const fromLocalInput = (value: string): string | undefined =>
   value ? new Date(value).toISOString() : undefined;
@@ -124,7 +133,7 @@ export function AdminHomeEsimPanel({
             onChange={(event) => setDraft({ ...draft, contextCardEnabled: event.target.checked })}
             className="size-5 accent-primary"
           />
-          Kartu "Langkah berikutnya" di bawah hero (eSIM, trip, itinerary)
+          Slider promo di bawah hero
         </label>
         <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">
           <input
@@ -139,7 +148,9 @@ export function AdminHomeEsimPanel({
           <input
             type="checkbox"
             checked={draft.destinationMosaicEnabled}
-            onChange={(event) => setDraft({ ...draft, destinationMosaicEnabled: event.target.checked })}
+            onChange={(event) =>
+              setDraft({ ...draft, destinationMosaicEnabled: event.target.checked })
+            }
             className="size-5 accent-primary"
           />
           Mosaik foto "Tujuan lain" dengan harga eSIM
@@ -283,6 +294,160 @@ export function AdminHomeEsimPanel({
           draft={draft}
           onChange={(packageHighlights) => setDraft({ ...draft, packageHighlights })}
         />
+
+        <fieldset className="space-y-3 rounded-xl border border-border p-3">
+          <legend className="px-1 text-sm font-semibold">
+            Slide promo (maks. {PROMO_SLIDES_MAX})
+          </legend>
+          {draft.promoSlides.map((slide, i) => {
+            const patch = (change: Partial<PromoSlide>) =>
+              setDraft({
+                ...draft,
+                promoSlides: draft.promoSlides.map((s, j) => (j === i ? { ...s, ...change } : s)),
+              });
+            const input =
+              "min-h-11 w-full rounded-xl border border-border bg-background px-3 text-[13px]";
+            return (
+              <div key={slide.id} className="space-y-2 rounded-xl bg-secondary/50 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={slide.enabled}
+                      onChange={(e) => patch({ enabled: e.target.checked })}
+                      className="size-5 accent-primary"
+                    />
+                    Slide {i + 1}
+                  </label>
+                  <div className="flex gap-1">
+                    <button
+                      type="button"
+                      aria-label="Naikkan"
+                      disabled={i === 0}
+                      className="min-h-11 min-w-11 rounded-xl border disabled:opacity-30"
+                      onClick={() =>
+                        setDraft({ ...draft, promoSlides: moveItem(draft.promoSlides, i, -1) })
+                      }
+                    >
+                      <ArrowUp className="mx-auto size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Turunkan"
+                      disabled={i === draft.promoSlides.length - 1}
+                      className="min-h-11 min-w-11 rounded-xl border disabled:opacity-30"
+                      onClick={() =>
+                        setDraft({ ...draft, promoSlides: moveItem(draft.promoSlides, i, 1) })
+                      }
+                    >
+                      <ArrowDown className="mx-auto size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      className="min-h-11 rounded-xl border px-3 text-xs font-semibold text-destructive"
+                      onClick={() =>
+                        setDraft({
+                          ...draft,
+                          promoSlides: draft.promoSlides.filter((_, j) => j !== i),
+                        })
+                      }
+                    >
+                      Hapus
+                    </button>
+                  </div>
+                </div>
+                <input
+                  aria-label="Judul slide"
+                  className={input}
+                  placeholder="Judul"
+                  maxLength={60}
+                  value={slide.title}
+                  onChange={(e) => patch({ title: e.target.value })}
+                />
+                <input
+                  aria-label="Deskripsi slide"
+                  className={input}
+                  placeholder="Deskripsi"
+                  maxLength={120}
+                  value={slide.subtitle}
+                  onChange={(e) => patch({ subtitle: e.target.value })}
+                />
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <input
+                    aria-label="Teks tombol"
+                    className={input}
+                    placeholder="Teks tombol"
+                    maxLength={24}
+                    value={slide.ctaLabel}
+                    onChange={(e) => patch({ ctaLabel: e.target.value })}
+                  />
+                  <input
+                    aria-label="Tujuan tombol"
+                    className={input}
+                    placeholder="/search"
+                    value={slide.href}
+                    onChange={(e) => patch({ href: e.target.value })}
+                  />
+                </div>
+                <input
+                  aria-label="Gambar slide"
+                  className={input}
+                  placeholder="Gambar: /assets/promo/nama.jpg (kosong = gradien)"
+                  value={slide.imageUrl ?? ""}
+                  onChange={(e) => patch({ imageUrl: e.target.value || undefined })}
+                />
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <label className="grid gap-1 text-xs text-muted-foreground">
+                    Mulai
+                    <input
+                      type="datetime-local"
+                      className={input}
+                      value={toLocalInput(slide.startsAt)}
+                      onChange={(e) => patch({ startsAt: fromLocalInput(e.target.value) })}
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs text-muted-foreground">
+                    Berakhir
+                    <input
+                      type="datetime-local"
+                      className={input}
+                      value={toLocalInput(slide.endsAt)}
+                      onChange={(e) => patch({ endsAt: fromLocalInput(e.target.value) })}
+                    />
+                  </label>
+                </div>
+              </div>
+            );
+          })}
+          {draft.promoSlides.length < PROMO_SLIDES_MAX && (
+            <button
+              type="button"
+              className="min-h-11 rounded-xl border border-border px-4 text-sm font-semibold"
+              onClick={() =>
+                setDraft({
+                  ...draft,
+                  promoSlides: [
+                    ...draft.promoSlides,
+                    {
+                      id: `slide-${Date.now().toString(36)}`,
+                      enabled: true,
+                      title: "",
+                      subtitle: "",
+                      ctaLabel: "Lihat",
+                      href: "/search",
+                    },
+                  ],
+                })
+              }
+            >
+              Tambah slide
+            </button>
+          )}
+          <p className="text-xs text-muted-foreground">
+            Gambar diunggah ke <code>public/assets/promo/</code> lewat repo. Jadwal dinilai di
+            server; slide aktif otomatis bergeser tiap 5 detik di Beranda.
+          </p>
+        </fieldset>
 
         <fieldset className="space-y-2 rounded-xl border border-border p-3">
           <legend className="px-1 text-sm font-semibold">Banner promo</legend>

@@ -18,6 +18,20 @@ export type HomePromo = {
   endsAt?: string | undefined;
 };
 
+export type PromoSlide = {
+  id: string;
+  enabled: boolean;
+  title: string;
+  subtitle: string;
+  ctaLabel: string;
+  /** Internal path only ("/search", "/destinations/JP"); never an external URL. */
+  href: string;
+  /** Optional site-local image (`/assets/...`); without one the slide is a brand gradient. */
+  imageUrl?: string | undefined;
+  startsAt?: string | undefined;
+  endsAt?: string | undefined;
+};
+
 /** Admin pin for one destination's quick-buy picks; an unset field falls back to the automatic pick. */
 export type PackageHighlight = {
   bestSellerPackageCode?: string | undefined;
@@ -28,8 +42,13 @@ export type HomeEsimConfig = {
   quickBuyEnabled: boolean;
   /** Shows the My Trips widget on Home. Admin-controlled; defaults on. */
   myTripsWidgetEnabled: boolean;
-  /** "Langkah berikutnya" card under the hero. Admin-controlled; defaults on. */
+  /**
+   * The slot under the hero. It used to hold the "Langkah berikutnya" card; it now holds the promo
+   * slider. The field keeps its old name so saved records stay valid.
+   */
   contextCardEnabled: boolean;
+  /** Promo slider slides, in display order. */
+  promoSlides: PromoSlide[];
   /** "Paket Jepang" bundle card (eSIM, Titip Belanja, Kirim Barang, panduan). Defaults on. */
   japanBundleEnabled: boolean;
   /** Photo mosaic of other destinations under the Japan bundle. Defaults on. */
@@ -57,11 +76,42 @@ export const LOW_QUOTA_MAX = 40;
 export const DEFAULT_LOW_QUOTA_PERCENT = LOW_QUOTA_PERCENT;
 export const PROMO_TEXT_MAX = 80;
 export const DESTINATION_ORDER_MAX = 12;
+export const PROMO_SLIDES_MAX = 6;
+
+export const DEFAULT_PROMO_SLIDES: PromoSlide[] = [
+  {
+    id: "natal-2026",
+    enabled: true,
+    title: "Liburan Natal & Tahun Baru: diskon 10%",
+    subtitle: "Pakai kode NATAL10 untuk eSIM internasional. Berlaku sampai 4 Januari.",
+    ctaLabel: "Cari eSIM",
+    href: "/search",
+    imageUrl: "/assets/promo/natal-tahun-baru-2026.jpg",
+    endsAt: "2027-01-04T16:59:59.000Z",
+  },
+  {
+    id: "aktif-sebelum-mendarat",
+    enabled: true,
+    title: "eSIM aktif sebelum kamu mendarat",
+    subtitle: "Pasang di rumah lewat QR, langsung online di negara tujuan.",
+    ctaLabel: "Lihat destinasi",
+    href: "/search",
+  },
+  {
+    id: "bayar-mudah",
+    enabled: true,
+    title: "Bayar QRIS atau Djiwa Pay",
+    subtitle: "Tanpa kartu kredit, tanpa roaming mahal.",
+    ctaLabel: "Mulai pesan",
+    href: "/search",
+  },
+];
 
 export const DEFAULT_HOME_ESIM_CONFIG: HomeEsimConfig = {
   quickBuyEnabled: true,
   myTripsWidgetEnabled: true,
   contextCardEnabled: true,
+  promoSlides: DEFAULT_PROMO_SLIDES,
   japanBundleEnabled: true,
   destinationMosaicEnabled: true,
   guidesEnabled: true,
@@ -123,6 +173,68 @@ function isoOrUndefined(value: unknown, label: string): string | undefined {
   return new Date(value).toISOString();
 }
 
+const INTERNAL_PATH = /^\/[A-Za-z0-9/_\-.?=&%#]{0,200}$/;
+
+function parsePromoSlides(value: unknown): PromoSlide[] {
+  // Records saved before the slider existed omit it; they get the default slides.
+  if (value === undefined) return DEFAULT_PROMO_SLIDES;
+  if (!Array.isArray(value) || value.length > PROMO_SLIDES_MAX) {
+    throw new Error(`promoSlides maksimal ${PROMO_SLIDES_MAX} slide`);
+  }
+  const ids = new Set<string>();
+  return value.map((raw, index) => {
+    if (!raw || typeof raw !== "object") throw new Error("Slide promo tidak valid");
+    const s = raw as Record<string, unknown>;
+    const text = (field: unknown, label: string, max: number, required = true) => {
+      const v = typeof field === "string" ? field.trim() : "";
+      if ((required && !v) || v.length > max || /[<>]/.test(v)) {
+        throw new Error(
+          `${label} slide ${index + 1} wajib diisi, maks. ${max} karakter tanpa HTML`,
+        );
+      }
+      return v;
+    };
+    const id = text(s["id"], "ID", 40);
+    if (!/^[a-z0-9-]+$/.test(id) || ids.has(id))
+      throw new Error("ID slide tidak valid atau duplikat");
+    ids.add(id);
+    const href = text(s["href"], "Tujuan", 200);
+    if (!INTERNAL_PATH.test(href) || href.startsWith("//")) {
+      throw new Error(`Tujuan slide ${index + 1} harus berupa alamat di situs ini, mis. /search`);
+    }
+    const imageUrl = typeof s["imageUrl"] === "string" ? s["imageUrl"].trim() : "";
+    if (imageUrl && !/^\/assets\/[A-Za-z0-9/_\-.]+$/.test(imageUrl)) {
+      throw new Error(`Gambar slide ${index + 1} harus berada di /assets/`);
+    }
+    const startsAt = isoOrUndefined(s["startsAt"], "startsAt");
+    const endsAt = isoOrUndefined(s["endsAt"], "endsAt");
+    if (startsAt && endsAt && Date.parse(endsAt) <= Date.parse(startsAt)) {
+      throw new Error(`Akhir slide ${index + 1} harus setelah awalnya`);
+    }
+    return {
+      id,
+      enabled: s["enabled"] !== false,
+      title: text(s["title"], "Judul", 60),
+      subtitle: text(s["subtitle"], "Deskripsi", 120, false),
+      ctaLabel: text(s["ctaLabel"], "Tombol", 24),
+      href,
+      imageUrl: imageUrl || undefined,
+      startsAt,
+      endsAt,
+    };
+  });
+}
+
+/** Slides the customer may see right now, judged by the clock the caller passes in. */
+export function activePromoSlides(config: HomeEsimConfig, now: number): PromoSlide[] {
+  return config.promoSlides.filter(
+    (s) =>
+      s.enabled &&
+      (!s.startsAt || now >= Date.parse(s.startsAt)) &&
+      (!s.endsAt || now < Date.parse(s.endsAt)),
+  );
+}
+
 /** Strict parser used for admin writes: any invalid field rejects the whole save. */
 export function parseHomeEsimConfig(value: unknown): HomeEsimConfig {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -142,6 +254,7 @@ export function parseHomeEsimConfig(value: unknown): HomeEsimConfig {
     destinationOrder?: unknown;
     lowQuotaPercent?: unknown;
     promo?: unknown;
+    promoSlides?: unknown;
     packageHighlights?: unknown;
   };
   if (typeof input.quickBuyEnabled !== "boolean") {
@@ -230,6 +343,7 @@ export function parseHomeEsimConfig(value: unknown): HomeEsimConfig {
     quickBuyEnabled: input.quickBuyEnabled,
     myTripsWidgetEnabled: input.myTripsWidgetEnabled ?? true,
     contextCardEnabled: (input.contextCardEnabled as boolean | undefined) ?? true,
+    promoSlides: parsePromoSlides(input.promoSlides),
     japanBundleEnabled: (input.japanBundleEnabled as boolean | undefined) ?? true,
     destinationMosaicEnabled: (input.destinationMosaicEnabled as boolean | undefined) ?? true,
     guidesEnabled: (input.guidesEnabled as boolean | undefined) ?? true,
