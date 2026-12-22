@@ -47,6 +47,7 @@ export function EsimStatusCard({
   stat,
   children,
   footnote,
+  insight,
   testId = "esim-status-card",
 }: {
   status: OrderStatus;
@@ -61,6 +62,8 @@ export function EsimStatusCard({
   stat?: { value: string; caption: string } | null | undefined;
   children?: ReactNode;
   footnote?: ReactNode;
+  /** Live figures shown between the hint and the actions, e.g. quota usage. */
+  insight?: ReactNode;
   testId?: string;
 }) {
   return (
@@ -101,6 +104,7 @@ export function EsimStatusCard({
         {hint}
       </p>
       {timeline && !hideStrip && <StatusStrip timeline={timeline} />}
+      {insight}
       {children && <div className="mt-3 flex gap-2">{children}</div>}
       {footnote && (
         <p className="mt-2.5 flex items-center justify-center gap-1.5 text-center text-[11.5px] text-muted-foreground">

@@ -15,6 +15,7 @@ import { TravelChecklist } from "@/components/travel-checklist";
 import { EsimSubscriptionNote } from "@/components/esim-subscription-note";
 import { EsimTopupPanel } from "@/components/esim-topup-panel";
 import { canTopup } from "@/lib/esim-topup";
+import { EsimUsageInsight } from "@/components/esim-usage-insight";
 import { refreshFirstyUsage } from "@/lib/firsty-usage-refresh.fn";
 import { TravelUsageCard } from "@/components/travel-usage-card";
 import { TravelSupportDialog } from "@/components/travel-support-dialog";
@@ -122,22 +123,23 @@ function Detail() {
     o.packageId.startsWith("firsty:") &&
     (o.status === "READY" || o.status === "INSTALLED"),
   );
+  const pullUsage = async (manual = false) => {
+    if (!manual && document.visibilityState !== "visible") return;
+    const result = await refreshFirstyUsage({ data: id }).catch(() => null);
+    if (manual || result?.refreshed) await refreshOrdersFromServer().catch(() => undefined);
+  };
   useEffect(() => {
     if (!liveUsage) return;
-    let alive = true;
-    const pull = async () => {
-      if (document.visibilityState !== "visible") return;
-      const result = await refreshFirstyUsage({ data: id }).catch(() => null);
-      if (alive && result?.refreshed) await refreshOrdersFromServer().catch(() => undefined);
-    };
-    void pull();
-    const timer = window.setInterval(() => void pull(), 60_000);
+    const pull = () => void pullUsage();
+    pull();
+    const timer = window.setInterval(pull, 60_000);
     document.addEventListener("visibilitychange", pull);
     return () => {
-      alive = false;
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", pull);
     };
+    // pullUsage only reads id, which is a dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveUsage, id]);
 
   const refreshStatus = async () => {
@@ -213,10 +215,9 @@ function Detail() {
     month: "long",
   });
 
-  const activeStat =
-    status === "INSTALLED" && usage.kind === "measured" && usage.remainingBytes !== null
-      ? { value: formatData(usage.remainingBytes), caption: "tersisa" }
-      : null;
+  const live = status === "READY" || status === "INSTALLED";
+  // Remaining quota now lives in the usage ring below; the card keeps its illustration.
+  const activeStat = null;
   const cardActions =
     status === "PROVISIONING_FAILED" ? (
       <>
@@ -273,6 +274,17 @@ function Detail() {
         timeline={timeline}
         stat={activeStat}
         onManual={() => setDetailTab("guide")}
+        insight={
+          live ? (
+            <EsimUsageInsight
+              usage={usage}
+              quotaLabel={quotaLabel}
+              durationDays={durationDays}
+              expiresLabel={exp}
+              {...(liveUsage ? { onRefresh: () => pullUsage(true) } : {})}
+            />
+          ) : null
+        }
       >
         {cardActions}
       </EsimDetailCard>
@@ -284,14 +296,6 @@ function Detail() {
       )}
 
       {claimedLink && status === "READY" && <OwnerShareNotice link={claimedLink} />}
-
-      <EsimDataGrid
-        usage={usage}
-        quotaLabel={quotaLabel}
-        durationDays={durationDays}
-        expiresLabel={canInstall ? exp : null}
-        active={status === "INSTALLED"}
-      />
 
       <DetailSegments value={detailTab} onChange={setDetailTab} />
 
@@ -424,84 +428,5 @@ function Detail() {
         My eSIM
       </Link>
     </Page>
-  );
-}
-
-/** Every figure the customer asks about at a glance: used, left, total, validity, freshness. */
-function EsimDataGrid({
-  usage,
-  quotaLabel,
-  durationDays,
-  expiresLabel,
-  active,
-}: {
-  usage: ReturnType<typeof usageView>;
-  quotaLabel: string;
-  durationDays: number;
-  expiresLabel: string | null;
-  active: boolean;
-}) {
-  const measured = usage.kind === "measured";
-  const usedPercent =
-    measured && usage.remainingPercent !== null ? Math.max(0, 100 - usage.remainingPercent) : null;
-  const cells: Array<[string, string]> = [
-    ["Terpakai", usage.usedBytes !== null ? formatData(usage.usedBytes) : "—"],
-    [
-      "Sisa kuota",
-      usage.kind === "unlimited"
-        ? "Unlimited"
-        : usage.remainingBytes !== null
-          ? formatData(usage.remainingBytes)
-          : "—",
-    ],
-    ["Total kuota", quotaLabel],
-    ["Masa aktif", durationDays >= 180 ? `${durationDays} hari 🎁` : `${durationDays} hari`],
-    ["Berlaku hingga", expiresLabel ? `±${expiresLabel}` : "Setelah dipasang"],
-    [
-      "Diperbarui",
-      usage.measuredAt ? snapshotAgeLabel(usage.measuredAt) : active ? "Menunggu data" : "—",
-    ],
-  ];
-  return (
-    <section
-      className="mt-2.5 rounded-2xl bg-surface p-3.5"
-      aria-label="Data eSIM"
-      data-testid="esim-detail-stats"
-    >
-      {usedPercent !== null && (
-        <div className="mb-3">
-          <div className="flex items-baseline justify-between text-[12px]">
-            <span className="font-semibold">Pemakaian</span>
-            <span className={usage.low ? "font-semibold text-brand-red" : "text-muted-foreground"}>
-              {Math.round(usedPercent)}% terpakai
-            </span>
-          </div>
-          <div
-            className="mt-1.5 h-2 overflow-hidden rounded-full bg-secondary"
-            role="progressbar"
-            aria-valuenow={Math.round(usedPercent)}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Kuota terpakai"
-          >
-            <div
-              className={`h-full rounded-full transition-[width] duration-700 motion-reduce:transition-none ${usage.low ? "bg-brand-red" : "bg-emerald-500"}`}
-              style={{ width: `${usedPercent}%` }}
-            />
-          </div>
-        </div>
-      )}
-      <dl className="grid grid-cols-3 gap-x-2 gap-y-3">
-        {cells.map(([k, v]) => (
-          <div key={k} className="min-w-0">
-            <dt className="text-[11px] text-muted-foreground">{k}</dt>
-            <dd className="truncate text-[14px] font-semibold tabular-nums">{v}</dd>
-          </div>
-        ))}
-      </dl>
-      {!measured && usage.kind !== "unlimited" && (
-        <p className="mt-2.5 text-[11.5px] text-muted-foreground">{usage.note}</p>
-      )}
-    </section>
   );
 }

@@ -28,6 +28,7 @@ export function EsimDetailCard({
   timeline,
   stat,
   onManual,
+  insight,
   children,
 }: {
   status: OrderStatus;
@@ -38,6 +39,7 @@ export function EsimDetailCard({
   timeline?: ActivationTimeline | undefined;
   stat?: { value: string; caption: string } | null | undefined;
   onManual: () => void;
+  insight?: ReactNode;
   children?: ReactNode;
 }) {
   const [link, setLink] = useState<string | null>(null);
@@ -57,6 +59,7 @@ export function EsimDetailCard({
       lpa={esim && !stat ? esim.lpa : null}
       stat={stat}
       timeline={timeline}
+      insight={insight}
       hideStrip={status === "INSTALLED"}
       footnote={
         esim ? (
