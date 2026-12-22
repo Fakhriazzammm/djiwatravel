@@ -3,6 +3,7 @@ import { db } from "@/db/client.server";
 import { FirstyApiError, firstyGet } from "./firsty";
 import { parseFirstyOrderNo } from "./firsty-order";
 import { mapFirstyPackages } from "./firsty-packages";
+import { notifyFirstyQuotaLow } from "./firsty-quota-alert.server";
 import { refreshTravelOrderProvisioning } from "./esim-provisioning-refresh.server";
 
 type Source = "webhook" | "poll" | "reconcile";
@@ -12,7 +13,10 @@ type Source = "webhook" | "poll" | "reconcile";
  * rows are keyed by packageReference and usage is a running total, so a repeated or out-of-order
  * event only overwrites with the newest read. Returns the number of packages stored.
  */
-export async function syncFirstyPackages(orderId: string, source: Source = "webhook"): Promise<number> {
+export async function syncFirstyPackages(
+  orderId: string,
+  source: Source = "webhook",
+): Promise<number> {
   const found = await db.execute(
     sql`select p.id, p.provider_order_no from public.esim_provisioning_orders p
         where p.provider = 'firsty' and p.order_id = coalesce(
@@ -59,6 +63,15 @@ export async function syncFirstyPackages(orderId: string, source: Source = "webh
         used_mb = excluded.used_mb, remaining_mb = excluded.remaining_mb,
         reading_at = now(), source = excluded.source, updated_at = now()`);
   }
+  // Low-quota push to the owner; a failed alert never fails the usage sync.
+  if (mapped.some((pkg) => pkg.usedMb !== null)) {
+    await notifyFirstyQuotaLow(row.id).catch((error: unknown) => {
+      console.warn("[firsty] quota alert skipped", {
+        orderId,
+        message: error instanceof Error ? error.message.slice(0, 120) : "unknown",
+      });
+    });
+  }
   return mapped.length;
 }
 
@@ -79,7 +92,9 @@ const BATCH = 40;
  * reconciled orders go first; a 402 means the Firsty balance is low and ends the run early.
  */
 export async function reconcileFirstyOrders(): Promise<FirstyReconcileReport> {
-  const run = await db.execute(sql`insert into public.firsty_reconcile_runs default values returning id`);
+  const run = await db.execute(
+    sql`insert into public.firsty_reconcile_runs default values returning id`,
+  );
   const runId = (run.rows[0] as { id: string }).id;
   const report: FirstyReconcileReport = { checked: 0, repaired: 0, failed: 0, balanceLow: false };
   let fatal: string | null = null;
@@ -105,7 +120,10 @@ export async function reconcileFirstyOrders(): Promise<FirstyReconcileReport> {
           sql`update public.esim_provisioning_orders set last_reconciled_at = now()
               where order_id = ${row.order_id}::uuid returning status`,
         );
-        if ((before.rows[0] as { status?: string })?.status !== (after.rows[0] as { status?: string })?.status) {
+        if (
+          (before.rows[0] as { status?: string })?.status !==
+          (after.rows[0] as { status?: string })?.status
+        ) {
           report.repaired += 1;
         }
       } catch (error) {

@@ -285,7 +285,7 @@ export function AdminHomeEsimPanel({
             className="mt-2 block w-full accent-primary"
           />
           <span className="text-xs font-normal text-muted-foreground">
-            Berlaku di Beranda, daftar eSIM, dan detail eSIM.
+            Berlaku di Beranda, daftar eSIM, dan detail eSIM, serta notifikasi push kuota menipis untuk eSIM Firsty member (sekali per level kuota).
           </span>
         </label>
 
