@@ -154,11 +154,11 @@ export function EsimUsageInsight({
         </div>
       </div>
 
-      <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-border/60 pt-2.5">
+      <dl className="mt-3 grid grid-cols-[1fr_1.25fr_1fr] gap-2 border-t border-border/60 pt-2.5">
         {facts.map(([k, v]) => (
           <div key={k} className="min-w-0">
             <dt className="text-[10.5px] text-muted-foreground">{k}</dt>
-            <dd className="truncate text-[13px] font-semibold">{v}</dd>
+            <dd className="text-[13px] font-semibold leading-snug">{v}</dd>
           </div>
         ))}
         <div className="min-w-0">

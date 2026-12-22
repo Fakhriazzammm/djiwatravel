@@ -212,7 +212,7 @@ function Detail() {
     });
   const exp = new Date(o.createdAt + durationDays * 864e5).toLocaleDateString("id-ID", {
     day: "numeric",
-    month: "long",
+    month: "short",
     year: "numeric",
   });
 
