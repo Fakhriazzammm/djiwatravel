@@ -1,14 +1,27 @@
 import { InstallAppCard } from "@/components/install-app-card";
 import { OrderLoading } from "@/components/order-loading";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Bell, ChevronRight, Globe2, Plus, ReceiptText, RefreshCw, Sparkles } from "lucide-react";
+import {
+  Bell,
+  Home,
+  Menu,
+  ShoppingBag,
+  Smartphone,
+  ChevronRight,
+  Globe2,
+  Plus,
+  ReceiptText,
+  RefreshCw,
+  Sparkles,
+} from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useMemo, useState, type KeyboardEvent } from "react";
 import { LazyEsimCatalog } from "@/components/esim-catalog";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import { EsimDetailView } from "@/components/esim-detail-view";
 import { EsimStatusBadge } from "@/components/esim-status-badge";
-import { Page, StickyCta, Wordmark, btnPrimary } from "@/components/shell";
+import { FixedLayer } from "@/components/motion-primitives";
+import { Page, Wordmark, btnPrimary } from "@/components/shell";
 import { destinationArt } from "@/lib/destination-art";
 import { useOrders, type Order } from "@/lib/orders";
 import { canTopup } from "@/lib/esim-topup";
@@ -37,6 +50,8 @@ const STAGE_SEGMENT: Record<ActivationStageState, string> = {
   todo: "bg-secondary",
   failed: "bg-brand-red",
 };
+
+const SECTION_ICON = { saya: Smartphone, beli: ShoppingBag, lainnya: Menu } as const;
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const HISTORY_STATUSES = ["EXPIRED", "REFUNDED", "CANCELLED", "PROVISIONING_FAILED"];
@@ -531,7 +546,7 @@ function MyEsim() {
   };
 
   return (
-    <Page>
+    <Page tabs={false}>
       <header className="flex items-center justify-between gap-3 pt-4">
         <h1 className="text-[22px] font-bold leading-tight tracking-tight">eSIM saya</h1>
         <Link
@@ -627,26 +642,44 @@ function MyEsim() {
       {section === "saya" && orders !== null && orders.length > 0 && (
         <InstallAppCard className="mt-4" />
       )}
-      <StickyCta compact>
-        <div
-          role="tablist"
-          aria-label="Bagian eSIM"
-          className="mx-auto grid max-w-md grid-cols-3 gap-1"
+      <FixedLayer>
+        <nav
+          aria-label="Menu eSIM"
+          className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
         >
-          {SECTIONS.map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={section === key}
-              onClick={() => setSection(key)}
-              className={`tap min-h-9 rounded-full text-[13px] font-semibold transition-colors ${FOCUS} ${section === key ? "bg-brand-red/10 text-brand-red" : "text-muted-foreground"}`}
+          <div
+            role="tablist"
+            aria-label="Bagian eSIM"
+            className="glass pointer-events-auto mx-auto flex max-w-[406px] items-center justify-around rounded-[26px] border border-white/65 p-1.5 shadow-[0_8px_28px_rgb(40_30_90/0.2),inset_0_1px_0_rgb(255_255_255/0.8)]"
+          >
+            <Link
+              to="/"
+              aria-label="Beranda"
+              className={`tap flex min-h-11 min-w-11 items-center justify-center rounded-[20px] px-2.5 text-muted-foreground ${FOCUS}`}
             >
-              {label}
-            </button>
-          ))}
-        </div>
-      </StickyCta>
+              <Home className="size-[22px]" strokeWidth={1.7} aria-hidden="true" />
+            </Link>
+            {SECTIONS.map(([key, label]) => {
+              const Icon = SECTION_ICON[key];
+              const on = section === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  aria-label={label}
+                  onClick={() => setSection(key)}
+                  className={`tap flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-[20px] text-xs font-bold ${FOCUS} ${on ? "bg-brand-red-soft px-3.5 text-brand-red" : "px-2.5 text-muted-foreground"}`}
+                >
+                  <Icon className="size-[22px]" strokeWidth={on ? 2.2 : 1.7} aria-hidden="true" />
+                  {on && <span>{label}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      </FixedLayer>
     </Page>
   );
 }
