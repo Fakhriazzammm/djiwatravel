@@ -13,6 +13,7 @@ import { effectiveOrderStatus, ORDER_STATUS_LABEL } from "@/lib/esim-status";
 import { snapshotAgeLabel } from "@/lib/offline-travel-snapshot";
 import { TravelChecklist } from "@/components/travel-checklist";
 import { EsimSubscriptionNote } from "@/components/esim-subscription-note";
+import { EsimTopupPanel } from "@/components/esim-topup-panel";
 import { TravelUsageCard } from "@/components/travel-usage-card";
 import { TravelSupportDialog } from "@/components/travel-support-dialog";
 import { EsimShareSheet } from "@/components/esim-share-sheet";
@@ -246,17 +247,12 @@ function Detail() {
 
       {isFirstyPackageId(o.packageId) && <EsimSubscriptionNote orderId={o.id} />}
 
-      {isFirstyPackageId(o.packageId) && (status === "READY" || status === "INSTALLED") && usage.low && (
-        <Link
-          to="/checkout/$id"
-          params={{ id: o.packageId }}
-          search={{ topup: o.id }}
-          className={statusPrimary}
-          data-testid="esim-topup"
-        >
-          Tambah data
-        </Link>
-      )}
+      {isFirstyPackageId(o.packageId) &&
+        !o.topupForOrderId &&
+        o.fromMemberAccount &&
+        (status === "READY" || status === "INSTALLED") && (
+          <EsimTopupPanel origin={o} orders={orders ?? []} highlight={usage.low} />
+        )}
 
       {claimedLink && status === "READY" && <OwnerShareNotice link={claimedLink} />}
 

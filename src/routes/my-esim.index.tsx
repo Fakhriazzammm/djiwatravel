@@ -242,7 +242,8 @@ function MyEsim() {
   const [picked, setPicked] = useState<Tab | null>(null);
   const [historyLimit, setHistoryLimit] = useState(HISTORY_PAGE);
   const groups = useMemo(() => {
-    const list = orders ?? [];
+    // A top-up is extra data on an eSIM already listed, never an eSIM of its own.
+    const list = (orders ?? []).filter((o) => !o.topupForOrderId);
     const by = (pick: (s: ReturnType<typeof effectiveOrderStatus>) => boolean) =>
       list.filter((o) => pick(effectiveOrderStatus(o.status, o.expiresAt)));
     return {

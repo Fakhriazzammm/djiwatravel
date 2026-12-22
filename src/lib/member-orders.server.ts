@@ -47,6 +47,7 @@ const memberOrderSelection = {
   expiresAt: customerOrders.esimActivationExpiresAt,
   paymentExpiresAt: customerOrders.paymentExpiresAt,
   fulfillmentMode: customerOrders.fulfillmentMode,
+  topupForOrderId: customerOrders.topupForOrderId,
   preorderStatus: customerOrders.preorderStatus,
   preorderDeadlineAt: customerOrders.preorderDeadlineAt,
   activationProfileExpiresAt: esimProfiles.expiresAt,
@@ -102,6 +103,7 @@ function toGuestOrderRecord(
         : null,
     paymentExpiresAtMs: row.paymentExpiresAt ? new Date(row.paymentExpiresAt).getTime() : null,
     fulfillmentMode: row.fulfillmentMode as "instant" | "preorder",
+    ...(row.topupForOrderId ? { topupForOrderId: row.topupForOrderId } : {}),
     preorderStatus: row.preorderStatus,
     preorderDeadlineAtMs: row.preorderDeadlineAt
       ? new Date(row.preorderDeadlineAt).getTime()

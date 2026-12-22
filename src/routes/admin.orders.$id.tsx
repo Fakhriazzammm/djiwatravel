@@ -215,10 +215,51 @@ function AdminOrderDetail() {
               {order.topupForOrderId && (
                 <p className="mt-2 text-[13px]">
                   Top-up untuk eSIM order{" "}
-                  <Link to="/admin/orders/$id" params={{ id: order.topupForOrderId }} className="underline">
+                  <Link
+                    to="/admin/orders/$id"
+                    params={{ id: order.topupForOrderId }}
+                    className="underline"
+                  >
                     {order.topupForOrderId.slice(0, 8)}
                   </Link>
                 </p>
+              )}
+              {order.topups.length > 0 && (
+                <div className="mt-3" data-testid="admin-order-topups">
+                  <p className="text-[13px] font-semibold">Tambah kuota ({order.topups.length})</p>
+                  <ul className="mt-1 divide-y divide-border/60 rounded-xl border border-border/60">
+                    {order.topups.map((t) => (
+                      <li key={t.detailHref}>
+                        <Link
+                          to={t.detailHref as never}
+                          className="flex min-h-11 items-center gap-2 px-3 py-2 text-[13px]"
+                        >
+                          <span className="min-w-0 flex-1 truncate">
+                            {t.packageName ?? "Paket"} · {formatAdminDateTime(t.createdAt)}
+                          </span>
+                          <span className="tabular-nums">
+                            {projectAdminAmount(
+                              t.totalAmount,
+                              privateMode ? null : order.currencyCode,
+                              privateMode,
+                            )}
+                          </span>
+                          <StatusPill
+                            tone={
+                              t.status === "READY"
+                                ? "good"
+                                : t.status === "PROVISIONING_FAILED"
+                                  ? "warn"
+                                  : "neutral"
+                            }
+                          >
+                            {t.status}
+                          </StatusPill>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
               {order.provisioning.esimSupplier === "firsty" && (
                 <>
@@ -229,10 +270,21 @@ function AdminOrderDetail() {
               {order.firstyPackages.length > 0 && (
                 <ul className="mt-3 divide-y text-[13px]">
                   {order.firstyPackages.map((pkg) => (
-                    <li key={pkg.reference} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <li
+                      key={pkg.reference}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2"
+                    >
                       <span className="font-mono text-xs">{pkg.reference}</span>
                       <span className="flex items-center gap-2">
-                        <StatusPill tone={pkg.status === "active" ? "good" : pkg.status === "pending" ? "neutral" : "warn"}>
+                        <StatusPill
+                          tone={
+                            pkg.status === "active"
+                              ? "good"
+                              : pkg.status === "pending"
+                                ? "neutral"
+                                : "warn"
+                          }
+                        >
                           {humanizeAdminStatus(pkg.status)}
                         </StatusPill>
                         <span>

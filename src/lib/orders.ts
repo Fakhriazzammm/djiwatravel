@@ -29,6 +29,8 @@ export type OrderStatus =
   | "REFUNDED";
 export type Order = {
   id: string;
+  /** Top-up order: extra data on the eSIM issued by this origin order. Never an eSIM of its own. */
+  topupForOrderId?: string;
   publicOrderCode?: string;
   packageId: string;
   packageName?: string;

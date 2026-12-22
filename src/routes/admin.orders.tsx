@@ -145,6 +145,11 @@ function AdminOrdersList() {
           <span className="shrink-0 rounded-full bg-surface px-1.5 py-0.5 text-[10px] text-muted-foreground">
             {order.isMember ? "Member" : "Tamu"}
           </span>
+          {order.isTopup && (
+            <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
+              Top-up
+            </span>
+          )}
           {order.fulfillmentMode === "preorder" && (
             <span className="shrink-0 rounded-full bg-[#fff4df] px-1.5 py-0.5 text-[10px] text-[#9a6100]">
               Pre-order
@@ -368,6 +373,7 @@ function AdminOrdersList() {
                           </Link>
                           <div className="text-muted-foreground">
                             {order.fulfillmentMode === "preorder" ? "Pre-order" : "Instan"}
+                            {order.isTopup ? " · Top-up" : ""}
                           </div>
                         </td>
                         <td className="px-2.5 py-2">

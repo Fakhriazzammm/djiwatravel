@@ -177,7 +177,8 @@ export const getAdminOrdersHandler = async (input: AdminOrdersQuery = {}) => {
     : sql``;
   const result = await db.execute(sql`
     select o.id, o.public_order_code, o.status, o.currency_code, o.total_amount,
-           o.paid_at, o.fulfillment_mode, o.customer_auth_subject is not null as is_member,
+           o.paid_at, o.fulfillment_mode, o.topup_for_order_id is not null as is_topup,
+           o.customer_auth_subject is not null as is_member,
            cp.display_name as customer_name,
            p.provider_status, u.used_bytes, u.total_bytes, u.usage_at, prof.present as has_profile,
            o.payment_provider, coalesce(a.payment_method, pd.payment_method) as payment_method, o.payment_reference, o.created_at, o.updated_at,
@@ -226,6 +227,7 @@ export const getAdminOrdersHandler = async (input: AdminOrdersQuery = {}) => {
     customer: toAdminBuyer(text(row, "customer_email"), text(row, "customer_whatsapp")),
     customerName: text(row, "customer_name")?.slice(0, 60) ?? null,
     isMember: row["is_member"] === true,
+    isTopup: row["is_topup"] === true,
     fulfillmentMode: text(row, "fulfillment_mode"),
     paidAt: text(row, "paid_at"),
     itemSummary: text(row, "item_summary"),
@@ -320,17 +322,18 @@ export const getAdminOrderDetailHandler = async ({
   const row = orderResult.rows[0] as Row | undefined;
   if (!row) return null;
 
-  const [itemsResult, webhookResult, providerWebhookResult, packagesResult] = await Promise.all([
-    db.execute(sql`
+  const [itemsResult, webhookResult, providerWebhookResult, packagesResult, topupsResult] =
+    await Promise.all([
+      db.execute(sql`
         select package_name_snapshot, quantity, line_total
           from public.customer_order_items where order_id = ${data.id}::uuid order by id
       `),
-    db.execute(sql`
+      db.execute(sql`
         select event_type, status, amount, currency_code,
                processed_at, processing_error, created_at
           from public.payment_webhook_events where order_id = ${data.id}::uuid order by created_at desc limit 20
       `),
-    db.execute(sql`
+      db.execute(sql`
         select notify_type, processed_at, processing_error, provider_event_at, synced_at
           from public.provider_webhook_events
          where notify_id in (
@@ -338,8 +341,9 @@ export const getAdminOrderDetailHandler = async ({
          )
          order by coalesce(provider_event_at, synced_at) desc nulls last limit 20
       `),
-    db
-      .execute(sql`
+      db
+        .execute(
+          sql`
         select k.package_reference, k.status, k.allowance_mb, k.activated_at, k.expires_at,
                u.used_mb, u.threshold_percent, u.reading_at
           from public.firsty_packages k
@@ -347,20 +351,33 @@ export const getAdminOrderDetailHandler = async ({
           left join public.firsty_package_usage u on u.package_id = k.id
          where p.order_id = ${data.id}::uuid
          order by k.created_at
-      `)
-      .catch((error: unknown) => {
-        if (isMissingTableError(error)) return { rows: [] };
-        throw error;
-      }),
-  ]);
+      `,
+        )
+        .catch((error: unknown) => {
+          if (isMissingTableError(error)) return { rows: [] };
+          throw error;
+        }),
+      db.execute(sql`
+        select o.id, o.public_order_code, o.status, o.total_amount, o.created_at,
+               (select i.package_name_snapshot from public.customer_order_items i where i.order_id = o.id order by i.id limit 1) as package_name
+          from public.customer_orders o
+         where o.topup_for_order_id = ${data.id}::uuid
+         order by o.created_at desc limit 50
+      `),
+    ]);
 
   // Firsty reports usage per package: sum the live ones when eSIM Access has no reading.
   const livePackages = (packagesResult.rows as Row[]).filter((k) =>
     ["active", "throttled", "exhausted"].includes(text(k, "status") ?? ""),
   );
   const firstyUsed = livePackages.reduce((sum, k) => sum + (nullableNumber(k, "used_mb") ?? 0), 0);
-  const firstyTotal = livePackages.reduce((sum, k) => sum + (nullableNumber(k, "allowance_mb") ?? 0), 0);
-  const firstyReadings = livePackages.map((k) => text(k, "reading_at")).filter((v): v is string => Boolean(v));
+  const firstyTotal = livePackages.reduce(
+    (sum, k) => sum + (nullableNumber(k, "allowance_mb") ?? 0),
+    0,
+  );
+  const firstyReadings = livePackages
+    .map((k) => text(k, "reading_at"))
+    .filter((v): v is string => Boolean(v));
   const usageRow: Row =
     row["used_bytes"] == null && firstyReadings.length > 0
       ? {
@@ -387,6 +404,14 @@ export const getAdminOrderDetailHandler = async ({
     esimActivationExpiresAt: text(row, "esim_activation_expires_at"),
     customer: toAdminBuyer(text(row, "customer_email"), text(row, "customer_whatsapp")),
     topupForOrderId: text(row, "topup_for_order_id"),
+    topups: (topupsResult.rows as Row[]).map((t) => ({
+      detailHref: `/admin/orders/${text(t, "id")!}`,
+      code: text(t, "public_order_code"),
+      status: text(t, "status")!,
+      totalAmount: number(t, "total_amount"),
+      createdAt: text(t, "created_at")!,
+      packageName: text(t, "package_name"),
+    })),
     provisioning: {
       esimSupplier: text(row, "esim_provider"),
       status: text(row, "provisioning_status"),

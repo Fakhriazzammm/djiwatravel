@@ -24,6 +24,8 @@ export type GuestOrderRecord = {
   expiresAtMs?: number | null;
   paymentExpiresAtMs?: number | null;
   fulfillmentMode?: "instant" | "preorder";
+  /** Set on a top-up order: the order whose eSIM received the extra package. */
+  topupForOrderId?: string;
   preorderStatus?: string | null;
   preorderDeadlineAtMs?: number | null;
   packageCode: string;
@@ -63,6 +65,7 @@ export type GuestOrderView = {
   expiresAt?: number;
   paymentExpiresAt?: number | null;
   fulfillmentMode?: "instant" | "preorder";
+  topupForOrderId?: string;
   preorderStatus?: string | null;
   preorderDeadlineAt?: number | null;
   usedGb?: number;
@@ -123,6 +126,7 @@ export function mapGuestOrderRecord(record: GuestOrderRecord): GuestOrderView {
     ...(record.expiresAtMs == null ? {} : { expiresAt: record.expiresAtMs }),
     ...(record.paymentExpiresAtMs == null ? {} : { paymentExpiresAt: record.paymentExpiresAtMs }),
     ...(record.fulfillmentMode ? { fulfillmentMode: record.fulfillmentMode } : {}),
+    ...(record.topupForOrderId ? { topupForOrderId: record.topupForOrderId } : {}),
     ...(record.preorderStatus ? { preorderStatus: record.preorderStatus } : {}),
     ...(record.preorderDeadlineAtMs == null
       ? {}
