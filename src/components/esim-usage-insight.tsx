@@ -74,7 +74,7 @@ export function EsimUsageInsight({
 
   const facts: Array<[string, string]> = [
     ["Masa aktif", durationDays >= 180 ? `${durationDays} hari 🎁` : `${durationDays} hari`],
-    ["Berlaku hingga", expiresLabel ? `±${expiresLabel}` : "Setelah dipasang"],
+    ["Berlaku hingga", expiresLabel ?? "Setelah dipasang"],
   ];
 
   return (

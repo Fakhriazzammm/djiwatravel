@@ -213,6 +213,7 @@ function Detail() {
   const exp = new Date(o.createdAt + durationDays * 864e5).toLocaleDateString("id-ID", {
     day: "numeric",
     month: "long",
+    year: "numeric",
   });
 
   const live = status === "READY" || status === "INSTALLED";
