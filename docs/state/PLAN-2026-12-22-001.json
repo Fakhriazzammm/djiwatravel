@@ -1,0 +1,42 @@
+{
+  "plan_id": "PLAN-2026-12-22-001",
+  "title": "Selaraskan integrasi Firsty dengan doc Firsty (4 deviasi)",
+  "repo": "Fakhriazzammm/djiwatravel",
+  "branch": "fix/firsty-doc-conformance",
+  "base_main_sha": "8117e30",
+  "workdir": "/home/ubuntu/djiwatravel",
+  "planner": "claude-code (plan mode, read-only)",
+  "executor": "pi",
+  "updated_at": "2026-12-22T13:20+08:00",
+  "baseline_tests": {
+    "command": "npx vitest run",
+    "result": "6 failed test files | 309 passed | 6 skipped (321); 8 failed tests | 2292 passed | 138 skipped (2438)",
+    "known_failing": [
+      "src/test/esim-home-summary-card.test.tsx",
+      "src/test/mobile-compact-scale.test.ts",
+      "src/test/destination-page-slider.test.tsx",
+      "src/test/public-prices.test.ts",
+      "src/test/home-esim-events.test.ts",
+      "src/test/travel-services.test.ts"
+    ],
+    "gate": "no NEW failures vs baseline"
+  },
+  "tasks": {
+    "T1": { "status": "in_progress", "note": "kode masuk (run-detached.server.ts + firsty-webhook.server.ts + test); gate vitest/tsc/eslint dijalankan di background oleh pi" },
+    "T2": { "status": "todo" },
+    "T3": { "status": "todo" },
+    "T4": { "status": "todo" }
+  },
+  "planner_corrections_to_brief": [
+    "firstyPatch punya tiga pemanggil, bukan dua: + src/lib/admin-firsty-webhooks.server.ts",
+    "key tetap DJIWA-<orderId>-<op> ditolak: dalam 48 jam suspend->reactivate->suspend memakai path+body identik akan menjawab dari cache sehingga aksi kedua tidak pernah terjadi; dipakai key per-invokasi djiwa-<op>-<UUID>",
+    "perlu anggaran total 280 s supaya retry tidak melewati lease provisioning 5 menit di mayar-provisioning.server.ts"
+  ],
+  "followups": [
+    "mayar-provisioning.server.ts menandai order FAILED saat FirstyApiError.isUnknownOutcome; mengubahnya jadi 'ulangi nanti dengan transaction id sama' = plan terpisah",
+    "asumsi FIRSTY_ACTIVE_FEE_MONTHS=1 (fee esim.recurring 1x vs 12x) belum diverifikasi ke invoice; lihat diskusi bisnis"
+  ],
+  "approvals_pending": [
+    "merge fix/firsty-doc-conformance -> main (djiwatravel auto-deploy ~3-5 menit, tanpa migrasi)"
+  ]
+}
