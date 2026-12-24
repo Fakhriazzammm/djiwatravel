@@ -29,17 +29,30 @@ describe("travel service configuration", () => {
     expect(serviceStatusLabel.COMING_SOON).toBe("Segera hadir");
   });
 
-  it("only active services can navigate, Tiket opens the flight search and Itinerary opens the gallery", () => {
+  it("only active services can navigate, and each active service points at its own route", () => {
+    const expectedHref: Record<string, string | null> = {
+      esim: "/esim/finder",
+      flights: "/tiket",
+      templates: "/template",
+      shipping: "/kirim-barang",
+      "personal-shopper": "/titip-belanja",
+      attractions: null,
+      "open-trip": null,
+      visa: null,
+      "travel-insurance": null,
+    };
     for (const service of travelServices) {
-      const expected =
-        service.status !== "ACTIVE"
-          ? null
-          : service.id === "flights"
-            ? "/tiket"
-            : service.id === "templates"
-              ? "/template"
-              : "/esim/finder";
-      expect(serviceHref(service)).toBe(expected);
+      expect(serviceHref(service)).toBe(expectedHref[service.id]);
+    }
+    // Setiap layanan ACTIVE wajib punya tujuan, dan tujuan itu tidak boleh dipakai dua layanan.
+    const activeHrefs = travelServices
+      .filter((service) => service.status === "ACTIVE")
+      .map((service) => serviceHref(service));
+    expect(activeHrefs).not.toContain(null);
+    expect(new Set(activeHrefs).size).toBe(activeHrefs.length);
+    // Status non-ACTIVE tidak boleh bisa diklik.
+    for (const service of travelServices.filter((s) => s.status !== "ACTIVE")) {
+      expect(serviceHref(service)).toBeNull();
     }
   });
 });

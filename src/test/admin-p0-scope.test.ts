@@ -33,6 +33,7 @@ describe("simplified admin P0 scope", () => {
       "Audit log",
       "Team",
       "Settings",
+      "Voucher",
     ]);
     const visibleHrefs = adminNavigation.map(([, href]) => href);
     for (const route of legacyRoutes) {

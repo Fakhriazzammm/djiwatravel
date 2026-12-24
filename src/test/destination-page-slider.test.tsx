@@ -80,7 +80,7 @@ describe("destination page (day slider)", () => {
       expect.stringContaining("1 GB data, 7 hari"),
     ]);
     expect(rows[0]!.getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByText("Terlaris")).toBeTruthy();
+    expect(screen.getByText("🔥 Paling laris")).toBeTruthy();
     expect(within(screen.getByTestId("cta")).getByText("Rp15.000")).toBeTruthy();
   });
 
@@ -95,13 +95,14 @@ describe("destination page (day slider)", () => {
     expect(screen.getByText(/Masa aktif paket terdekat/).textContent).toContain("15 hari");
   });
 
-  it("filters to daily quotas and buys the selected package", () => {
+  it("filters by data size, labels the daily quota and buys the selected package", () => {
     setup(true);
-    fireEvent.click(screen.getByRole("button", { name: "Harian" }));
-    const rows = within(screen.getByRole("radiogroup", { name: "Paket eSIM" })).getAllByRole(
-      "radio",
-    );
-    expect(rows).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: /≤ 1 GB/ }));
+    const group = screen.getByRole("radiogroup", { name: "Paket eSIM" });
+    expect(within(group).getAllByRole("radio")).toHaveLength(2);
+    const daily = within(group).getByRole("radio", { name: /Rp52\.000/ });
+    expect(within(daily).getByText("Harian")).toBeTruthy();
+    fireEvent.click(daily);
     const buy = within(screen.getByTestId("cta")).getByRole("link", { name: "Beli" });
     expect(buy.getAttribute("href")).toContain("d7");
   });
@@ -116,7 +117,7 @@ describe("destination page (day slider)", () => {
     const row = within(group).getAllByRole("radio")[0]!;
     const label = within(row).getByText("Makau, Hong Kong, Jepang");
     expect(label.className).not.toContain("whitespace-nowrap");
-    expect(label.className).toContain("break-words");
+    expect(label.parentElement?.className).toContain("flex-wrap");
     expect(within(row).getByText("Rp76.000")).toBeTruthy();
   });
 

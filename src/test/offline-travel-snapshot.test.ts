@@ -144,10 +144,26 @@ describe("travel snapshot", () => {
   });
 
   it("does not throw when storage rejects the write", () => {
-    const spy = vi.spyOn(window.localStorage, "setItem").mockImplementation(() => {
-      throw new Error("quota");
-    });
-    expect(writeTravelSnapshot(buildTravelSnapshot(order(), 1_000))).toBe(false);
-    spy.mockRestore();
+    const original = window.localStorage;
+    const throwing = {
+      get length() {
+        return 0;
+      },
+      clear: () => {},
+      getItem: () => null,
+      key: () => null,
+      removeItem: () => {},
+      setItem: () => {
+        throw new Error("quota");
+      },
+    } as unknown as Storage;
+    Object.defineProperty(window, "localStorage", { configurable: true, value: throwing });
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: throwing });
+    try {
+      expect(writeTravelSnapshot(buildTravelSnapshot(order(), 1_000))).toBe(false);
+    } finally {
+      Object.defineProperty(window, "localStorage", { configurable: true, value: original });
+      Object.defineProperty(globalThis, "localStorage", { configurable: true, value: original });
+    }
   });
 });

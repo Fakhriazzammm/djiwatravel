@@ -290,8 +290,8 @@ describe("EsimHomeSummaryCard", () => {
     expect(chip).toHaveAttribute("aria-pressed", "true");
     expect(mockedQuick).toHaveBeenCalledWith({ data: "JP" });
 
-    expect(await screen.findByText("🔥 Terlaris")).toBeInTheDocument();
-    expect(screen.getByText("💰 Best Deal")).toBeInTheDocument();
+    expect(await screen.findByText("Terlaris")).toBeInTheDocument();
+    expect(screen.getByText("Best Deal")).toBeInTheDocument();
     expect(screen.getAllByRole("radio")).toHaveLength(2);
     // Terlaris is preselected.
     expect(screen.getByRole("radio", { name: /Terlaris/ })).toHaveAttribute("aria-checked", "true");

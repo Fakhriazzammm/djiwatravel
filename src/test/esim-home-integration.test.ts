@@ -6,7 +6,7 @@ const shellSource = readFileSync("src/components/shell.tsx", "utf8");
 
 describe("Home eSIM dashboard integration", () => {
   it("composes the redesigned Home: next-step card, eSIM passes, then destination discovery", () => {
-    const context = homeSource.indexOf("<HomeContextCard");
+    const context = homeSource.indexOf("<HomePromoSlider");
     const passes = homeSource.indexOf("<HomeEsimPasses");
     const mosaic = homeSource.indexOf("<HomeDestinationMosaic");
 

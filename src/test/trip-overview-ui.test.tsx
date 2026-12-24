@@ -108,7 +108,8 @@ describe("TripOverview (Ringkas)", () => {
     render(<TripOverview {...base} />);
     expect(screen.getByTestId("map").dataset["pins"]).toBe("a1");
     expect(screen.getAllByText("ngopi")[0]).toBeTruthy();
-    expect(screen.getByText("Makan siang")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Semua" }));
+    expect(screen.getByLabelText("Menu Makan siang")).toBeTruthy();
     expect(screen.getByText("0/1")).toBeTruthy();
     expect(screen.getByText("7,6 jt")).toBeTruthy();
     expect(screen.getByText("1 aktif")).toBeTruthy();
@@ -243,7 +244,7 @@ describe("TripOverview (Ringkas)", () => {
     expect(screen.queryByLabelText("Prakiraan cuaca")).toBeNull();
     const row = screen.getByLabelText("Hari dan cuaca");
     expect(row.contains(chip)).toBe(true);
-    const nextCard = screen.getAllByText("Berikutnya")[0]!;
+    const nextCard = screen.getAllByText(/Berikutnya|Sedang berlangsung/)[0]!;
     expect(row.compareDocumentPosition(nextCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 

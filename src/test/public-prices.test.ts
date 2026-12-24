@@ -116,7 +116,7 @@ describe("public prices", () => {
     const text = buildPublicPricesText([], null, rate, estimate);
     expect(text).toContain("Rp 179.000 per kg, minimum 2 kg");
     expect(text).toContain("12,5% dari subtotal barang");
-    expect(text).toContain("Rp 73.500 per pesanan");
+    expect(text).toContain("Rp 73.500 untuk Pulau Jawa");
     expect(text.indexOf(JAPAN_SHOPPING.name)).toBeLessThan(text.indexOf("## Paket eSIM"));
     expect(japanServiceJsonLd(JAPAN_SHIPPING, rate).offers?.priceSpecification).toMatchObject({
       price: 179_000,

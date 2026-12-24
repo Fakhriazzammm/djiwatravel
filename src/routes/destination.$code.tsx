@@ -1034,7 +1034,7 @@ function Destination() {
             <Link
               to="/checkout/$id"
               params={{ id: selected.packageCode }}
-              className="tap inline-flex min-h-11 min-w-24 shrink-0 items-center justify-center rounded-xl bg-brand-red px-5 text-[14px] font-bold text-white transition hover:brightness-95 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red focus-visible:ring-offset-2"
+              className="tap inline-flex min-h-11 min-w-24 shrink-0 items-center justify-center rounded-xl bg-brand-red px-4 text-[14px] font-bold text-white transition hover:brightness-95 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red focus-visible:ring-offset-2"
             >
               {selected.sellable ? "Beli" : "Pre-order"}
             </Link>

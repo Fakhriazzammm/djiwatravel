@@ -25,6 +25,7 @@ describe("admin UI contracts", () => {
       "/admin/audit-log",
       "/admin/team",
       "/admin/settings",
+      "/admin/vouchers",
     ]);
     expect(isAdminNavigationActive("/admin/orders/abc", "/admin/orders")).toBe(true);
     expect(isAdminNavigationActive("/admin/settings", "/admin/orders")).toBe(false);
