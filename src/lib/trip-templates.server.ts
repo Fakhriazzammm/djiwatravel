@@ -1183,12 +1183,17 @@ export async function saveTemplatesConfigHandler({ data }: { data: unknown }) {
   }
 }
 
+export type IndexableTemplateSlug = { slug: string; updatedAt: string | null };
+
 /** The same publication gate as the public template detail loader. */
-export async function listIndexableTemplateSlugs(): Promise<string[]> {
+export async function listIndexableTemplateSlugs(): Promise<IndexableTemplateSlug[]> {
   const { config } = await readTripTemplatesConfig();
   if (!config.enabled) return [];
-  const { rows } = await pool.query<{ slug: string }>(
-    "select slug from trip_templates where status = 'published' order by slug",
+  const { rows } = await pool.query<{ slug: string; updated_at: string | null }>(
+    "select slug, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD') as updated_at from trip_templates where status = 'published' order by slug",
   );
-  return rows.map(({ slug }) => slug);
+  return rows.map(({ slug, updated_at }) => ({
+    slug,
+    updatedAt: updated_at && updated_at.trim() !== "" ? updated_at : null,
+  }));
 }
