@@ -4,6 +4,7 @@ import { itineraryGuides } from "./travel-guides-itinerary";
 import { transitGuides } from "./travel-guides-transit";
 import { gscGuides } from "./travel-guides-gsc";
 import { esimDeepGuides } from "./travel-guides-esim-deep";
+import { growthGuides } from "./travel-guides-growth";
 
 export type GuideLink =
   | { to: "/titip-belanja" | "/my-trips/new" | "/catalog" | "/template"; label: string }
@@ -43,6 +44,7 @@ export const travelGuides: readonly TravelGuide[] = [
   ...itineraryGuides,
   ...esimExplainerGuides,
   ...esimDeepGuides,
+  ...growthGuides,
   {
     slug: "tax-refund-jepang-2026",
     title: "Tax Refund Jepang 2026: Cara Kerja Aturan Baru",
