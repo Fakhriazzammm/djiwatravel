@@ -7,12 +7,19 @@ import {
 import { jsonLdScript } from "@/lib/seo";
 import { faqPageJsonLd } from "@/lib/geo";
 import { GeoAnswer } from "@/components/geo-answer";
+import { GuideLinks, guideLinksForSlugs } from "@/components/guide-links";
 import { canonicalSearchPage } from "@/lib/public-search-pages";
 import { useCallback } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ShopperHome } from "@/components/shopper/shopper-home";
 import { RoutePendingScreen } from "@/components/route-loading";
 import { loadShopperHome } from "@/lib/shopper-home-loader";
+
+const SHOPPING_GUIDE_SLUGS = [
+  "titip-beli-barang-dari-jepang",
+  "oleh-oleh-jepang-boleh-dibawa-ke-indonesia",
+  "tas-jepang-anello-legato-largo-longchamp",
+] as const;
 
 export const Route = createFileRoute("/titip-belanja/")({
   validateSearch: (search: Record<string, unknown>): { cart?: boolean } =>
@@ -42,7 +49,15 @@ function ShopperPage() {
       data={data}
       cartRequested={Boolean(cart)}
       onCartHandled={onCartHandled}
-      faqSection={<GeoAnswer heading="Pertanyaan umum Titip Belanja" faqs={JAPAN_SHOPPING_FAQS} />}
+      faqSection={
+        <>
+          <GuideLinks
+            heading="Panduan belanja Jepang"
+            guides={guideLinksForSlugs(SHOPPING_GUIDE_SLUGS)}
+          />
+          <GeoAnswer heading="Pertanyaan umum Titip Belanja" faqs={JAPAN_SHOPPING_FAQS} />
+        </>
+      }
     />
   );
 }

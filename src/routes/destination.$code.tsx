@@ -4,6 +4,7 @@ import { ChevronDown, ChevronLeft } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { glassIconButtonClass, Page, StickyCta } from "@/components/shell";
 import { GeoAnswer } from "@/components/geo-answer";
+import { GuideLinks } from "@/components/guide-links";
 import {
   Sheet,
   SheetContent,
@@ -28,6 +29,7 @@ import type { ViewPackage } from "@/lib/package-view";
 import { pricePerDay } from "@/lib/package-picker";
 import { z } from "zod";
 import { buildDestinationFacts, faqPageJsonLd } from "@/lib/geo";
+import { travelGuides } from "@/lib/travel-guides";
 import {
   packageCoverageLabel,
   packageDataLabel,
@@ -557,6 +559,16 @@ function Destination() {
     [destination.nameId, packages],
   );
 
+  // Guides tagged to this destination (from `relatedDestinations`), newest first; max four.
+  const destinationGuides = useMemo(() => {
+    const code = destination.code.toLowerCase();
+    return [...travelGuides]
+      .filter((guide) => guide.relatedDestinations.some((item) => item.code.toLowerCase() === code))
+      .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
+      .slice(0, 4)
+      .map(({ slug, title, description }) => ({ slug, title, description }));
+  }, [destination.code]);
+
   const byAvailability = useMemo(
     () => filterPackagesByAvailability(packages, availability, stockPending),
     [packages, availability, stockPending],
@@ -1049,6 +1061,10 @@ function Destination() {
           updatedLabel={`Harga katalog per ${new Date(syncedAt).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" })}. Cek harga terbaru sebelum membeli.`}
         />
       ) : null}
+      <GuideLinks
+        heading={destinationGuides.length > 0 ? `Panduan untuk ${destination.nameId}` : undefined}
+        guides={destinationGuides}
+      />
     </Page>
   );
 }

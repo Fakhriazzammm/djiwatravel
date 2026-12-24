@@ -8,6 +8,7 @@ import {
 import { jsonLdScript } from "@/lib/seo";
 import { faqPageJsonLd } from "@/lib/geo";
 import { GeoAnswer } from "@/components/geo-answer";
+import { GuideLinks, guideLinksForSlugs } from "@/components/guide-links";
 import { canonicalSearchPage } from "@/lib/public-search-pages";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
@@ -42,6 +43,12 @@ const INFO_TABS = [
   { id: "larangan", label: "Larangan" },
 ] as const;
 type InfoTab = (typeof INFO_TABS)[number]["id"];
+
+const SHIPPING_GUIDE_SLUGS = [
+  "batas-barang-bawaan-luar-negeri-bea-cukai",
+  "titip-beli-barang-dari-jepang",
+  "barang-yang-dilarang-dan-dibatasi-dibawa-dari-jepang-ke-indonesia",
+] as const;
 
 export const Route = createFileRoute("/kirim-barang/")({
   loader: async () => {
@@ -245,6 +252,10 @@ function ShippingHome() {
         )}
       </div>
 
+      <GuideLinks
+        heading="Panduan kirim barang & bea cukai"
+        guides={guideLinksForSlugs(SHIPPING_GUIDE_SLUGS)}
+      />
       <GeoAnswer heading="Pertanyaan umum Kirim Barang" faqs={JAPAN_SHIPPING_FAQS} />
     </Page>
   );

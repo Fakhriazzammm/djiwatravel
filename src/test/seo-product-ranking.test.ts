@@ -154,4 +154,29 @@ describe("public product SEO contract", () => {
       expect(read(file), file).not.toContain("Aviasales");
     }
   });
+
+  it("links the five high-traffic routes to the guide corpus with GuideLinks", () => {
+    for (const file of [
+      "routes/destination.$code.tsx",
+      "routes/esim.finder.tsx",
+      "routes/titip-belanja.index.tsx",
+      "routes/kirim-barang.index.tsx",
+      "routes/tiket.tsx",
+    ]) {
+      const route = read(file);
+      expect(route, file).toContain("GuideLinks");
+      expect(route, file).toContain("@/components/guide-links");
+    }
+  });
+
+  it("selects destination guides from relatedDestinations and links them to /panduan/$slug", () => {
+    // The route chooses guides from data; the shared component renders the actual links.
+    const destination = read("routes/destination.$code.tsx");
+    const component = read("components/guide-links.tsx");
+    expect(destination).toContain("relatedDestinations");
+    expect(destination).toContain("guide.relatedDestinations.some");
+    expect(destination).toContain("publishedAt");
+    expect(component).toContain('to="/panduan/$slug"');
+    expect(component).toContain('to="/panduan"');
+  });
 });

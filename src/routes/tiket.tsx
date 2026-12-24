@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BackBar, Page } from "@/components/shell";
+import { GuideLinks, guideLinksForSlugs } from "@/components/guide-links";
 import { FlightSearch } from "@/components/flight-search";
 import { getFlightsStatus, loadPublicFlightFares } from "@/lib/flights.fn";
 import { DEFAULT_FLIGHTS_CONFIG, formatFlightPrice } from "@/lib/flights";
@@ -21,6 +22,11 @@ const clean = (value: unknown, pattern: RegExp) =>
   typeof value === "string" && pattern.test(value) ? value : undefined;
 const textParam = (value: unknown) =>
   typeof value === "string" && value.trim() ? value.trim().slice(0, 60) : undefined;
+
+const TIKET_GUIDE_SLUGS = [
+  "cara-memilih-kuota-internet-saat-traveling",
+  "esim-regional-atau-per-negara-trip-multi-negara",
+] as const;
 
 /**
  * One search page for every entry point: the Home hero tab, the Home/Explore tile and Ringkas.
@@ -137,6 +143,19 @@ function FlightsPage() {
           </ul>
         </section>
       )}
+      <section className="mt-3" aria-labelledby="harga-tiket-indikatif">
+        <h2 id="harga-tiket-indikatif" className="text-sm font-semibold">
+          Tentang harga tiket indikatif
+        </h2>
+        <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+          Angka di halaman ini adalah harga indikatif: hasil pencarian terakhir yang tercatat, bukan
+          tarif final atau harga kursi yang terkonfirmasi. Tarif penerbangan berubah mengikuti
+          tanggal, jam keberangkatan, dan sisa kursi, jadi gunakan angka di atas sebagai panduan
+          membandingkan rute. Pilih tanggal perjalananmu untuk melihat harga terbaru dari penyedia
+          data penerbangan.
+        </p>
+        <GuideLinks guides={guideLinksForSlugs(TIKET_GUIDE_SLUGS)} />
+      </section>
     </Page>
   );
 }

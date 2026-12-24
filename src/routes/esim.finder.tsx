@@ -1,11 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { EsimCatalog } from "@/components/esim-catalog";
 import { GeoAnswer } from "@/components/geo-answer";
+import { GuideLinks, guideLinksForSlugs } from "@/components/guide-links";
 import { BackBar, Page } from "@/components/shell";
 import { getBundleGroups, getListableDestinations } from "@/lib/destination-availability.fn";
 import { exploreAvailability, exploreErrorState } from "@/lib/explore-availability";
 import { faqPageJsonLd, type FaqItem } from "@/lib/geo";
 import { jsonLdScript } from "@/lib/seo";
+
+export const FINDER_GUIDE_SLUGS = [
+  "apa-itu-esim-panduan-lengkap-traveler",
+  "cara-cek-hp-kompatibel-esim",
+  "cara-memasang-esim-sebelum-berangkat",
+  "esim-tidak-ada-sinyal-cara-mengatasi",
+  "cara-isi-ulang-dan-perpanjang-esim",
+] as const;
 
 /** Facts already shown on /esim/finder: the destination search, the package list, and the multi-country bundles. */
 export const FINDER_FAQS: FaqItem[] = [
@@ -93,6 +102,7 @@ function Finder() {
         </header>
         <EsimCatalog available={available} />
         <GeoAnswer heading="Pertanyaan umum eSIM Finder" faqs={FINDER_FAQS} />
+        <GuideLinks heading="Panduan eSIM" guides={guideLinksForSlugs(FINDER_GUIDE_SLUGS)} />
       </Page>
     </>
   );
