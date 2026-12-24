@@ -69,6 +69,59 @@ describe("GEO builders", () => {
     expect(rulesFor(trainingOff, "Googlebot")).toContain("\nAllow: /\n");
   });
 
+  it("adds the new AI crawlers to the right group and honours the Admin switches", () => {
+    const rulesFor = (robots: string, agent: string) =>
+      robots.split("\n\n").find((group) => group.split("\n").includes(`User-agent: ${agent}`));
+
+    const open = buildRobotsTxt(DEFAULT_GEO_CONFIG);
+    const trainingOff = buildRobotsTxt({ aiSearchEnabled: true, aiTrainingEnabled: false });
+    const searchOff = buildRobotsTxt({ aiSearchEnabled: false, aiTrainingEnabled: true });
+
+    for (const agent of [
+      "Google-CloudVertexBot",
+      "Meta-ExternalFetcher",
+      "YouBot",
+      "PhindBot",
+      "FacebookBot",
+    ]) {
+      expect(rulesFor(open, agent)).toContain("\nAllow: /\nDisallow: /admin\nDisallow: /api/");
+      expect(rulesFor(trainingOff, agent)).toContain("\nAllow: /\n");
+      expect(rulesFor(searchOff, agent)).toBe(`User-agent: ${agent}\nDisallow: /`);
+    }
+
+    for (const agent of ["Diffbot", "anthropic-ai"]) {
+      expect(rulesFor(open, agent)).toContain("\nAllow: /\n");
+      expect(rulesFor(searchOff, agent)).toContain("\nAllow: /\n");
+      expect(rulesFor(trainingOff, agent)).toBe(`User-agent: ${agent}\nDisallow: /`);
+    }
+  });
+
+  it("emits a Content-Signal in the wildcard group that follows the Admin switches", () => {
+    const signalOf = (config: { aiSearchEnabled: boolean; aiTrainingEnabled: boolean }) =>
+      buildRobotsTxt(config)
+        .split("\n")
+        .find((line) => line.startsWith("Content-Signal:"));
+
+    expect(signalOf(DEFAULT_GEO_CONFIG)).toBe(
+      "Content-Signal: search=yes, ai-input=yes, ai-train=yes",
+    );
+    expect(signalOf({ aiSearchEnabled: false, aiTrainingEnabled: true })).toBe(
+      "Content-Signal: search=no, ai-input=no, ai-train=yes",
+    );
+    expect(signalOf({ aiSearchEnabled: true, aiTrainingEnabled: false })).toBe(
+      "Content-Signal: search=yes, ai-input=yes, ai-train=no",
+    );
+    expect(signalOf({ aiSearchEnabled: false, aiTrainingEnabled: false })).toBe(
+      "Content-Signal: search=no, ai-input=no, ai-train=no",
+    );
+
+    // The Content-Signal belongs only to the 'User-agent: *' group.
+    const open = buildRobotsTxt(DEFAULT_GEO_CONFIG);
+    const wildcard = open.split("\n\n").find((group) => group.startsWith("User-agent: *"));
+    expect(wildcard).toContain("Content-Signal:");
+    expect(open.match(/Content-Signal:/g)).toHaveLength(1);
+  });
+
   it("llms.txt lists destinations and guides", () => {
     const t = buildLlmsTxt({
       destinations: [{ code: "JP", nameId: "Jepang" }],

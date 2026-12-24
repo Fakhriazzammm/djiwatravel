@@ -127,6 +127,11 @@ const AI_SEARCH_BOTS = [
   "Applebot",
   "DuckAssistBot",
   "MistralAI-User",
+  "Google-CloudVertexBot",
+  "Meta-ExternalFetcher",
+  "YouBot",
+  "PhindBot",
+  "FacebookBot",
 ];
 const AI_TRAINING_BOTS = [
   "GPTBot",
@@ -138,9 +143,12 @@ const AI_TRAINING_BOTS = [
   "Bytespider",
   "cohere-ai",
   "Amazonbot",
+  "Diffbot",
+  "anthropic-ai",
 ];
 
 export function buildRobotsTxt(config: GeoConfig): string {
+  const signal = (enabled: boolean) => (enabled ? "yes" : "no");
   const rules = (bots: string[], allow: boolean) =>
     bots
       .flatMap((bot) =>
@@ -170,6 +178,7 @@ export function buildRobotsTxt(config: GeoConfig): string {
     rules(AI_SEARCH_BOTS, config.aiSearchEnabled),
     rules(AI_TRAINING_BOTS, config.aiTrainingEnabled),
     "User-agent: *",
+    `Content-Signal: search=${signal(config.aiSearchEnabled)}, ai-input=${signal(config.aiSearchEnabled)}, ai-train=${signal(config.aiTrainingEnabled)}`,
     "Allow: /",
     "Disallow: /admin",
     "Disallow: /api/",
