@@ -142,6 +142,11 @@ export const gscGuides: readonly TravelGuide[] = [
         answer:
           "Umumnya tidak. Untuk perjalanan dalam kota, kartu IC biasanya lebih praktis. JR Pass baru layak dihitung bila ada perjalanan Shinkansen jauh.",
       },
+      {
+        question: "Bagaimana cara menyusun rute agar tidak bolak-balik di Tokyo?",
+        answer:
+          "Kelompokkan tempat berdasarkan kawasan, misalnya timur, barat, dan tengah kota. Rute per wilayah membuat perjalanan kereta lebih pendek dan menyisakan waktu untuk istirahat.",
+      },
     ],
     keywords: ["itinerary tokyo 4 hari", "itinerary jepang pertama kali", "rute wisata tokyo"],
     sources: [
@@ -210,6 +215,11 @@ export const gscGuides: readonly TravelGuide[] = [
         question: "Apakah bisa bayar dengan kartu bank Indonesia?",
         answer:
           "Kartu Visa atau Mastercard contactless yang mendukung transaksi luar negeri umumnya bisa dipakai di gerbang. Cek dulu ke bank soal biaya transaksi luar negeri.",
+      },
+      {
+        question: "Bagaimana kalau pesawat mendarat larut malam?",
+        answer:
+          "Cek jam operasional kereta pertama dan terakhir sebelum berangkat, karena kereta bandara mengikuti jadwal. Di luar jam itu, taksi daring dan taksi resmi tetap tersedia, atau menginap dekat bandara bisa lebih nyaman.",
       },
     ],
     keywords: [
@@ -281,6 +291,11 @@ export const gscGuides: readonly TravelGuide[] = [
         answer:
           "Penyebab umum adalah transaksi luar negeri belum aktif, batas harian tercapai, atau sistem bank memblokir sementara karena transaksi dianggap tidak biasa. Hubungi bank lewat aplikasi atau WhatsApp resminya.",
       },
+      {
+        question: "Apa yang dimaksud dynamic currency conversion saat membayar di luar negeri?",
+        answer:
+          "Itu pilihan membayar dalam Rupiah atau mata uang lokal di mesin pembayaran. Memilih mata uang lokal umumnya memberi kurs lebih jelas karena konversi dilakukan jaringan kartu dan bank, bukan pedagang.",
+      },
     ],
     keywords: ["kartu atm berlogo visa", "kartu debit luar negeri", "tap kartu visa transportasi"],
     sources: [
@@ -351,6 +366,11 @@ export const gscGuides: readonly TravelGuide[] = [
         question: "Apa beda EasyCard dan iPASS?",
         answer:
           "Keduanya kartu stored-value dengan fungsi serupa untuk transportasi dan belanja kecil. Pilih salah satu saja.",
+      },
+      {
+        question: "Di mana saja EasyCard bisa diisi ulang?",
+        answer:
+          "Top up bisa dilakukan di mesin stasiun MRT dan kasir minimarket yang memasang logo EasyCard. Isi secukupnya, lalu sisakan saldo untuk perjalanan kembali ke bandara.",
       },
     ],
     keywords: ["easycard taiwan", "mrt taoyuan airport", "kartu transportasi taiwan"],
@@ -493,6 +513,11 @@ export const gscGuides: readonly TravelGuide[] = [
         answer:
           "Tergantung paket. Hong Kong dan Makau sering dihitung terpisah, jadi cek daftar wilayah di halaman paket.",
       },
+      {
+        question: "Aplikasi apa yang sebaiknya dipasang sebelum berangkat ke China?",
+        answer:
+          "Pasang aplikasi lokal untuk peta, transportasi, dan pembayaran selagi masih di Indonesia. Simpan juga alamat hotel dalam aksara Mandarin agar mudah ditunjukkan ke sopir taksi.",
+      },
     ],
     keywords: ["internet di china", "esim china", "whatsapp di china", "esim tiongkok"],
     sources: [
@@ -568,6 +593,11 @@ export const gscGuides: readonly TravelGuide[] = [
         question: "Apakah oleh-oleh makanan boleh dibawa?",
         answer:
           "Banyak makanan kemasan boleh dibawa, tetapi produk hewani dan tumbuhan tertentu dapat dibatasi karantina. Cek daftar terbaru sebelum membeli.",
+      },
+      {
+        question: "Kapan sebaiknya mengisi deklarasi e-CD?",
+        answer:
+          "Isi Electronic Customs Declaration paling cepat beberapa hari sebelum tiba, lalu simpan kode QR-nya. Simpan juga struk belanja bernilai besar untuk mempercepat pemeriksaan.",
       },
     ],
     keywords: [
@@ -645,6 +675,11 @@ export const gscGuides: readonly TravelGuide[] = [
         question: "Apakah Octopus bisa dipakai untuk Airport Express?",
         answer: "Bisa, Octopus diterima di Airport Express.",
       },
+      {
+        question: "Bagaimana cara mengetahui sisa saldo Octopus?",
+        answer:
+          "Saldo terlihat di layar gerbang MTR setelah tap, atau bisa dicek di mesin top up di stasiun. Isi ulang di mesin stasiun atau kasir minimarket yang memasang logo Octopus.",
+      },
     ],
     keywords: ["octopus card hong kong", "kartu transportasi hong kong", "cara top up octopus"],
     sources: [
@@ -718,6 +753,11 @@ export const gscGuides: readonly TravelGuide[] = [
         question: "Apakah eSIM Eropa bisa dipakai di Turki?",
         answer:
           "Banyak paket Eropa tidak mencakup Turki. Bila Turki ada di rute, cek cakupan paket atau gunakan paket Turki terpisah.",
+      },
+      {
+        question: "Bagaimana persiapan internet saat menyeberang perbatasan dengan kereta?",
+        answer:
+          "Unduh peta offline, tiket kereta, dan reservasi ke ponsel sebelum berangkat dari stasiun, karena sinyal bisa hilang sebentar di terowongan atau perbatasan. Pastikan juga data roaming untuk eSIM Eropa tetap menyala.",
       },
     ],
     keywords: ["esim eropa", "esim schengen", "internet liburan eropa"],

@@ -44,6 +44,11 @@ export const searchGuides: readonly TravelGuide[] = [
         answer:
           "Sampul adalah ilustrasi. Gunakan foto dan kode di katalog resmi untuk mengenali detail produk.",
       },
+      {
+        question: "Apa yang paling berguna dibandingkan saat memilih antara anello dan Legato Largo?",
+        answer:
+          "Fokus pada kode model yang kamu incar, bukan sekadar nama merek. Bandingkan bentuk bukaan, letak kantong, dan cara membawa tas untuk kebutuhan harianmu.",
+      },
     ],
     keywords: ["anello dan Legato Largo apakah sama", "perbedaan merek tas Jepang"],
     sources: [
@@ -120,6 +125,11 @@ export const searchGuides: readonly TravelGuide[] = [
         answer:
           "Kirim kode tas, dimensi laptop bersama sleeve, serta permintaan untuk mengecek bagian dalam sebelum membeli.",
       },
+      {
+        question: "Bagaimana cara mengukur apakah laptop 15 inci masuk ke ransel anello?",
+        answer:
+          "Ukur laptop setelah dimasukkan ke sleeve, lalu bandingkan dengan ukuran bagian dalam kompartemen ransel. Kalau katalog hanya mencantumkan ukuran luar, minta toko mengukur bagian dalam atau mencoba benda berukuran setara.",
+      },
     ],
     keywords: ["ukuran ransel anello", "tas laptop 15 inci"],
     sources: [
@@ -195,6 +205,11 @@ export const searchGuides: readonly TravelGuide[] = [
         question: "Bagaimana jika stok daring tersedia?",
         answer:
           "Minta shopper mengecek toko tujuan. Status katalog daring saja belum memastikan varian tersedia di rak toko.",
+      },
+      {
+        question: "Informasi apa saja yang sebaiknya dikirim saat titip beli tas Jepang?",
+        answer:
+          "Kirim tautan katalog, kode model, warna, jumlah, dan batas harga yang jelas. Sertakan juga arahan pengganti, misalnya apakah boleh ganti warna atau menunggu, agar shopper tahu kapan harus bertanya.",
       },
     ],
     keywords: ["kode tas Jepang", "jastip anello"],
@@ -273,6 +288,11 @@ export const searchGuides: readonly TravelGuide[] = [
         answer:
           "Keduanya berada di kawasan Umekoji. Memisahkannya memberi keluarga alasan untuk kembali tanpa memadatkan satu hari.",
       },
+      {
+        question: "Berapa banyak kegiatan utama yang sebaiknya dijadwalkan setiap hari?",
+        answer:
+          "Jadwalkan satu kegiatan utama per hari agar anak tidak kelelahan. Sisipkan waktu istirahat dan simpan hari fleksibel untuk mengganti kegiatan yang tertunda atau bermain lagi.",
+      },
     ],
     keywords: ["itinerary Jepang 7 hari dengan anak", "liburan keluarga Kansai"],
     sources: [
@@ -345,6 +365,11 @@ export const searchGuides: readonly TravelGuide[] = [
         answer:
           "Bila kegiatan terbagi dalam dua blok beberapa malam dan penghematan perjalanan melebihi waktu check-out, membawa koper, dan check-in lagi.",
       },
+      {
+        question: "Bagaimana cara membandingkan waktu tempuh dari dua hotel?",
+        answer:
+          "Jumlahkan waktu dari pintu hotel ke tujuan pertama, lalu jumlahkan perjalanan pulang tiap hari. Lokasi stasiun yang dipakai juga perlu dihitung karena bisa mengubah hasilnya.",
+      },
     ],
     keywords: ["menginap Kyoto atau Osaka", "hotel itinerary Jepang"],
     sources: [
@@ -412,6 +437,11 @@ export const searchGuides: readonly TravelGuide[] = [
         question: "Bagaimana jika museum pilihan tutup?",
         answer:
           "Cek kalender museum lain di kawasan Ueno. Jika pilihannya juga tutup, tukar seluruh hari Ueno dengan hari lain.",
+      },
+      {
+        question: "Museum apa yang bisa dipilih di Ueno saat hujan?",
+        answer:
+          "Untuk yang menyukai fosil dan sains ada National Museum of Nature and Science, sedangkan yang menyukai lukisan dan patung bisa memilih National Museum of Western Art. Pilih satu sesuai minat agar hari tidak terburu-buru.",
       },
     ],
     keywords: ["Tokyo saat hujan", "museum Ueno"],
@@ -485,6 +515,11 @@ export const searchGuides: readonly TravelGuide[] = [
         answer:
           "Ganti foto pintu masuk, kartu alamat hotel, dan kesepakatan titik temu. Simpan detail penginapan aktif di urutan pertama.",
       },
+      {
+        question: "Latihan apa yang perlu dicoba orang tua sebelum berangkat umrah?",
+        answer:
+          "Minta mereka mengirim pesan dengan Wi-Fi dimatikan dan membuka foto kartu hotel dari galeri. Ulangi sampai keduanya bisa dilakukan tanpa didikte, lalu pindahkan detail penting ke album favorit.",
+      },
     ],
     keywords: ["internet umrah orang tua", "titik temu jemaah"],
     sources: [
@@ -557,6 +592,11 @@ export const searchGuides: readonly TravelGuide[] = [
         answer:
           "Tangkapan layar hanya menunjukkan potongan yang difoto. Simpan satu gambar kawasan luas dan satu gambar dekat pintu hotel.",
       },
+      {
+        question: "Kapan sebaiknya peta offline Makkah dan Madinah diunduh?",
+        answer:
+          "Unduh selagi masih tersambung Wi-Fi hotel, setelah mencari alamat penginapan dan titik turun bus. Uji peta dalam mode pesawat sebelum berpindah kota agar tahu bagian mana yang masih terlihat.",
+      },
     ],
     keywords: ["peta offline Makkah", "peta Madinah umrah"],
     sources: [
@@ -625,6 +665,11 @@ export const searchGuides: readonly TravelGuide[] = [
         answer:
           "Pada perangkat dual SIM yang kompatibel, jalur utama dapat tetap aktif. Cek tarif roaming suara dan SMS dari operator Indonesia.",
       },
+      {
+        question: "Bagaimana cara mengetahui eSIM Saudi mendukung panggilan atau SMS?",
+        answer:
+          "Baca bagian layanan pada paket dan cari keterangan data-only, voice, serta SMS. Kalau rinciannya belum jelas, tanyakan penyedia sebelum membeli.",
+      },
     ],
     keywords: ["eSIM Arab Saudi nomor lokal", "internet Arab Saudi"],
     sources: [
@@ -692,6 +737,11 @@ export const searchGuides: readonly TravelGuide[] = [
         question: "Bagaimana jika HP lama sudah rusak?",
         answer:
           "Hubungi penyedia lewat akun pemesanan dari perangkat lain. Tanyakan prosedur penggantian profil dan apakah paket masih memenuhi syarat.",
+      },
+      {
+        question: "Apa yang sebaiknya dilakukan sebelum menghapus eSIM dari HP lama?",
+        answer:
+          "Tunggu sampai penyedia memberi instruksi dan pastikan kamu masih bisa membuka akun pembelian. Simpan kode aktivasi secara pribadi sebelum memindahkan eSIM ke HP baru.",
       },
     ],
     keywords: ["pindah eSIM travel", "ganti HP sebelum liburan"],
