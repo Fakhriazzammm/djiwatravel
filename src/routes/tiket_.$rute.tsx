@@ -199,8 +199,7 @@ function FlightRoutePage() {
       {latestCheck && (
         <p className="mt-2 px-1 text-[11px] leading-relaxed text-muted-foreground">
           Tarif indikatif dari penyedia data penerbangan. Cek harga dan kursi terbaru sebelum
-          memesan.{" "}
-          {hasMultipleChecks ? "Data terakhir diambil" : "Data diambil"}{" "}
+          memesan. {hasMultipleChecks ? "Data terakhir diambil" : "Data diambil"}{" "}
           <time dateTime={latestCheck}>{checkedLabel(latestCheck)} WIB</time>.
         </p>
       )}

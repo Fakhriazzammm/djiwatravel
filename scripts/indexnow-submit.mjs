@@ -88,7 +88,11 @@ async function main() {
   const total = Math.ceil(urls.length / MAX_URLS_PER_BATCH);
   let failures = 0;
   for (let i = 0; i < urls.length; i += MAX_URLS_PER_BATCH) {
-    const ok = await submitBatch(i / MAX_URLS_PER_BATCH + 1, total, urls.slice(i, i + MAX_URLS_PER_BATCH));
+    const ok = await submitBatch(
+      i / MAX_URLS_PER_BATCH + 1,
+      total,
+      urls.slice(i, i + MAX_URLS_PER_BATCH),
+    );
     if (!ok) failures += 1;
   }
   if (failures > 0) {
