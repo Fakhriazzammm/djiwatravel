@@ -77,7 +77,7 @@ export function buildDestinationFacts(name: string, all: ViewPackage[]): Destina
     {
       question: "Metode pembayaran apa yang tersedia?",
       answer:
-        "Checkout menampilkan opsi pembayaran dalam Rupiah, termasuk QRIS dan virtual account.",
+        "Checkout Djiwa Travel menerima pembayaran dalam Rupiah (IDR) melalui QRIS atau saldo Djiwa Pay (untuk member yang sudah masuk).",
     },
   ];
   return { name, count: packages.length, cheapest, minDays, maxDays, maxGb, answer, faqs };
@@ -123,7 +123,7 @@ export const HOME_FAQS: FaqItem[] = [
   {
     question: "Metode pembayaran apa yang tersedia?",
     answer:
-      "Checkout Djiwa Travel menerima pembayaran dalam Rupiah (IDR) melalui QRIS dan virtual account.",
+      "Checkout Djiwa Travel menerima pembayaran dalam Rupiah (IDR) melalui QRIS atau saldo Djiwa Pay (untuk member yang sudah masuk).",
   },
   {
     question: "Apa itu eSIM dan apa bedanya dengan SIM biasa?",
@@ -228,7 +228,7 @@ export function buildLlmsTxt({ destinations, guides, flightsEnabled }: LlmsInput
     "",
     "## Fakta ringkas",
     "- Djiwa Travel adalah layanan eSIM internasional untuk traveler Indonesia.",
-    "- Pembayaran dilakukan dalam Rupiah (IDR) melalui QRIS dan virtual account.",
+    "- Pembayaran dilakukan dalam Rupiah (IDR) melalui QRIS atau saldo Djiwa Pay (untuk member yang sudah masuk).",
     "- eSIM dikirim digital setelah pembayaran dikonfirmasi, tanpa kartu fisik.",
     "- Tersedia eSIM untuk puluhan negara serta paket regional Asia, Eropa, dan Global.",
     "- Bahasa layanan adalah Bahasa Indonesia dan mata uang transaksi adalah IDR (Rupiah).",

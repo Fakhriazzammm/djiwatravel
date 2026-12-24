@@ -143,7 +143,8 @@ describe("GEO builders", () => {
       guides: [{ slug: "g", title: "Panduan", description: "d" }],
     });
     expect(t).toContain("## Fakta ringkas");
-    expect(t).toContain("virtual account");
+    expect(t).toContain("Djiwa Pay");
+    expect(t).toContain("QRIS");
     // White-label rule: the payment processor must never leak into llms.txt.
     expect(t.toLowerCase()).not.toContain("mayar");
   });
