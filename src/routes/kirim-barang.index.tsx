@@ -1,10 +1,13 @@
 import {
   JAPAN_SHIPPING,
+  JAPAN_SHIPPING_FAQS,
   japanParcelRate,
   japanServiceJsonLd,
   japanServiceMetadata,
 } from "@/lib/japan-services-seo";
 import { jsonLdScript } from "@/lib/seo";
+import { faqPageJsonLd } from "@/lib/geo";
+import { GeoAnswer } from "@/components/geo-answer";
 import { canonicalSearchPage } from "@/lib/public-search-pages";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
@@ -55,6 +58,7 @@ export const Route = createFileRoute("/kirim-barang/")({
     meta: japanServiceMetadata(JAPAN_SHIPPING),
     scripts: [
       jsonLdScript(japanServiceJsonLd(JAPAN_SHIPPING, loaderData && japanParcelRate(loaderData))),
+      jsonLdScript({ "@context": "https://schema.org", ...faqPageJsonLd(JAPAN_SHIPPING_FAQS) }),
     ],
   }),
   component: ShippingHome,
@@ -240,6 +244,8 @@ function ShippingHome() {
           </p>
         )}
       </div>
+
+      <GeoAnswer heading="Pertanyaan umum Kirim Barang" faqs={JAPAN_SHIPPING_FAQS} />
     </Page>
   );
 }

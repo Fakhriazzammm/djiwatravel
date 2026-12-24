@@ -4,6 +4,7 @@ import {
   type ShopperBrandId,
   type ShopperConfig,
 } from "./personal-shopper";
+import type { FaqItem } from "./geo";
 import { SEO_BASE_URL } from "./seo";
 import type { PublicShippingConfig } from "./shipping";
 
@@ -71,6 +72,10 @@ export function japanServiceJsonLd(
     name: service.name,
     description: service.description,
     url,
+    speakable: {
+      "@type": "SpeakableSpecification",
+      cssSelector: ["h1", "[data-speakable]"],
+    },
     provider: { "@type": "Organization", name: "Djiwa Travel", url: SEO_BASE_URL },
     ...(rate
       ? {
@@ -93,6 +98,44 @@ export function japanServiceJsonLd(
       : {}),
   };
 }
+
+/** Visible FAQ facts for the Kirim Barang page; the same list feeds the FAQPage JSON-LD. */
+export const JAPAN_SHIPPING_FAQS: FaqItem[] = [
+  {
+    question: "Berapa tarif kirim barang ke Jepang?",
+    answer:
+      "Tarif dihitung per kilogram dari berat timbang di drop point, dengan berat minimum per paket dan pembulatan berat ke atas sesuai ketentuan. Tarif per kilogram, minimum, dan cara pembulatan tampil di halaman Kirim Barang sebelum kamu memesan.",
+  },
+  {
+    question: "Bagaimana cara mengirim barang ke Jepang?",
+    answer:
+      "Ajukan pengiriman dan isi data penerima serta barang, lalu antar paket ke drop point Djiwa Travel di Tasikmalaya. Barang ditimbang, kamu membayar sesuai berat yang ditagihkan, lalu pengiriman diproses dan bisa kamu lacak dari halaman pengiriman.",
+  },
+  {
+    question: "Siapa yang menangani bea cukai?",
+    answer:
+      "Saat mengajukan pengiriman, kamu mengisi nilai barang untuk deklarasi bea cukai. Pemeriksaan serta ketentuan bea masuk dan pajak ditangani oleh petugas bea cukai di negara tujuan sesuai aturan yang berlaku.",
+  },
+];
+
+/** Visible FAQ facts for the Titip Belanja page; the same list feeds the FAQPage JSON-LD. */
+export const JAPAN_SHOPPING_FAQS: FaqItem[] = [
+  {
+    question: "Berapa biaya titip belanja dari Jepang?",
+    answer:
+      "Biaya jasa titip dihitung dari persentase subtotal barang, ditambah ongkir flat ke Indonesia per pesanan: satu tarif untuk Pulau Jawa dan tarif berbeda untuk luar Jawa. Jasa titip dan ongkir yang berlaku tampil di halaman ini, dan rincian akhirnya dihitung di keranjang.",
+  },
+  {
+    question: "Bagaimana cara titip belanja dari Jepang?",
+    answer:
+      "Pilih barang di katalog atau ajukan barang lewat link atau foto, lalu bayar di aplikasi. Tim berbelanja langsung di Jepang dan memeriksa barangnya, lalu barang dikirim ke Indonesia dengan nomor resi dan sampai di alamatmu.",
+  },
+  {
+    question: "Siapa yang menangani bea cukai?",
+    answer:
+      "Jenis dan nilai barang harus sesuai ketentuan bea cukai; barang yang dilarang bea cukai tidak bisa dititip. Pemeriksaan serta bea masuk dan pajak yang mungkin timbul ditangani petugas bea cukai sesuai aturan yang berlaku di Jepang dan Indonesia.",
+  },
+];
 
 export function japanServiceMetadata(service: { path: string; name: string; description: string }) {
   const title = `${service.name} | Djiwa Travel`;

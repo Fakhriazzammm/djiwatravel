@@ -20,14 +20,20 @@ export function GeoAnswer({
       <h2 id="geo-answer-heading" className="text-lg font-bold">
         {heading}
       </h2>
-      {answer ? <p className="text-sm leading-relaxed text-muted-foreground">{answer}</p> : null}
+      {answer ? (
+        <p data-speakable className="text-sm leading-relaxed text-muted-foreground">
+          {answer}
+        </p>
+      ) : null}
       <div className="divide-y divide-border rounded-2xl border border-border/70 bg-surface">
         {faqs.map((faq) => (
           <details key={faq.question} className="group px-4 py-3">
             <summary className="cursor-pointer list-none text-sm font-semibold">
               {faq.question}
             </summary>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{faq.answer}</p>
+            <p data-speakable className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              {faq.answer}
+            </p>
           </details>
         ))}
       </div>

@@ -3,7 +3,7 @@ import { useChatUnread } from "@/hooks/use-chat-unread";
 import { ShopperAbout } from "./shopper-about";
 import { CommunityCta } from "./community-cta";
 import { ShopperDiscovery } from "./shopper-discovery";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
@@ -76,12 +76,15 @@ export function ShopperHome({
   cartRequested = false,
   onCartHandled,
   initialBrand,
+  faqSection,
 }: {
   data: ShopperHomeData;
   /** A brand page (`/titip-belanja/uniqlo`) opens with that brand already chosen. */
   initialBrand?: ShopperBrandId;
   cartRequested?: boolean;
   onCartHandled?: () => void;
+  /** Optional visible FAQ block rendered at the end of the page (kept inside `Page`). */
+  faqSection?: ReactNode;
 }) {
   const reduce = Boolean(useReducedMotion());
   const config = data.config;
@@ -636,6 +639,8 @@ export function ShopperHome({
           </div>
         </div>
       )}
+
+      {faqSection}
 
       <div aria-hidden="true" className="h-[calc(3rem+env(safe-area-inset-bottom))]" />
       <ShopperNav active={sheet === "cart" ? "cart" : "shop"} onCart={openCart} />

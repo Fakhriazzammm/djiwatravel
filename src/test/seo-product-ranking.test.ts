@@ -126,6 +126,21 @@ describe("public product SEO contract", () => {
     }
   });
 
+  it("ships a visible FAQ plus FAQPage on the Japan service pages with speakable on the Service schema", () => {
+    const services = read("lib/japan-services-seo.ts");
+    // Speakable is added to the existing Service schema, so both service pages match [data-speakable].
+    expect(services).toContain('"@type": "Service"');
+    expect(services).toContain("speakable");
+    expect(services).toContain('cssSelector: ["h1", "[data-speakable]"]');
+    for (const file of ["routes/kirim-barang.index.tsx", "routes/titip-belanja.index.tsx"]) {
+      const route = read(file);
+      expect(route, file).toContain("faqPageJsonLd");
+      // The FAQPage facts must also be visible as rendered text, not JSON-LD only.
+      expect(route, file).toContain("GeoAnswer");
+      expect(route, file).toContain("faqs=");
+    }
+  });
+
   it("keeps every published travel guide uniquely addressable and linked from the sitemap", () => {
     const guides = read("lib/travel-guides.ts");
     const sitemap = read("routes/sitemap[.]xml.ts");
