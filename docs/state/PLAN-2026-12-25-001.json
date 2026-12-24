@@ -1,0 +1,73 @@
+{
+  "plan_id": "PLAN-2026-12-25-001",
+  "repo": "Fakhriazzammm/djiwatravel",
+  "branch": "feat/traffic-seo-geo-wave",
+  "base_main_sha": "5ce7986",
+  "updated_at": "2026-12-25T07:00+08:00",
+  "trigger": "user: analisis traffic -> tingkatkan SEO/GEO -> buat artikel bila perlu",
+  "traffic_analysis": {
+    "source": "read-only Postgres djiwatravel via VPS (site_events, traffic_bot_hits, pwa_events, home_esim_events, customer_orders)",
+    "window": "30 days",
+    "human_sessions_per_day": "24-36 (mobile 82%)",
+    "sources": "direct 157 sesi, Instagram ~48, Threads 14, Facebook 11, LinkedIn 5, Google 15, Bing 3",
+    "top_pages": [
+      "/ 344",
+      "/destination/jp 116",
+      "/esim/finder 80",
+      "/titip-belanja 51",
+      "/explore 29"
+    ],
+    "bots": {
+      "GPTBot": 7988,
+      "Apple": 7090,
+      "SERankingBacklinksBot": 6168,
+      "SemrushBot": 1523,
+      "Google": 1493,
+      "ClaudeBot": 120,
+      "MetaAI": 103,
+      "Bytespider": 124,
+      "ai_answer_total": 7
+    },
+    "bot_hot_paths": [
+      "/tiket 48",
+      "/titip-belanja 3",
+      "/kirim-barang 2"
+    ],
+    "funnel": {
+      "clicks": 396,
+      "checkout_start": 5,
+      "order_start": 3,
+      "customer_orders_90d": 12
+    },
+    "diagnosis": "top-of-funnel (search+AI) hampir nol; traffic digerakkan sosial; halaman ber-traffic tidak menautkan panduan"
+  },
+  "tasks": {
+    "T19": {
+      "status": "done",
+      "report": "docs/reports/PLAN-2026-12-25-001-T19.md",
+      "note": "komponen GuideLinks + blok panduan di /destination/$code (dari data relatedDestinations), /esim/finder, /titip-belanja, /kirim-barang, /tiket"
+    },
+    "T20": {
+      "status": "done",
+      "report": "docs/reports/PLAN-2026-12-25-001-T20.md",
+      "note": "10 artikel Jepang-demand (batch 2026-12-25) + 10 gambar hero Higgsfield"
+    }
+  },
+  "tests": {
+    "command": "bun run test",
+    "result": "320 passed | 0 failed | 6 skipped (326 files); 2362 passed / 0 failed (2500 tests)"
+  },
+  "images": {
+    "tool": "higgsfield gpt_image_2_6 3:2 -> 1200x800 JPEG",
+    "count": 10
+  },
+  "browser_internal_links": {
+    "jp": 48,
+    "sg": 15,
+    "asia": 23,
+    "my": 6,
+    "sa": 5,
+    "th": 4,
+    "kr": 4
+  }
+}
