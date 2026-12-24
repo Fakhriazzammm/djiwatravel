@@ -1,0 +1,107 @@
+{
+  "plan_id": "PLAN-2026-12-24-001",
+  "repo": "Fakhriazzammm/djiwatravel",
+  "branch": "feat/seo-geo-2026-12",
+  "base_main_sha": "a825cde",
+  "deploy_target": "djiwatravel (43.173.37.168) push main -> djiwa-autodeploy",
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "14 artikel legacy: summary+faqs+keywords+relatedLinks",
+      "size": "medium",
+      "status": "in_progress",
+      "depends_on": [],
+      "spec": "docs/tasks/PLAN-2026-12-24-001/T1.md"
+    },
+    {
+      "id": "T2",
+      "title": "10 artikel baru batch 2026-12-24 + registrasi",
+      "size": "large",
+      "status": "todo",
+      "depends_on": [
+        "T1"
+      ],
+      "spec": "docs/tasks/PLAN-2026-12-24-001/T2.md"
+    },
+    {
+      "id": "T3",
+      "title": "Tes: newest-window + batch baru + kelengkapan",
+      "size": "small",
+      "status": "todo",
+      "depends_on": [
+        "T2"
+      ],
+      "spec": "docs/tasks/PLAN-2026-12-24-001/T3.md"
+    },
+    {
+      "id": "T4",
+      "title": "Robots: bot AI baru + Content-Signal",
+      "size": "small",
+      "status": "todo",
+      "depends_on": [
+        "T3"
+      ],
+      "spec": "docs/tasks/PLAN-2026-12-24-001/T4.md"
+    },
+    {
+      "id": "T5",
+      "title": "llms.txt: blok Fakta ringkas + konsistensi pembayaran",
+      "size": "small",
+      "status": "todo",
+      "depends_on": [
+        "T4"
+      ],
+      "spec": "docs/tasks/PLAN-2026-12-24-001/T5.md"
+    },
+    {
+      "id": "T6",
+      "title": "Sitemap: lastmod template dari data nyata",
+      "size": "small",
+      "status": "todo",
+      "depends_on": [
+        "T5"
+      ],
+      "spec": "docs/tasks/PLAN-2026-12-24-001/T6.md"
+    },
+    {
+      "id": "T7",
+      "title": "Organization aman + Article isAccessibleForFree/about/@id",
+      "size": "small",
+      "status": "todo",
+      "depends_on": [
+        "T6"
+      ],
+      "spec": "docs/tasks/PLAN-2026-12-24-001/T7.md"
+    },
+    {
+      "id": "T8",
+      "title": "HowTo JSON-LD opt-in (wave 2)",
+      "size": "medium",
+      "status": "todo",
+      "depends_on": [
+        "T7"
+      ],
+      "spec": "docs/tasks/PLAN-2026-12-24-001/T8.md"
+    },
+    {
+      "id": "T9",
+      "title": "FAQ+speakable /explore & /esim/finder (wave 2)",
+      "size": "medium",
+      "status": "todo",
+      "depends_on": [
+        "T8"
+      ],
+      "spec": "docs/tasks/PLAN-2026-12-24-001/T9.md"
+    },
+    {
+      "id": "T10",
+      "title": "speakable+FAQ layanan kirim-barang & titip-belanja (wave 2)",
+      "size": "medium",
+      "status": "todo",
+      "depends_on": [
+        "T9"
+      ],
+      "spec": "docs/tasks/PLAN-2026-12-24-001/T10.md"
+    }
+  ]
+}

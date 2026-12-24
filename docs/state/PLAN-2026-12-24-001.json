@@ -1,0 +1,58 @@
+{
+  "plan_id": "PLAN-2026-12-24-001",
+  "repo": "Fakhriazzammm/djiwatravel",
+  "branch": "feat/seo-geo-2026-12",
+  "base_main_sha": "a825cde",
+  "updated_at": "2026-12-24T09:05+08:00",
+  "approvals": {
+    "scope": "approved 2026-12-24",
+    "images_higgsfield": "approved (10 hero, ~7.5 credit, Higgsfield)",
+    "push_to_main": "approved after tests pass"
+  },
+  "baseline_tests": {
+    "file": "docs/state/baseline-tests-PLAN-2026-12-24-001.txt",
+    "gate": "no NEW failing test files vs baseline"
+  },
+  "tasks": {
+    "T1": {
+      "status": "in_progress",
+      "spec": "docs/tasks/PLAN-2026-12-24-001/T1.md"
+    },
+    "T2": {
+      "status": "todo",
+      "spec": "docs/tasks/PLAN-2026-12-24-001/T2.md"
+    },
+    "T3": {
+      "status": "todo",
+      "spec": "docs/tasks/PLAN-2026-12-24-001/T3.md"
+    },
+    "T4": {
+      "status": "todo",
+      "spec": "docs/tasks/PLAN-2026-12-24-001/T4.md"
+    },
+    "T5": {
+      "status": "todo",
+      "spec": "docs/tasks/PLAN-2026-12-24-001/T5.md"
+    },
+    "T6": {
+      "status": "todo",
+      "spec": "docs/tasks/PLAN-2026-12-24-001/T6.md"
+    },
+    "T7": {
+      "status": "todo",
+      "spec": "docs/tasks/PLAN-2026-12-24-001/T7.md"
+    },
+    "T8": {
+      "status": "todo",
+      "spec": "docs/tasks/PLAN-2026-12-24-001/T8.md"
+    },
+    "T9": {
+      "status": "todo",
+      "spec": "docs/tasks/PLAN-2026-12-24-001/T9.md"
+    },
+    "T10": {
+      "status": "todo",
+      "spec": "docs/tasks/PLAN-2026-12-24-001/T10.md"
+    }
+  }
+}

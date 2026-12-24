@@ -1,0 +1,18 @@
+BASELINE — `bun run test` on feat/seo-geo-2026-12 @ a825cde (2026-12-24, coding box)
+Recorded before any change in PLAN-2026-12-24-001. Gate: no NEW failing test FILES vs this list.
+
+ Test Files  10 failed | 310 passed | 6 skipped (326)
+      Tests  12 failed | 2336 passed | 138 skipped (2486)
+   Duration  314.93s (transform 8.46s, setup 31.87s, import 55.51s, tests 72.47s, environment 109.78s)
+
+Failing files (pre-existing):
+- src/test/admin-p0-scope.test.ts
+- src/test/admin-ui-contract.test.ts
+- src/test/destination-page-slider.test.tsx
+- src/test/esim-home-integration.test.ts
+- src/test/esim-home-summary-card.test.tsx
+- src/test/home-esim-events.test.ts
+- src/test/mobile-compact-scale.test.ts
+- src/test/public-prices.test.ts
+- src/test/travel-services.test.ts
+- src/test/trip-overview-ui.test.tsx
