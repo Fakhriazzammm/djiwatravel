@@ -3,7 +3,7 @@
   "repo": "Fakhriazzammm/djiwatravel",
   "branch": "feat/seo-geo-2026-12",
   "base_main_sha": "a825cde",
-  "updated_at": "2026-12-24T10:50+08:00",
+  "updated_at": "2026-12-24T12:20+08:00",
   "approvals": {
     "scope": "approved 2026-12-24",
     "images_higgsfield": "approved (10 hero, ~7.5 credit, Higgsfield)",
@@ -62,6 +62,36 @@
       "status": "done",
       "report": "docs/reports/PLAN-2026-12-24-001-T11.md",
       "note": "koreksi fakta pembayaran: checkout baru = QRIS + saldo Djiwa Pay (va hanya nilai tersimpan/legacy)"
+    },
+    "T12": {
+      "status": "done",
+      "report": "docs/reports/PLAN-2026-12-24-001-T12.md",
+      "note": "Organization.contactPoint (WhatsApp dukungan asli), nama vendor data tiket dihapus dari teks publik, IndexNow key+submitter"
+    },
+    "T13": {
+      "status": "done",
+      "report": "docs/reports/PLAN-2026-12-24-001-T13.md",
+      "note": "10 dari 12 tes basi diperbarui di sisi tes; 2 needs_replan (#8 funnel admin, #9 px-5)"
+    },
+    "T14": {
+      "status": "done",
+      "report": "docs/reports/PLAN-2026-12-24-001-T14.md",
+      "note": "#9 diperbaiki di aplikasi (px-5→px-4 pada CTA sticky); #8 tes diarahkan ke fakta yang masih benar"
+    },
+    "T15": {
+      "status": "done",
+      "report": "docs/reports/PLAN-2026-12-24-001-T15.md",
+      "note": "tes travel-services yang jadi tautologi diperbaiki jadi pemetaan per-id"
+    },
+    "T16": {
+      "status": "done",
+      "report": "docs/reports/PLAN-2026-12-24-001-T16.md",
+      "note": "tes storage-error dibuat deterministik (ganti properti window.localStorage, bukan spy prototipe)"
+    },
+    "T17": {
+      "status": "done",
+      "report": "docs/reports/PLAN-2026-12-24-001-T17.md",
+      "note": "FLIGHT_PRICE_NOTE tidak lagi menyebut nama vendor data penerbangan"
     }
   },
   "images": {
@@ -71,8 +101,9 @@
     "note": "cara-bayar-esim-dengan-qris-dan-virtual-account and esim-turki-istanbul-kapadokia regenerated after visual review; imageAlt for the Turki guide corrected by T3"
   },
   "blocked_on_owner": [
-    "Organization.sameAs / contactPoint / address / foundingDate (no public social profiles or contact email in the repo)",
-    "entity-authority work off-site (Wikidata/LinkedIn/directories) is not code"
+    "Organization.sameAs: tidak ada profil sosial resmi yang bisa diverifikasi (X/IG/TikTok memblokir pengecekan); butuh URL resmi dari pemilik",
+    "Wikidata: belum ada item untuk Djiwa Travel (perlu akun + kelayakan notability)",
+    "MVP: panel funnel home_esim_events sudah tidak ada di admin (data tetap terekam) — pulihkan sebagai pekerjaan fitur bila diinginkan"
   ],
   "followups_not_done": [
     "IndexNow / Bing Webmaster submission for faster indexing",
@@ -81,8 +112,19 @@
   ],
   "notes": "T1b added extra (T1b) because 18 further guides had only 2 faqs; the corpus is now uniform (summary >=35 words, faqs >=3, keywords >=2).",
   "deployed": {
-    "sha": "143b0a0",
+    "sha": "4293cb6",
     "vps": "djiwatravel (43.173.37.168)",
-    "verified": "llms.txt + home FAQ pembayaran + 4 blok ld+json halaman baru"
+    "verified": "service aktif; /tiket 0 nama vendor; llms.txt+llms-full bersih; sitemap 1559/93; robots Content-Signal; Organization.contactPoint live"
+  },
+  "tests": {
+    "command": "bun run test",
+    "result": "320 passed | 0 failed | 6 skipped (326 files); 2360 passed, 0 failed, 138 skipped (2498 tests)",
+    "note": "suite kini hijau penuh (baseline sebelumnya 10 file gagal)"
+  },
+  "indexnow": {
+    "key": "563e94249f24d3cb8cc958a7927653f7",
+    "keyFile": "https://djiwatravel.com/563e94249f24d3cb8cc958a7927653f7.txt",
+    "submitted": "1559 URL, HTTP 200",
+    "note": "percobaan pertama 403 SiteVerificationNotCompleted, berhasil setelah verifikasi key file"
   }
 }
