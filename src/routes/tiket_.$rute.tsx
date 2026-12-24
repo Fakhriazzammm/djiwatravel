@@ -24,7 +24,7 @@ export const Route = createFileRoute("/tiket_/$rute")({
     const { route, fares } = loaderData;
     const url = flightRouteUrl(route);
     const name = `Tiket pesawat ${route.from} ke ${route.to}`;
-    const description = `Cek tanggal dan harga indikatif tiket pesawat ${route.from} (${route.origin}) ke ${route.to} (${route.destination}) dalam Rupiah. Tarif dari Aviasales.`;
+    const description = `Cek tanggal dan harga indikatif tiket pesawat ${route.from} (${route.origin}) ke ${route.to} (${route.destination}) dalam Rupiah. Tarif indikatif dari penyedia data penerbangan.`;
     return {
       meta: [
         { title: `${name} | Djiwa Travel` },
@@ -47,7 +47,7 @@ export const Route = createFileRoute("/tiket_/$rute")({
               jsonLdScript({
                 "@context": "https://schema.org",
                 "@type": "ItemList",
-                name: "Referensi tarif Aviasales",
+                name: "Referensi tarif penerbangan",
                 description: FLIGHT_PRICE_NOTE,
                 itemListElement: fares.map((fare, index) => ({
                   "@type": "ListItem",
@@ -198,7 +198,8 @@ function FlightRoutePage() {
 
       {latestCheck && (
         <p className="mt-2 px-1 text-[11px] leading-relaxed text-muted-foreground">
-          Tarif indikatif dari Aviasales. Cek harga dan kursi terbaru sebelum memesan.{" "}
+          Tarif indikatif dari penyedia data penerbangan. Cek harga dan kursi terbaru sebelum
+          memesan.{" "}
           {hasMultipleChecks ? "Data terakhir diambil" : "Data diambil"}{" "}
           <time dateTime={latestCheck}>{checkedLabel(latestCheck)} WIB</time>.
         </p>

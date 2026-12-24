@@ -84,7 +84,7 @@ export const Route = createFileRoute("/tiket")({
       {
         name: "description",
         content:
-          "Lihat referensi harga tiket pesawat dari Jakarta dalam Rupiah dan cek harga terbaru untuk tanggal perjalananmu di Aviasales.",
+          "Lihat referensi harga tiket pesawat dari Jakarta dalam Rupiah, dan cek harga terbaru untuk tanggal perjalananmu melalui penyedia data penerbangan.",
       },
       ...(!loaderData?.status.available ? [{ name: "robots", content: "noindex" }] : []),
     ],

@@ -224,7 +224,7 @@ export function buildLlmsTxt({ destinations, guides, flightsEnabled }: LlmsInput
   const lines = [
     "# Djiwa Travel",
     "",
-    "> Djiwa Travel menyediakan eSIM internasional, layanan kirim barang, dan titip belanja. Gunakan halaman produk untuk harga dan ketersediaan terbaru. Tarif pesawat adalah harga indikatif dari Aviasales.",
+    "> Djiwa Travel menyediakan eSIM internasional, layanan kirim barang, dan titip belanja. Gunakan halaman produk untuk harga dan ketersediaan terbaru. Tarif pesawat adalah harga indikatif dari penyedia data penerbangan.",
     "",
     "## Fakta ringkas",
     "- Djiwa Travel adalah layanan eSIM internasional untuk traveler Indonesia.",

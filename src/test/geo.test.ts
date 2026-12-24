@@ -8,6 +8,7 @@ import {
 } from "@/lib/geo";
 import { DEFAULT_GEO_CONFIG, parseGeoConfig } from "@/lib/geo-config";
 import { organizationJsonLd, productJsonLd } from "@/lib/seo";
+import { SUPPORT_WHATSAPP_URL } from "@/lib/support-contact";
 import type { ViewPackage } from "@/lib/package-view";
 
 const pkg = (over: Partial<ViewPackage>): ViewPackage => ({
@@ -147,6 +148,8 @@ describe("GEO builders", () => {
     expect(t).toContain("QRIS");
     // White-label rule: the payment processor must never leak into llms.txt.
     expect(t.toLowerCase()).not.toContain("mayar");
+    // White-label rule: the flight-data vendor must never leak into llms.txt either.
+    expect(t).not.toContain("Aviasales");
   });
 
   it("validates the admin config", () => {
@@ -181,6 +184,18 @@ describe("GEO builders", () => {
     });
     // Indonesian-only site: no /en locale or hreflang alternates are served.
     expect(org.knowsLanguage).toEqual(["id"]);
+    // The only verified public contact channel: the WhatsApp support line.
+    expect(org.contactPoint).toEqual([
+      {
+        "@type": "ContactPoint",
+        contactType: "customer support",
+        url: SUPPORT_WHATSAPP_URL,
+        availableLanguage: ["id"],
+        areaServed: "ID",
+      },
+    ]);
+    // No official social profile can be verified, so no sameAs is invented.
+    expect(org.sameAs).toBeUndefined();
   });
 
   it("builds a HowTo schema with one ordered step per input", () => {

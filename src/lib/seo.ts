@@ -1,3 +1,5 @@
+import { SUPPORT_WHATSAPP_URL } from "@/lib/support-contact";
+
 export const SEO_BASE_URL = "https://djiwatravel.com";
 
 export type JsonLd = Record<string, unknown>;
@@ -95,6 +97,17 @@ export function organizationJsonLd(): JsonLd {
     areaServed: "ID",
     // The site serves Indonesian pages only (no /en locale or hreflang alternates).
     knowsLanguage: ["id"],
+    // Only contact channel verified in the repo: the public WhatsApp support line.
+    // No sameAs (no official social profile we can confirm) and no address/foundingDate.
+    contactPoint: [
+      {
+        "@type": "ContactPoint",
+        contactType: "customer support",
+        url: SUPPORT_WHATSAPP_URL,
+        availableLanguage: ["id"],
+        areaServed: "ID",
+      },
+    ],
     knowsAbout: [
       "eSIM",
       "eSIM traveling",

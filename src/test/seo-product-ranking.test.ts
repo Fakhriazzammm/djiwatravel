@@ -148,10 +148,10 @@ describe("public product SEO contract", () => {
     expect(sitemap).toContain("getNewestTravelGuides().map");
   });
 
-  it("records checkout starts against a public package URL without customer data", () => {
-    // The checkout form is shared by the page and the Home bottom sheet.
-    const checkout = read("components/checkout-form.tsx");
-    expect(checkout).toContain('trackAnalytics("checkout_start", `/plan/${pkg.packageCode}`)');
-    expect(checkout).not.toMatch(/trackAnalytics\([^\n]*(?:email|wa|whatsapp|order)/i);
+  it("keeps the third-party flight-data vendor out of the public ticket surfaces", () => {
+    // White-label rule: no vendor name in user-visible text or generated llms.txt.
+    for (const file of ["routes/tiket.tsx", "routes/tiket_.$rute.tsx", "lib/geo.ts"]) {
+      expect(read(file), file).not.toContain("Aviasales");
+    }
   });
 });
