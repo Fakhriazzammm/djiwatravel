@@ -184,7 +184,11 @@ describe("GEO builders", () => {
     });
     // Indonesian-only site: no /en locale or hreflang alternates are served.
     expect(org.knowsLanguage).toEqual(["id"]);
-    // The only verified public contact channel: the WhatsApp support line.
+    // Owner-supplied official Instagram profile, and nothing invented beyond it.
+    expect(org.sameAs).toEqual(["https://www.instagram.com/djiwa.travel"]);
+    // Owner-supplied support email.
+    expect(org.email).toBe("support@mail.djiwatravel.com");
+    // Two verified public contact channels: the WhatsApp support line and support email.
     expect(org.contactPoint).toEqual([
       {
         "@type": "ContactPoint",
@@ -193,9 +197,18 @@ describe("GEO builders", () => {
         availableLanguage: ["id"],
         areaServed: "ID",
       },
+      {
+        "@type": "ContactPoint",
+        contactType: "customer support",
+        email: "support@mail.djiwatravel.com",
+        availableLanguage: ["id"],
+        areaServed: "ID",
+      },
     ]);
-    // No official social profile can be verified, so no sameAs is invented.
-    expect(org.sameAs).toBeUndefined();
+    const contactPoints = org.contactPoint as Array<Record<string, unknown>>;
+    expect(contactPoints).toHaveLength(2);
+    expect(contactPoints.some((cp) => cp.url === SUPPORT_WHATSAPP_URL)).toBe(true);
+    expect(contactPoints.some((cp) => cp.email === "support@mail.djiwatravel.com")).toBe(true);
   });
 
   it("builds a HowTo schema with one ordered step per input", () => {

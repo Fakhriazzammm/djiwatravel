@@ -97,13 +97,23 @@ export function organizationJsonLd(): JsonLd {
     areaServed: "ID",
     // The site serves Indonesian pages only (no /en locale or hreflang alternates).
     knowsLanguage: ["id"],
-    // Only contact channel verified in the repo: the public WhatsApp support line.
-    // No sameAs (no official social profile we can confirm) and no address/foundingDate.
+    // Official Instagram profile and support email supplied by the owner (2026-12-24).
+    sameAs: ["https://www.instagram.com/djiwa.travel"],
+    email: "support@mail.djiwatravel.com",
+    // Two verified public contact channels: the WhatsApp support line and support email.
+    // No address/foundingDate (no data for them).
     contactPoint: [
       {
         "@type": "ContactPoint",
         contactType: "customer support",
         url: SUPPORT_WHATSAPP_URL,
+        availableLanguage: ["id"],
+        areaServed: "ID",
+      },
+      {
+        "@type": "ContactPoint",
+        contactType: "customer support",
+        email: "support@mail.djiwatravel.com",
         availableLanguage: ["id"],
         areaServed: "ID",
       },
