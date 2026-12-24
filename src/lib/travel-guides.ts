@@ -483,7 +483,10 @@ export const travelGuides: readonly TravelGuide[] = [
       { code: "sg", label: "Paket eSIM Singapura" },
     ],
     relatedLinks: [
-      { guide: "kapan-memasang-dan-mengaktifkan-esim", label: "Kapan memasang dan mengaktifkan eSIM" },
+      {
+        guide: "kapan-memasang-dan-mengaktifkan-esim",
+        label: "Kapan memasang dan mengaktifkan eSIM",
+      },
       { guide: "cara-cek-hp-kompatibel-esim", label: "Cek HP kompatibel eSIM" },
       { to: "/catalog", label: "Lihat paket eSIM" },
     ],
@@ -524,7 +527,11 @@ export const travelGuides: readonly TravelGuide[] = [
           "Baca ketentuannya. Paket bertuliskan unlimited tetap bisa membatasi kecepatan atau penggunaan hotspot setelah batas tertentu.",
       },
     ],
-    keywords: ["pilih kuota internet traveling", "kebutuhan kuota esim", "hemat kuota saat traveling"],
+    keywords: [
+      "pilih kuota internet traveling",
+      "kebutuhan kuota esim",
+      "hemat kuota saat traveling",
+    ],
     paragraphs: [
       "Kuota yang terasa cukup bagi satu orang bisa cepat habis bagi orang lain. Membuka peta dan mengirim pesan tidak sama dengan menonton video, mengunggah banyak foto, melakukan panggilan video, atau membagikan hotspot ke perangkat lain. Karena pemakaian tiap aplikasi dan kualitas media berbeda-beda, hindari memakai angka kebutuhan orang lain sebagai patokan pasti.",
       "Mulailah dengan mengingat perjalanan terakhir yang durasi dan kebiasaan internetnya mirip. Periksa pemakaian data per aplikasi di pengaturan ponsel jika tersedia, lalu tentukan aplikasi mana yang akan memakai data seluler saat bepergian. Jika belum punya catatan perjalanan, ukur satu hari yang mewakili kebiasaanmu: catat angka awal, gunakan ponsel seperti biasa, lalu catat lagi setelah sehari dan hitung selisihnya. Di iPhone, statistik penggunaan dihitung sejak terakhir direset; lihat Pengaturan > Seluler dan pastikan jalur data yang dipilih sesuai. Nama menu pada ponsel lain bisa berbeda.",
@@ -566,7 +573,10 @@ export const travelGuides: readonly TravelGuide[] = [
       { code: "asia", label: "Paket eSIM Asia" },
     ],
     relatedLinks: [
-      { guide: "cara-memilih-esim-untuk-liburan-ke-jepang", label: "Cara memilih eSIM untuk liburan" },
+      {
+        guide: "cara-memilih-esim-untuk-liburan-ke-jepang",
+        label: "Cara memilih eSIM untuk liburan",
+      },
       { guide: "cara-cek-hp-kompatibel-esim", label: "Cek HP kompatibel eSIM" },
       { to: "/catalog", label: "Bandingkan paket data" },
     ],
@@ -727,7 +737,10 @@ export const travelGuides: readonly TravelGuide[] = [
       { code: "asia", label: "Paket eSIM Asia" },
     ],
     relatedLinks: [
-      { guide: "cara-memilih-esim-untuk-liburan-ke-jepang", label: "Cara memilih eSIM untuk liburan" },
+      {
+        guide: "cara-memilih-esim-untuk-liburan-ke-jepang",
+        label: "Cara memilih eSIM untuk liburan",
+      },
       { guide: "cara-memasang-esim-sebelum-berangkat", label: "Cara memasang eSIM" },
       { to: "/catalog", label: "Lihat paket eSIM" },
     ],

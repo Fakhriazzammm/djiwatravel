@@ -3,7 +3,7 @@
   "repo": "Fakhriazzammm/djiwatravel",
   "branch": "feat/seo-geo-2026-12",
   "base_main_sha": "a825cde",
-  "updated_at": "2026-12-24T09:05+08:00",
+  "updated_at": "2026-12-24T10:20+08:00",
   "approvals": {
     "scope": "approved 2026-12-24",
     "images_higgsfield": "approved (10 hero, ~7.5 credit, Higgsfield)",
@@ -15,44 +15,64 @@
   },
   "tasks": {
     "T1": {
-      "status": "in_progress",
-      "spec": "docs/tasks/PLAN-2026-12-24-001/T1.md"
+      "status": "done",
+      "report": "docs/reports/PLAN-2026-12-24-001-T1.md"
+    },
+    "T1b": {
+      "status": "done",
+      "report": "docs/reports/PLAN-2026-12-24-001-T1b.md"
     },
     "T2": {
-      "status": "todo",
-      "spec": "docs/tasks/PLAN-2026-12-24-001/T2.md"
+      "status": "done",
+      "report": "docs/reports/PLAN-2026-12-24-001-T2.md"
     },
     "T3": {
-      "status": "todo",
-      "spec": "docs/tasks/PLAN-2026-12-24-001/T3.md"
+      "status": "done",
+      "report": "docs/reports/PLAN-2026-12-24-001-T3.md"
     },
     "T4": {
-      "status": "todo",
-      "spec": "docs/tasks/PLAN-2026-12-24-001/T4.md"
+      "status": "done",
+      "report": "docs/reports/PLAN-2026-12-24-001-T4.md"
     },
     "T5": {
-      "status": "todo",
-      "spec": "docs/tasks/PLAN-2026-12-24-001/T5.md"
+      "status": "done",
+      "report": "docs/reports/PLAN-2026-12-24-001-T5.md"
     },
     "T6": {
-      "status": "todo",
-      "spec": "docs/tasks/PLAN-2026-12-24-001/T6.md"
+      "status": "done",
+      "report": "docs/reports/PLAN-2026-12-24-001-T6.md"
     },
     "T7": {
-      "status": "todo",
-      "spec": "docs/tasks/PLAN-2026-12-24-001/T7.md"
+      "status": "done",
+      "report": "docs/reports/PLAN-2026-12-24-001-T7.md"
     },
     "T8": {
-      "status": "todo",
-      "spec": "docs/tasks/PLAN-2026-12-24-001/T8.md"
+      "status": "done",
+      "report": "docs/reports/PLAN-2026-12-24-001-T8.md"
     },
     "T9": {
-      "status": "todo",
-      "spec": "docs/tasks/PLAN-2026-12-24-001/T9.md"
+      "status": "done",
+      "report": "docs/reports/PLAN-2026-12-24-001-T9.md"
     },
     "T10": {
-      "status": "todo",
-      "spec": "docs/tasks/PLAN-2026-12-24-001/T10.md"
+      "status": "done",
+      "report": "docs/reports/PLAN-2026-12-24-001-T10.md"
     }
-  }
+  },
+  "images": {
+    "tool": "higgsfield gpt_image_2_6 (3:2, converted to 1200x800 JPEG)",
+    "count": 10,
+    "regenerated": 2,
+    "note": "cara-bayar-esim-dengan-qris-dan-virtual-account and esim-turki-istanbul-kapadokia regenerated after visual review; imageAlt for the Turki guide corrected by T3"
+  },
+  "blocked_on_owner": [
+    "Organization.sameAs / contactPoint / address / foundingDate (no public social profiles or contact email in the repo)",
+    "entity-authority work off-site (Wikidata/LinkedIn/directories) is not code"
+  ],
+  "followups_not_done": [
+    "IndexNow / Bing Webmaster submission for faster indexing",
+    "brand pages /titip-belanja/<brand> could get their own catalog FAQ",
+    "Google Search Console + Bing sitemap re-submission and a GEO citation benchmark across ChatGPT/Gemini/Claude/Perplexity"
+  ],
+  "notes": "T1b added extra (T1b) because 18 further guides had only 2 faqs; the corpus is now uniform (summary >=35 words, faqs >=3, keywords >=2)."
 }

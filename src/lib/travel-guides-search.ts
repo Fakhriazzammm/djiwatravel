@@ -45,7 +45,8 @@ export const searchGuides: readonly TravelGuide[] = [
           "Sampul adalah ilustrasi. Gunakan foto dan kode di katalog resmi untuk mengenali detail produk.",
       },
       {
-        question: "Apa yang paling berguna dibandingkan saat memilih antara anello dan Legato Largo?",
+        question:
+          "Apa yang paling berguna dibandingkan saat memilih antara anello dan Legato Largo?",
         answer:
           "Fokus pada kode model yang kamu incar, bukan sekadar nama merek. Bandingkan bentuk bukaan, letak kantong, dan cara membawa tas untuk kebutuhan harianmu.",
       },

@@ -42,9 +42,7 @@ function ShopperPage() {
       data={data}
       cartRequested={Boolean(cart)}
       onCartHandled={onCartHandled}
-      faqSection={
-        <GeoAnswer heading="Pertanyaan umum Titip Belanja" faqs={JAPAN_SHOPPING_FAQS} />
-      }
+      faqSection={<GeoAnswer heading="Pertanyaan umum Titip Belanja" faqs={JAPAN_SHOPPING_FAQS} />}
     />
   );
 }

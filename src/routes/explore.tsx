@@ -63,12 +63,14 @@ export const Route = createFileRoute("/explore")({
       { title: "Jelajahi Destinasi & Layanan Perjalanan | Djiwa Travel" },
       {
         name: "description",
-        content: "Pilih eSIM per negara, tiket pesawat, titip belanja, dan kirim barang dari Djiwa Travel untuk traveler Indonesia.",
+        content:
+          "Pilih eSIM per negara, tiket pesawat, titip belanja, dan kirim barang dari Djiwa Travel untuk traveler Indonesia.",
       },
       { property: "og:title", content: "Jelajahi Destinasi & Layanan Perjalanan | Djiwa Travel" },
       {
         property: "og:description",
-        content: "Pilih eSIM per negara, tiket pesawat, titip belanja, dan kirim barang dari Djiwa Travel untuk traveler Indonesia.",
+        content:
+          "Pilih eSIM per negara, tiket pesawat, titip belanja, dan kirim barang dari Djiwa Travel untuk traveler Indonesia.",
       },
       { property: "og:url", content: "https://djiwatravel.com/explore" },
     ],

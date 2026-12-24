@@ -390,8 +390,14 @@ export const growthGuides: readonly TravelGuide[] = [
       { code: "asia", label: "Lihat paket eSIM Asia" },
     ],
     relatedLinks: [
-      { guide: "kapan-memasang-dan-mengaktifkan-esim", label: "Kapan memasang dan mengaktifkan eSIM" },
-      { guide: "esim-tidak-ada-sinyal-cara-mengatasi", label: "eSIM tidak ada sinyal, cara mengatasi" },
+      {
+        guide: "kapan-memasang-dan-mengaktifkan-esim",
+        label: "Kapan memasang dan mengaktifkan eSIM",
+      },
+      {
+        guide: "esim-tidak-ada-sinyal-cara-mengatasi",
+        label: "eSIM tidak ada sinyal, cara mengatasi",
+      },
       { to: "/catalog", label: "Buka katalog eSIM" },
     ],
   },
@@ -406,7 +412,8 @@ export const growthGuides: readonly TravelGuide[] = [
     updatedAt: DATE,
     readTime: "5 menit baca",
     image: "/assets/guides/esim-turki-istanbul-kapadokia.jpg",
-    imageAlt: "Traveler berdiri di teras batu menghadap lembah berbatu khas Kapadokia sambil memegang ponsel dengan eSIM Turki",
+    imageAlt:
+      "Traveler berdiri di teras batu menghadap lembah berbatu khas Kapadokia sambil memegang ponsel dengan eSIM Turki",
     summary:
       "Ponsel dari luar negeri umumnya bisa dipakai di Turki hingga 120 hari tanpa registrasi IMEI. Setelah jendela itu lewat, IMEI perlu didaftarkan lewat sistem resmi agar tetap tersambung. Paket data untuk turis tidak memperpanjang batas waktu tersebut. Cakupan jaringan kuat di Istanbul dan merata di kota besar Anatolia.",
     paragraphs: [
@@ -763,7 +770,10 @@ export const growthGuides: readonly TravelGuide[] = [
       { code: "jp", label: "Lihat paket eSIM Jepang" },
     ],
     relatedLinks: [
-      { guide: "esim-traveling-cara-kerja-harga-cara-beli", label: "Cara kerja dan cara beli eSIM" },
+      {
+        guide: "esim-traveling-cara-kerja-harga-cara-beli",
+        label: "Cara kerja dan cara beli eSIM",
+      },
       { to: "/catalog", label: "Buka katalog eSIM" },
     ],
   },
@@ -840,7 +850,10 @@ export const growthGuides: readonly TravelGuide[] = [
       "sinyal esim jepang",
     ],
     sources: [
-      { label: "NTT Docomo: situs resmi (bahasa Inggris)", url: "https://www.docomo.ne.jp/english/" },
+      {
+        label: "NTT Docomo: situs resmi (bahasa Inggris)",
+        url: "https://www.docomo.ne.jp/english/",
+      },
       { label: "SoftBank: situs resmi (bahasa Inggris)", url: "https://www.softbank.jp/en/" },
       { label: "KDDI au: situs resmi (bahasa Inggris)", url: "https://www.au.com/english/" },
     ],
@@ -850,7 +863,10 @@ export const growthGuides: readonly TravelGuide[] = [
         guide: "cara-memilih-esim-untuk-liburan-ke-jepang",
         label: "Cara memilih eSIM untuk liburan ke Jepang",
       },
-      { guide: "esim-tidak-ada-sinyal-cara-mengatasi", label: "eSIM tidak ada sinyal, cara mengatasi" },
+      {
+        guide: "esim-tidak-ada-sinyal-cara-mengatasi",
+        label: "eSIM tidak ada sinyal, cara mengatasi",
+      },
     ],
   },
   {

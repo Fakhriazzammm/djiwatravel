@@ -123,9 +123,7 @@ describe("travel guide SEO registry", () => {
     const newer = travelGuides.filter(
       (g) => Date.parse(g.publishedAt) > Date.parse("2026-11-27"),
     ).length;
-    const newest = getNewestTravelGuides(
-      newer + 10 + itineraryGuides.length + gscGuides.length,
-    );
+    const newest = getNewestTravelGuides(newer + 10 + itineraryGuides.length + gscGuides.length);
     for (const guide of guides) expect(newest).toContain(guide);
     for (const guide of guides) {
       expect(guide.faqs?.length).toBeGreaterThanOrEqual(2);

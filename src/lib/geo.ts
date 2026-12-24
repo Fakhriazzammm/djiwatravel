@@ -76,7 +76,8 @@ export function buildDestinationFacts(name: string, all: ViewPackage[]): Destina
     },
     {
       question: "Metode pembayaran apa yang tersedia?",
-      answer: "Checkout menampilkan opsi pembayaran dalam Rupiah, termasuk QRIS dan virtual account.",
+      answer:
+        "Checkout menampilkan opsi pembayaran dalam Rupiah, termasuk QRIS dan virtual account.",
     },
   ];
   return { name, count: packages.length, cheapest, minDays, maxDays, maxGb, answer, faqs };

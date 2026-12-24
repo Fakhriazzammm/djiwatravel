@@ -53,9 +53,8 @@ export const Route = createFileRoute("/sitemap.xml")({
           ...(plans.status === "fulfilled" ? plans.value : []).map(({ package: plan }) =>
             urlEntry(`/plan/${encodeURIComponent(plan.packageCode)}`),
           ),
-          ...(templates.status === "fulfilled" ? templates.value : []).map(
-            ({ slug, updatedAt }) =>
-              urlEntry(`/template/${encodeURIComponent(slug)}`, updatedAt ?? undefined),
+          ...(templates.status === "fulfilled" ? templates.value : []).map(({ slug, updatedAt }) =>
+            urlEntry(`/template/${encodeURIComponent(slug)}`, updatedAt ?? undefined),
           ),
         ];
         const body = [
