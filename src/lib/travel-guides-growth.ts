@@ -403,7 +403,7 @@ export const growthGuides: readonly TravelGuide[] = [
     updatedAt: DATE,
     readTime: "5 menit baca",
     image: "/assets/guides/esim-turki-istanbul-kapadokia.jpg",
-    imageAlt: "Ilustrasi traveler menikmati balon di Kapadokia sambil memakai eSIM Turki",
+    imageAlt: "Traveler berdiri di teras batu menghadap lembah berbatu khas Kapadokia sambil memegang ponsel dengan eSIM Turki",
     summary:
       "Ponsel dari luar negeri umumnya bisa dipakai di Turki hingga 120 hari tanpa registrasi IMEI. Setelah jendela itu lewat, IMEI perlu didaftarkan lewat sistem resmi agar tetap tersambung. Paket data untuk turis tidak memperpanjang batas waktu tersebut. Cakupan jaringan kuat di Istanbul dan merata di kota besar Anatolia.",
     paragraphs: [

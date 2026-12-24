@@ -252,7 +252,7 @@ export const esimExplainerGuides: readonly TravelGuide[] = [
       "nomor Indonesia eSIM",
     ],
     summary:
-      "Memasang eSIM data tidak memindahkan nomor Indonesiamu. WhatsApp yang sudah terdaftar tetap berjalan lewat data eSIM. Untuk OTP via SMS, nomor utama harus bisa menerima pesan, atau pindahkan verifikasi ke aplikasi autentikator sebelum berangkat.",
+      "Memasang eSIM data tidak memindahkan nomor Indonesiamu. WhatsApp yang sudah terdaftar tetap berjalan lewat data eSIM. Untuk OTP via SMS, nomor utama harus bisa menerima pesan, atau pindahkan verifikasi ke aplikasi autentikator sebelum berangkat. Aktifkan SIM utama untuk panggilan dan pesan, matikan roaming datanya, lalu arahkan data seluler ke eSIM.",
     paragraphs: [
       "Kekhawatiran paling umum saat beralih ke eSIM data adalah nomor telepon. Jawabannya: eSIM wisata biasanya hanya menambah jalur data. Nomor Indonesiamu tetap ada di SIM utama dan bisa menerima SMS selama SIM itu tetap terpasang, aktif, dan mendapat sinyal, termasuk saat roaming.",
       "WhatsApp, Telegram, dan aplikasi pesan lain bekerja lewat internet. Selama akunmu sudah terdaftar, aplikasi tetap berfungsi lewat data eSIM tanpa harus menerima SMS baru. Masalah baru muncul saat verifikasi ulang: login di ponsel baru, atau pendaftaran ulang akun, membutuhkan kode via SMS atau panggilan ke nomor lama.",

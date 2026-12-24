@@ -104,11 +104,47 @@ describe("travel guide SEO registry", () => {
     );
     expect(guides).toHaveLength(10);
     expect(new Set(guides.map((g) => g.image)).size).toBe(10);
-    const newest = getNewestTravelGuides(10 + itineraryGuides.length + gscGuides.length);
+    const newer = travelGuides.filter(
+      (g) => Date.parse(g.publishedAt) > Date.parse("2026-11-27"),
+    ).length;
+    const newest = getNewestTravelGuides(
+      newer + 10 + itineraryGuides.length + gscGuides.length,
+    );
     for (const guide of guides) expect(newest).toContain(guide);
     for (const guide of guides) {
       expect(guide.faqs?.length).toBeGreaterThanOrEqual(2);
       expect(guide.summary?.length).toBeGreaterThan(120);
+    }
+  });
+
+  it("publishes ten growth guides for the 2026-12-24 release", () => {
+    const batch = travelGuides.filter((g) => g.publishedAt === "2026-12-24");
+    expect(batch).toHaveLength(10);
+    const slugs = new Set(travelGuides.map((g) => g.slug));
+    for (const g of batch) {
+      expect(g.summary && g.summary.split(/\s+/).length).toBeGreaterThanOrEqual(35);
+      expect(g.faqs?.length).toBeGreaterThanOrEqual(3);
+      expect(g.keywords?.length).toBeGreaterThanOrEqual(3);
+      expect(g.paragraphs.length).toBeGreaterThanOrEqual(5);
+      expect(g.steps.length).toBeGreaterThanOrEqual(4);
+      expect(g.sources?.length).toBeGreaterThanOrEqual(2);
+      expect(g.sources?.every((s) => s.url.startsWith("https://"))).toBe(true);
+      expect(g.imageAlt && g.imageAlt.length).toBeGreaterThan(20);
+      expect(g.title.length).toBeLessThanOrEqual(75);
+      expect(g.description.length).toBeLessThanOrEqual(200);
+      expect(g.paragraphs.join(" ")).not.toMatch(/Rp\s?\d/);
+      expect(g.relatedLinks?.length).toBeGreaterThanOrEqual(2);
+      for (const link of g.relatedLinks ?? []) {
+        if ("guide" in link) expect(slugs.has(link.guide)).toBe(true);
+      }
+    }
+  });
+
+  it("keeps a summary, FAQ set and keywords on every guide in the corpus", () => {
+    for (const guide of travelGuides) {
+      expect(guide.summary && guide.summary.split(/\s+/).length).toBeGreaterThanOrEqual(35);
+      expect(guide.faqs?.length).toBeGreaterThanOrEqual(3);
+      expect(guide.keywords?.length).toBeGreaterThanOrEqual(2);
     }
   });
 
