@@ -76,7 +76,7 @@ export function buildDestinationFacts(name: string, all: ViewPackage[]): Destina
     },
     {
       question: "Metode pembayaran apa yang tersedia?",
-      answer: "Checkout menampilkan opsi pembayaran dalam Rupiah, termasuk QRIS.",
+      answer: "Checkout menampilkan opsi pembayaran dalam Rupiah, termasuk QRIS dan virtual account.",
     },
   ];
   return { name, count: packages.length, cheapest, minDays, maxDays, maxGb, answer, faqs };
@@ -99,6 +99,11 @@ export const HOME_FAQS: FaqItem[] = [
     question: "Apa itu Djiwa Travel?",
     answer:
       "Djiwa Travel adalah layanan eSIM internasional untuk traveler Indonesia. Pilih destinasi, bayar dalam Rupiah melalui checkout, lalu eSIM dikirim digital tanpa kartu fisik.",
+  },
+  {
+    question: "Metode pembayaran apa yang tersedia?",
+    answer:
+      "Checkout Djiwa Travel menerima pembayaran dalam Rupiah (IDR) melalui QRIS dan virtual account.",
   },
   {
     question: "Apa itu eSIM dan apa bedanya dengan SIM biasa?",
@@ -199,7 +204,15 @@ export function buildLlmsTxt({ destinations, guides, flightsEnabled }: LlmsInput
   const lines = [
     "# Djiwa Travel",
     "",
-    "> Djiwa Travel menyediakan eSIM internasional dan layanan perjalanan. Gunakan halaman produk untuk harga dan ketersediaan terbaru. Tarif pesawat adalah harga indikatif dari Aviasales.",
+    "> Djiwa Travel menyediakan eSIM internasional, layanan kirim barang, dan titip belanja. Gunakan halaman produk untuk harga dan ketersediaan terbaru. Tarif pesawat adalah harga indikatif dari Aviasales.",
+    "",
+    "## Fakta ringkas",
+    "- Djiwa Travel adalah layanan eSIM internasional untuk traveler Indonesia.",
+    "- Pembayaran dilakukan dalam Rupiah (IDR) melalui QRIS dan virtual account.",
+    "- eSIM dikirim digital setelah pembayaran dikonfirmasi, tanpa kartu fisik.",
+    "- Tersedia eSIM untuk puluhan negara serta paket regional Asia, Eropa, dan Global.",
+    "- Bahasa layanan adalah Bahasa Indonesia dan mata uang transaksi adalah IDR (Rupiah).",
+    "- Bantuan dan dukungan pelanggan tersedia di /support.",
     "",
     "## Halaman utama",
     ...PUBLIC_SEARCH_PAGES.map(({ path, label }) => `- [${label}](${SEO_BASE_URL}${path})`),

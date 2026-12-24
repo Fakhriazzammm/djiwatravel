@@ -131,6 +131,17 @@ describe("GEO builders", () => {
     expect(t).toContain("/panduan/g");
   });
 
+  it("llms.txt states canonical facts and never names the payment vendor", () => {
+    const t = buildLlmsTxt({
+      destinations: [{ code: "JP", nameId: "Jepang" }],
+      guides: [{ slug: "g", title: "Panduan", description: "d" }],
+    });
+    expect(t).toContain("## Fakta ringkas");
+    expect(t).toContain("virtual account");
+    // White-label rule: the payment processor must never leak into llms.txt.
+    expect(t.toLowerCase()).not.toContain("mayar");
+  });
+
   it("validates the admin config", () => {
     expect(() => parseGeoConfig({ aiSearchEnabled: "yes" })).toThrow();
     expect(parseGeoConfig({})).toEqual(DEFAULT_GEO_CONFIG);
