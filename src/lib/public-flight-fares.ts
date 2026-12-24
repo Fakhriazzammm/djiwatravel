@@ -76,7 +76,7 @@ export type PublicFare = Pick<
 export type PublicFlightFares = { route: PublicFlightRoute; fares: PublicFare[] };
 
 export const FLIGHT_PRICE_NOTE =
-  "Harga indikatif sekali jalan dalam Rupiah, berdasarkan pencarian yang tercatat di Aviasales. Cek ulang harga dan kursi untuk tanggal pilihanmu sebelum memesan.";
+  "Harga indikatif sekali jalan dalam Rupiah, berdasarkan pencarian yang tercatat di penyedia data penerbangan. Cek ulang harga dan kursi untuk tanggal pilihanmu sebelum memesan.";
 
 export function publicFlightMonths(now: Date) {
   const month = new Date(now.toISOString().slice(0, 7) + "-01T00:00:00Z");

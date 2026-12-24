@@ -10,6 +10,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { DEFAULT_SHIPPING_CONFIG, publicShippingConfig } from "@/lib/shipping";
 import type { FlightOffer } from "@/lib/flights";
 import {
+  FLIGHT_PRICE_NOTE,
   PUBLIC_FLIGHT_ROUTES,
   publicFlightMonths,
   selectPublicFares,
@@ -73,6 +74,11 @@ describe("public prices", () => {
     });
     expect(fares[0]).not.toHaveProperty("bookingUrl");
     expect(publicFlightMonths(new Date("2026-12-31T00:00:00Z"))).toEqual(["2026-12", "2027-01"]);
+  });
+
+  it("names the flight data vendor generically in the public price note", () => {
+    expect(FLIGHT_PRICE_NOTE).not.toContain("Aviasales");
+    expect(FLIGHT_PRICE_NOTE).toMatch(/harga indikatif/i);
   });
 
   it("honors Admin guest and service policy without querying Aviasales", async () => {
