@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildDestinationFacts, buildLlmsTxt, buildRobotsTxt, faqPageJsonLd } from "@/lib/geo";
+import {
+  buildDestinationFacts,
+  buildLlmsTxt,
+  buildRobotsTxt,
+  faqPageJsonLd,
+  howToJsonLd,
+} from "@/lib/geo";
 import { DEFAULT_GEO_CONFIG, parseGeoConfig } from "@/lib/geo-config";
 import { organizationJsonLd, productJsonLd } from "@/lib/seo";
 import type { ViewPackage } from "@/lib/package-view";
@@ -174,5 +180,39 @@ describe("GEO builders", () => {
     });
     // Indonesian-only site: no /en locale or hreflang alternates are served.
     expect(org.knowsLanguage).toEqual(["id"]);
+  });
+
+  it("builds a HowTo schema with one ordered step per input", () => {
+    const ld = howToJsonLd({
+      name: "Cara mengaktifkan eSIM setelah mendarat",
+      description: "Urutan mengaktifkan eSIM",
+      steps: [
+        {
+          title: "Matikan mode pesawat",
+          body: "Matikan mode pesawat agar eSIM bisa mencari jaringan.",
+        },
+        {
+          title: "Arahkan jalur data",
+          body: "Pilih eSIM sebagai jalur data lalu nyalakan roaming.",
+        },
+        {
+          title: "Tunggu pendaftaran jaringan",
+          body: "Beri waktu beberapa menit untuk mendaftar.",
+        },
+      ],
+    }) as {
+      "@type": string;
+      name: string;
+      description: string;
+      step: Array<{ "@type": string; position: number; name: string; text: string }>;
+    };
+    expect(ld["@type"]).toBe("HowTo");
+    expect(ld.name).toBe("Cara mengaktifkan eSIM setelah mendarat");
+    expect(ld.description).toBe("Urutan mengaktifkan eSIM");
+    expect(ld.step).toHaveLength(3);
+    expect(ld.step.map((s) => s.position)).toEqual([1, 2, 3]);
+    expect(ld.step.every((s) => s["@type"] === "HowToStep")).toBe(true);
+    expect(ld.step[0]!.name).toBe("Matikan mode pesawat");
+    expect(ld.step[0]!.text).toContain("mode pesawat");
   });
 });

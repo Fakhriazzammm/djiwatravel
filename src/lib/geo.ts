@@ -7,7 +7,7 @@ import type { GeoConfig } from "./geo-config";
 import type { ViewPackage } from "./package-view";
 import { PUBLIC_SEARCH_PAGES } from "./public-search-pages";
 import { PUBLIC_FLIGHT_ROUTES, flightRouteUrl } from "./public-flight-fares";
-import { SEO_BASE_URL } from "./seo";
+import { SEO_BASE_URL, type JsonLd } from "./seo";
 
 export type FaqItem = { question: string; answer: string };
 
@@ -89,6 +89,25 @@ export function faqPageJsonLd(faqs: FaqItem[]) {
       "@type": "Question",
       name: f.question,
       acceptedAnswer: { "@type": "Answer", text: f.answer },
+    })),
+  };
+}
+
+/** HowTo JSON-LD; only emit for guides whose `steps` are a real procedure (opt-in via `howTo`). */
+export function howToJsonLd(input: {
+  name: string;
+  description: string;
+  steps: readonly { title: string; body: string }[];
+}): JsonLd {
+  return {
+    "@type": "HowTo",
+    name: input.name,
+    description: input.description,
+    step: input.steps.map((step, index) => ({
+      "@type": "HowToStep",
+      position: index + 1,
+      name: step.title,
+      text: step.body,
     })),
   };
 }

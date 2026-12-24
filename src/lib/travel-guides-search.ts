@@ -697,6 +697,7 @@ export const searchGuides: readonly TravelGuide[] = [
   },
   {
     slug: "pindah-esim-travel-ke-hp-baru",
+    howTo: true,
     title: "Ganti HP Menjelang Liburan? Begini Cara Memindahkan eSIM Travel",
     description:
       "Cek dukungan transfer, masa aktif, dan penerbitan ulang QR sebelum menghapus profil eSIM lama atau menukar ponsel menjelang keberangkatan.",

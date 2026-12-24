@@ -102,6 +102,7 @@ export const esimExplainerGuides: readonly TravelGuide[] = [
   },
   {
     slug: "esim-tidak-ada-sinyal-cara-mengatasi",
+    howTo: true,
     title: "eSIM Tidak Ada Sinyal di Luar Negeri? Ini Cara Mengatasinya",
     description:
       "Daftar pemeriksaan saat eSIM terpasang tetapi tidak ada sinyal atau data: jalur data, roaming, mode pesawat, pemilihan jaringan, dan kapan perlu menghubungi bantuan.",

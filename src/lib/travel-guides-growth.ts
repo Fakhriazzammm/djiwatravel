@@ -11,6 +11,7 @@ const DATE = "2026-12-24";
 export const growthGuides: readonly TravelGuide[] = [
   {
     slug: "apakah-esim-mengubah-nomor-whatsapp",
+    howTo: true,
     title: "Apakah eSIM Mengubah Nomor WhatsApp? Ini Jawabannya",
     description:
       "Memasang eSIM perjalanan tidak mengubah nomor atau akun WhatsApp. Akun terikat pada nomor, bukan pada kartu. Begini cara memastikan WhatsApp tetap aktif saat ke luar negeri.",
@@ -202,6 +203,7 @@ export const growthGuides: readonly TravelGuide[] = [
   },
   {
     slug: "cara-isi-ulang-dan-perpanjang-esim",
+    howTo: true,
     title: "Cara Isi Ulang dan Perpanjang eSIM Saat Traveling",
     description:
       "Cara membedakan paket eSIM sekali habis dan yang bisa diisi ulang, memeriksa masa aktif saat menambah kuota, serta membaca sisa kuota dari pengaturan ponsel.",
@@ -300,6 +302,7 @@ export const growthGuides: readonly TravelGuide[] = [
   },
   {
     slug: "cara-mengaktifkan-esim-setelah-mendarat",
+    howTo: true,
     title: "Cara Mengaktifkan eSIM Setelah Mendarat di Bandara",
     description:
       "Urutan mengaktifkan eSIM setelah mendarat: matikan mode pesawat, arahkan jalur data, cek daftar SIM, tunggu pendaftaran jaringan, dan simpan kode pengaktifan.",
@@ -677,6 +680,7 @@ export const growthGuides: readonly TravelGuide[] = [
   },
   {
     slug: "cara-bayar-esim-dengan-qris-dan-virtual-account",
+    howTo: true,
     title: "Cara Bayar eSIM dengan QRIS dan Virtual Account",
     description:
       "Alur membayar eSIM dalam Rupiah: pilih destinasi dan paket, selesaikan checkout, lalu bayar lewat QRIS atau metode lain yang tampil di aplikasi. Simpan bukti pembayaran.",

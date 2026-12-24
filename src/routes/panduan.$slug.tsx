@@ -1,7 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { BackBar, Page, SectionTitle } from "@/components/shell";
 import { formatTravelGuideDate, getTravelGuide } from "@/lib/travel-guides";
-import { faqPageJsonLd } from "@/lib/geo";
+import { faqPageJsonLd, howToJsonLd } from "@/lib/geo";
 import { GuideShareActions } from "@/components/guide-share-actions";
 
 const BASE_URL = "https://djiwatravel.com";
@@ -71,6 +71,17 @@ export const Route = createFileRoute("/panduan/$slug")({
     const faqSchema = loaderData.faqs?.length
       ? { "@context": "https://schema.org", ...faqPageJsonLd([...loaderData.faqs]) }
       : null;
+    const howToSchema =
+      loaderData.howTo === true && loaderData.steps.length >= 3
+        ? {
+            "@context": "https://schema.org",
+            ...howToJsonLd({
+              name: loaderData.heading,
+              description: loaderData.description,
+              steps: loaderData.steps,
+            }),
+          }
+        : null;
     const breadcrumbSchema = {
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
@@ -125,6 +136,9 @@ export const Route = createFileRoute("/panduan/$slug")({
         { type: "application/ld+json", children: JSON.stringify(breadcrumbSchema) },
         ...(faqSchema
           ? [{ type: "application/ld+json", children: JSON.stringify(faqSchema) }]
+          : []),
+        ...(howToSchema
+          ? [{ type: "application/ld+json", children: JSON.stringify(howToSchema) }]
           : []),
       ],
     };

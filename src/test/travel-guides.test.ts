@@ -48,6 +48,22 @@ describe("travel guide SEO registry", () => {
     }
   });
 
+  it("opts guides with real procedures into HowTo schema", () => {
+    const flagged = travelGuides.filter((guide) => guide.howTo === true);
+    expect(flagged.length).toBeGreaterThanOrEqual(5);
+    for (const guide of flagged) {
+      expect(guide.steps.length).toBeGreaterThanOrEqual(3);
+    }
+    expect(flagged.map((guide) => guide.slug)).toEqual(
+      expect.arrayContaining([
+        "cara-mengaktifkan-esim-setelah-mendarat",
+        "cara-isi-ulang-dan-perpanjang-esim",
+        "cara-bayar-esim-dengan-qris-dan-virtual-account",
+        "apakah-esim-mengubah-nomor-whatsapp",
+      ]),
+    );
+  });
+
   it("ships ten answer-first explainer guides with FAQ, summary and citations", () => {
     const explainers = travelGuides.filter((g) => g.publishedAt === "2026-11-24");
     expect(explainers).toHaveLength(10);

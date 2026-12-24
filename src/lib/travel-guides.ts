@@ -31,6 +31,8 @@ export type TravelGuide = {
   keywords?: readonly string[];
   paragraphs: readonly string[];
   steps: readonly { title: string; body: string }[];
+  /** Set true only when `steps` is a real procedure (not a packing/preparation list). */
+  howTo?: boolean;
   relatedDestinations: readonly { code: string; label: string }[];
   /** Internal links to other guides or product pages, shown beside the destinations. */
   relatedLinks?: readonly GuideLink[];
@@ -400,6 +402,7 @@ export const travelGuides: readonly TravelGuide[] = [
   },
   {
     slug: "cara-memasang-esim-sebelum-berangkat",
+    howTo: true,
     title: "Cara Memasang eSIM Sebelum Berangkat",
     description:
       "Panduan memasang eSIM perjalanan dengan aman: cek ponsel, siapkan Wi-Fi, pahami QR, dan ikuti instruksi aktivasi paket.",
@@ -731,6 +734,7 @@ export const travelGuides: readonly TravelGuide[] = [
   },
   {
     slug: "kapan-memasang-dan-mengaktifkan-esim",
+    howTo: true,
     title: "Kapan Memasang dan Mengaktifkan eSIM Perjalanan?",
     description:
       "Ketahui kapan memasang profil eSIM dan kapan masa aktif paket dimulai agar koneksi siap tanpa menghabiskan masa berlaku terlalu awal.",
