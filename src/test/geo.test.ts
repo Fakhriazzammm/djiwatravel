@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildDestinationFacts, buildLlmsTxt, buildRobotsTxt, faqPageJsonLd } from "@/lib/geo";
 import { DEFAULT_GEO_CONFIG, parseGeoConfig } from "@/lib/geo-config";
-import { productJsonLd } from "@/lib/seo";
+import { organizationJsonLd, productJsonLd } from "@/lib/seo";
 import type { ViewPackage } from "@/lib/package-view";
 
 const pkg = (over: Partial<ViewPackage>): ViewPackage => ({
@@ -161,5 +161,18 @@ describe("GEO builders", () => {
     expect(ld.offers.availability).toBe("https://schema.org/OutOfStock");
     expect(ld.offers.priceValidUntil).toBeUndefined();
     expect(ld.offers.seller).toBeTruthy();
+  });
+
+  it("organization schema keeps its identity and declares the language it serves", () => {
+    const org = organizationJsonLd();
+    expect(org["@id"]).toBe("https://djiwatravel.com/#organization");
+    expect(org["@type"]).toBe("Organization");
+    expect(org.name).toBe("Djiwa Travel");
+    expect(org.logo).toEqual({
+      "@type": "ImageObject",
+      url: "https://djiwatravel.com/icon-512.png",
+    });
+    // Indonesian-only site: no /en locale or hreflang alternates are served.
+    expect(org.knowsLanguage).toEqual(["id"]);
   });
 });

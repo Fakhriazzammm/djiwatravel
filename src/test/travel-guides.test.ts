@@ -231,6 +231,15 @@ describe("travel guide SEO registry", () => {
     expect(sitemap).not.toMatch(/urlEntry\(`\/(?:admin|api|checkout|order|receipt|my-esim)/);
   });
 
+  it("marks article schema accessible-for-free and links the shared Organization @id", () => {
+    const detail = readFileSync(resolve(process.cwd(), "src/routes/panduan.$slug.tsx"), "utf8");
+    const seo = readFileSync(resolve(process.cwd(), "src/lib/seo.ts"), "utf8");
+    expect(detail).toContain("isAccessibleForFree: true");
+    expect(detail).toContain('"@id": url + "#article"');
+    expect(detail).toContain('"@id": "https://djiwatravel.com/#organization"');
+    expect(seo).toContain('"@id": `${SEO_BASE_URL}/#organization`');
+  });
+
   it("attaches an original image and descriptive alternative text to every guide", () => {
     const added = travelGuides.filter((guide) => guide.image);
     expect(added).toHaveLength(travelGuides.length);

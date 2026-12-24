@@ -85,13 +85,16 @@ export function organizationJsonLd(): JsonLd {
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
+    "@id": `${SEO_BASE_URL}/#organization`,
     name: "Djiwa Travel",
     alternateName: ["Djiwa", "DjiwaTravel", "djiwatravel.com"],
     url: `${SEO_BASE_URL}/`,
-    logo: `${SEO_BASE_URL}/icon-512.png`,
+    logo: { "@type": "ImageObject", url: `${SEO_BASE_URL}/icon-512.png` },
     description:
       "Layanan eSIM internasional untuk traveler Indonesia: bayar Rupiah lewat QRIS atau virtual account, eSIM dikirim digital.",
     areaServed: "ID",
+    // The site serves Indonesian pages only (no /en locale or hreflang alternates).
+    knowsLanguage: ["id"],
     knowsAbout: [
       "eSIM",
       "eSIM traveling",

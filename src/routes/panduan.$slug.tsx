@@ -18,9 +18,23 @@ export const Route = createFileRoute("/panduan/$slug")({
     const wordCount = [...loaderData.paragraphs, ...loaderData.steps.map((s) => s.body)]
       .join(" ")
       .split(/\s+/).length;
+    // Strip the call-to-action wording so the Place name is the destination itself,
+    // e.g. "Lihat paket eSIM Jepang" -> "Jepang".
+    const relatedPlaces = loaderData.relatedDestinations
+      .map((destination) => ({
+        "@type": "Place" as const,
+        name: destination.label
+          .replace(
+            /^(?:Lihat paket eSIM|Lihat paket|Lihat|Paket eSIM|Paket|Bandingkan paket|Bandingkan)\s*/i,
+            "",
+          )
+          .trim(),
+      }))
+      .filter((place) => place.name.length > 0);
     const articleSchema = {
       "@context": "https://schema.org",
       "@type": "Article",
+      "@id": url + "#article",
       headline: loaderData.title,
       description: loaderData.description,
       ...(loaderData.summary ? { abstract: loaderData.summary } : {}),
@@ -29,7 +43,9 @@ export const Route = createFileRoute("/panduan/$slug")({
       dateModified: loaderData.updatedAt,
       inLanguage: "id-ID",
       wordCount,
+      isAccessibleForFree: true,
       articleSection: loaderData.eyebrow,
+      ...(relatedPlaces.length ? { about: relatedPlaces } : {}),
       ...(loaderData.keywords?.length ? { keywords: loaderData.keywords.join(", ") } : {}),
       mainEntityOfPage: { "@type": "WebPage", "@id": url },
       isPartOf: { "@type": "CollectionPage", name: "Panduan Travel", url: `${BASE_URL}/panduan` },
@@ -46,6 +62,7 @@ export const Route = createFileRoute("/panduan/$slug")({
       author: { "@type": "Organization", name: "Tim Djiwa Travel", url: BASE_URL },
       publisher: {
         "@type": "Organization",
+        "@id": "https://djiwatravel.com/#organization",
         name: "Djiwa Travel",
         url: BASE_URL,
         logo: { "@type": "ImageObject", url: `${BASE_URL}/icon-512.png` },
