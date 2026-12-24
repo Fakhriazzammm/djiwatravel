@@ -3,7 +3,7 @@
   "repo": "Fakhriazzammm/djiwatravel",
   "branch": "feat/seo-geo-2026-12",
   "base_main_sha": "a825cde",
-  "updated_at": "2026-12-24T10:20+08:00",
+  "updated_at": "2026-12-24T10:50+08:00",
   "approvals": {
     "scope": "approved 2026-12-24",
     "images_higgsfield": "approved (10 hero, ~7.5 credit, Higgsfield)",
@@ -57,6 +57,11 @@
     "T10": {
       "status": "done",
       "report": "docs/reports/PLAN-2026-12-24-001-T10.md"
+    },
+    "T11": {
+      "status": "done",
+      "report": "docs/reports/PLAN-2026-12-24-001-T11.md",
+      "note": "koreksi fakta pembayaran: checkout baru = QRIS + saldo Djiwa Pay (va hanya nilai tersimpan/legacy)"
     }
   },
   "images": {
@@ -74,5 +79,10 @@
     "brand pages /titip-belanja/<brand> could get their own catalog FAQ",
     "Google Search Console + Bing sitemap re-submission and a GEO citation benchmark across ChatGPT/Gemini/Claude/Perplexity"
   ],
-  "notes": "T1b added extra (T1b) because 18 further guides had only 2 faqs; the corpus is now uniform (summary >=35 words, faqs >=3, keywords >=2)."
+  "notes": "T1b added extra (T1b) because 18 further guides had only 2 faqs; the corpus is now uniform (summary >=35 words, faqs >=3, keywords >=2).",
+  "deployed": {
+    "sha": "143b0a0",
+    "vps": "djiwatravel (43.173.37.168)",
+    "verified": "llms.txt + home FAQ pembayaran + 4 blok ld+json halaman baru"
+  }
 }
