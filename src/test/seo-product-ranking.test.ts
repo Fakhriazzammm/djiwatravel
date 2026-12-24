@@ -114,6 +114,18 @@ describe("public product SEO contract", () => {
     expect(destination).not.toContain('"@type": "Product"');
   });
 
+  it("ships a visible FAQ plus FAQPage and speakable JSON-LD on /explore and /esim/finder", () => {
+    for (const file of ["routes/explore.tsx", "routes/esim.finder.tsx"]) {
+      const route = read(file);
+      expect(route, file).toContain("faqPageJsonLd");
+      expect(route, file).toContain("speakable");
+      expect(route, file).toContain('cssSelector: ["h1", "[data-speakable]"]');
+      // The FAQPage facts must also be visible as rendered text, not JSON-LD only.
+      expect(route, file).toContain("GeoAnswer");
+      expect(route, file).toContain("faqs={");
+    }
+  });
+
   it("keeps every published travel guide uniquely addressable and linked from the sitemap", () => {
     const guides = read("lib/travel-guides.ts");
     const sitemap = read("routes/sitemap[.]xml.ts");

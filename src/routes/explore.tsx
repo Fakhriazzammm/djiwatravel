@@ -19,6 +19,33 @@ import { FeedTimelineSection } from "@/components/feeds/feed-timeline-section";
 import { useFeedsStatus } from "@/hooks/use-feeds-status";
 import { getFeed } from "@/lib/feeds.fn";
 import type { FeedPostView } from "@/lib/feeds";
+import { GeoAnswer } from "@/components/geo-answer";
+import { faqPageJsonLd, type FaqItem } from "@/lib/geo";
+import { jsonLdScript } from "@/lib/seo";
+
+/** Facts already shown on /explore: the catalogue, the search box, the service list, and the link to eSIM Finder. */
+export const EXPLORE_FAQS: FaqItem[] = [
+  {
+    question: "Apa yang bisa saya lakukan di halaman Explore?",
+    answer:
+      "Di Explore kamu bisa mencari negara atau kota tujuan, melihat destinasi eSIM yang tersedia, dan menjelajahi layanan perjalanan lain seperti tiket pesawat, titip belanja, dan kirim barang. Pilih salah satu destinasi untuk melihat paket eSIM-nya.",
+  },
+  {
+    question: "Bagaimana cara mencari destinasi eSIM di Explore?",
+    answer:
+      "Ketik nama negara atau kota pada kolom “Cari negara atau kota”. Hasil yang cocok dengan katalog akan muncul, lalu pilih salah satunya untuk membuka halaman destinasi.",
+  },
+  {
+    question: "Apa yang terjadi setelah saya memilih destinasi?",
+    answer:
+      "Kamu akan diarahkan ke halaman destinasi. Di sana kamu bisa melihat paket eSIM untuk negara atau kota tersebut beserta kuota dan masa aktifnya.",
+  },
+  {
+    question: "Belum tahu paket eSIM mana yang cocok, apa yang bisa saya lakukan?",
+    answer:
+      "Gunakan tautan ke eSIM Finder yang tersedia di halaman Explore. Di sana kamu bisa memilih tujuan perjalanan dan melihat semua paket eSIM untuk dibandingkan.",
+  },
+];
 
 export const Route = createFileRoute("/explore")({
   validateSearch: (search: Record<string, unknown>): { tulis?: "titip" } =>
@@ -46,6 +73,17 @@ export const Route = createFileRoute("/explore")({
       { property: "og:url", content: "https://djiwatravel.com/explore" },
     ],
     links: [{ rel: "canonical", href: "https://djiwatravel.com/explore" }],
+    scripts: [
+      jsonLdScript({
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        url: "https://djiwatravel.com/explore",
+        name: "Jelajahi Destinasi & Layanan Perjalanan | Djiwa Travel",
+        inLanguage: "id-ID",
+        speakable: { "@type": "SpeakableSpecification", cssSelector: ["h1", "[data-speakable]"] },
+      }),
+      jsonLdScript({ "@context": "https://schema.org", ...faqPageJsonLd(EXPLORE_FAQS) }),
+    ],
   }),
   // A cold provider read can legitimately take a few seconds; say so instead of showing a gap.
   pendingComponent: ExplorePending,
@@ -363,6 +401,7 @@ function Explore() {
             Belum ada destinasi untuk “{q}”. Coba nama negara lain.
           </p>
         )}
+        <GeoAnswer heading="Pertanyaan umum Explore" faqs={EXPLORE_FAQS} />
       </Page>
       {feeds.loaded && feeds.enabled && (
         <FixedLayer>
