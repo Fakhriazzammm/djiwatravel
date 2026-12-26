@@ -125,7 +125,15 @@ async function run(request: Request) {
   });
 
   await repairPreorderNotifications().catch(() => undefined);
-  const email = await drainTravelEmailOutbox(20).catch((error) => {
+  // Receipts, install reminders and order-status mails land in the outbox, then drain below.
+  await import("@/lib/email-automation.server")
+    .then((m) => m.sweepEmailAutomations())
+    .catch((error) => {
+      console.error("[travel] email automation sweep failed", {
+        reason: error instanceof Error ? error.message.slice(0, 200) : "unknown",
+      });
+    });
+  const email = await drainTravelEmailOutbox(40).catch((error) => {
     console.error("[travel] email outbox drain failed", {
       reason: error instanceof Error ? error.message.slice(0, 200) : "unknown",
     });

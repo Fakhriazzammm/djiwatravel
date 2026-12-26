@@ -31,6 +31,7 @@ import { Route as SupportRouteImport } from './routes/support'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TiketRouteImport } from './routes/tiket'
 import { Route as TravoRouteImport } from './routes/travo'
+import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as WalletRouteImport } from './routes/wallet'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAffiliatesRouteImport } from './routes/admin.affiliates'
@@ -39,6 +40,8 @@ import { Route as AdminAuditLogRouteImport } from './routes/admin.audit-log'
 import { Route as AdminCatalogRouteImport } from './routes/admin.catalog'
 import { Route as AdminCustomersRouteImport } from './routes/admin.customers'
 import { Route as AdminDashboardRouteImport } from './routes/admin.dashboard'
+import { Route as AdminEmailRouteImport } from './routes/admin.email'
+import { Route as AdminEmailEditorRouteImport } from './routes/admin.email-editor'
 import { Route as AdminFeedsRouteImport } from './routes/admin.feeds'
 import { Route as AdminFinanceRouteImport } from './routes/admin.finance'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
@@ -257,6 +260,11 @@ const TravoRoute = TravoRouteImport.update({
   path: '/travo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UnsubscribeRoute = UnsubscribeRouteImport.update({
+  id: '/unsubscribe',
+  path: '/unsubscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WalletRoute = WalletRouteImport.update({
   id: '/wallet',
   path: '/wallet',
@@ -295,6 +303,16 @@ const AdminCustomersRoute = AdminCustomersRouteImport.update({
 const AdminDashboardRoute = AdminDashboardRouteImport.update({
   id: '/admin/dashboard',
   path: '/admin/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminEmailRoute = AdminEmailRouteImport.update({
+  id: '/admin/email',
+  path: '/admin/email',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminEmailEditorRoute = AdminEmailEditorRouteImport.update({
+  id: '/admin/email-editor',
+  path: '/admin/email-editor',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminFeedsRoute = AdminFeedsRouteImport.update({
@@ -865,6 +883,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/tiket': typeof TiketRoute
   '/travo': typeof TravoRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/wallet': typeof WalletRouteWithChildren
   '/admin/affiliates': typeof AdminAffiliatesRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
@@ -872,6 +891,8 @@ export interface FileRoutesByFullPath {
   '/admin/catalog': typeof AdminCatalogRoute
   '/admin/customers': typeof AdminCustomersRoute
   '/admin/dashboard': typeof AdminDashboardRoute
+  '/admin/email': typeof AdminEmailRoute
+  '/admin/email-editor': typeof AdminEmailEditorRoute
   '/admin/feeds': typeof AdminFeedsRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/login': typeof AdminLoginRoute
@@ -1004,6 +1025,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/tiket': typeof TiketRoute
   '/travo': typeof TravoRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/wallet': typeof WalletRouteWithChildren
   '/admin/affiliates': typeof AdminAffiliatesRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
@@ -1011,6 +1033,8 @@ export interface FileRoutesByTo {
   '/admin/catalog': typeof AdminCatalogRoute
   '/admin/customers': typeof AdminCustomersRoute
   '/admin/dashboard': typeof AdminDashboardRoute
+  '/admin/email': typeof AdminEmailRoute
+  '/admin/email-editor': typeof AdminEmailEditorRoute
   '/admin/feeds': typeof AdminFeedsRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/login': typeof AdminLoginRoute
@@ -1144,6 +1168,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/tiket': typeof TiketRoute
   '/travo': typeof TravoRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/wallet': typeof WalletRouteWithChildren
   '/admin/affiliates': typeof AdminAffiliatesRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
@@ -1151,6 +1176,8 @@ export interface FileRoutesById {
   '/admin/catalog': typeof AdminCatalogRoute
   '/admin/customers': typeof AdminCustomersRoute
   '/admin/dashboard': typeof AdminDashboardRoute
+  '/admin/email': typeof AdminEmailRoute
+  '/admin/email-editor': typeof AdminEmailEditorRoute
   '/admin/feeds': typeof AdminFeedsRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/login': typeof AdminLoginRoute
@@ -1285,6 +1312,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/tiket'
     | '/travo'
+    | '/unsubscribe'
     | '/wallet'
     | '/admin/affiliates'
     | '/admin/analytics'
@@ -1292,6 +1320,8 @@ export interface FileRouteTypes {
     | '/admin/catalog'
     | '/admin/customers'
     | '/admin/dashboard'
+    | '/admin/email'
+    | '/admin/email-editor'
     | '/admin/feeds'
     | '/admin/finance'
     | '/admin/login'
@@ -1424,6 +1454,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/tiket'
     | '/travo'
+    | '/unsubscribe'
     | '/wallet'
     | '/admin/affiliates'
     | '/admin/analytics'
@@ -1431,6 +1462,8 @@ export interface FileRouteTypes {
     | '/admin/catalog'
     | '/admin/customers'
     | '/admin/dashboard'
+    | '/admin/email'
+    | '/admin/email-editor'
     | '/admin/feeds'
     | '/admin/finance'
     | '/admin/login'
@@ -1563,6 +1596,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/tiket'
     | '/travo'
+    | '/unsubscribe'
     | '/wallet'
     | '/admin/affiliates'
     | '/admin/analytics'
@@ -1570,6 +1604,8 @@ export interface FileRouteTypes {
     | '/admin/catalog'
     | '/admin/customers'
     | '/admin/dashboard'
+    | '/admin/email'
+    | '/admin/email-editor'
     | '/admin/feeds'
     | '/admin/finance'
     | '/admin/login'
@@ -1703,6 +1739,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   TiketRoute: typeof TiketRoute
   TravoRoute: typeof TravoRoute
+  UnsubscribeRoute: typeof UnsubscribeRoute
   WalletRoute: typeof WalletRouteWithChildren
   AdminAffiliatesRoute: typeof AdminAffiliatesRoute
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
@@ -1710,6 +1747,8 @@ export interface RootRouteChildren {
   AdminCatalogRoute: typeof AdminCatalogRoute
   AdminCustomersRoute: typeof AdminCustomersRoute
   AdminDashboardRoute: typeof AdminDashboardRoute
+  AdminEmailRoute: typeof AdminEmailRoute
+  AdminEmailEditorRoute: typeof AdminEmailEditorRoute
   AdminFeedsRoute: typeof AdminFeedsRoute
   AdminFinanceRoute: typeof AdminFinanceRoute
   AdminLoginRoute: typeof AdminLoginRoute
@@ -1968,6 +2007,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TravoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/unsubscribe': {
+      id: '/unsubscribe'
+      path: '/unsubscribe'
+      fullPath: '/unsubscribe'
+      preLoaderRoute: typeof UnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/wallet': {
       id: '/wallet'
       path: '/wallet'
@@ -2022,6 +2068,20 @@ declare module '@tanstack/react-router' {
       path: '/admin/dashboard'
       fullPath: '/admin/dashboard'
       preLoaderRoute: typeof AdminDashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/email': {
+      id: '/admin/email'
+      path: '/admin/email'
+      fullPath: '/admin/email'
+      preLoaderRoute: typeof AdminEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/email-editor': {
+      id: '/admin/email-editor'
+      path: '/admin/email-editor'
+      fullPath: '/admin/email-editor'
+      preLoaderRoute: typeof AdminEmailEditorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/feeds': {
@@ -2862,6 +2922,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   TiketRoute: TiketRoute,
   TravoRoute: TravoRoute,
+  UnsubscribeRoute: UnsubscribeRoute,
   WalletRoute: WalletRouteWithChildren,
   AdminAffiliatesRoute: AdminAffiliatesRoute,
   AdminAnalyticsRoute: AdminAnalyticsRoute,
@@ -2869,6 +2930,8 @@ const rootRouteChildren: RootRouteChildren = {
   AdminCatalogRoute: AdminCatalogRoute,
   AdminCustomersRoute: AdminCustomersRoute,
   AdminDashboardRoute: AdminDashboardRoute,
+  AdminEmailRoute: AdminEmailRoute,
+  AdminEmailEditorRoute: AdminEmailEditorRoute,
   AdminFeedsRoute: AdminFeedsRoute,
   AdminFinanceRoute: AdminFinanceRoute,
   AdminLoginRoute: AdminLoginRoute,
@@ -2973,3 +3036,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

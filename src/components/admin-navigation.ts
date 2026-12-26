@@ -1,5 +1,6 @@
 import {
   Bell,
+  Mail,
   MessageCircle,
   CreditCard,
   FileClock,
@@ -45,6 +46,7 @@ export const adminNavigation = [
   ["Team", "/admin/team", UserRound],
   ["Settings", "/admin/settings", Settings],
   ["Voucher", "/admin/vouchers", TicketPercent],
+  ["Email", "/admin/email", Mail],
 ] as const;
 
 export const adminNavigationGroups = [
@@ -104,6 +106,7 @@ export const adminNavigationGroups = [
       ["Pelanggan", "/admin/customers", UsersRound],
       ["Bantuan", "/admin/support", LifeBuoy],
       adminNavigation[7],
+      adminNavigation[18],
     ],
   },
   {
@@ -165,7 +168,7 @@ export const adminSidebar: readonly { label: string; items: readonly AdminSideba
         href: "/admin/customers",
         icon: UsersRound,
         group: "Pelanggan & Layanan",
-        also: ["/admin/customer", "/admin/support", "/admin/notifications"],
+        also: ["/admin/customer", "/admin/support", "/admin/notifications", "/admin/email"],
       },
     ],
   },

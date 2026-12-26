@@ -45,5 +45,15 @@ export async function notifyFirstyQuotaLow(provisioningId: string) {
     eventKey: alert.eventKey,
     source: "firsty_usage",
   });
+  if (result.created) {
+    const { queueLowQuotaEmail } = await import("./email-automation.server");
+    await queueLowQuotaEmail({
+      orderId: order.order_id,
+      subject: order.customer_auth_subject,
+      eventKey: alert.eventKey,
+      title: `Kuota eSIM tinggal ${alert.remainingPercent}%`,
+      body: `Sisa ${alert.remainingLabel}. Tambah kuota sekarang, masuk ke eSIM yang sama tanpa pasang ulang.`,
+    }).catch(() => undefined);
+  }
   return { notified: result.created };
 }
