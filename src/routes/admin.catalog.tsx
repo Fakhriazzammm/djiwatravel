@@ -35,6 +35,7 @@ import { formatAdminDateTime } from "@/lib/admin-display";
 import { BYTES_PER_GB, BYTES_PER_MB, isUnlimitedVolume } from "@/lib/data-allowance";
 import { readAdminCatalogPage } from "@/lib/admin-catalog.fn";
 import {
+  setAllCatalogPackagesSubscribable,
   setCatalogPackageSubscribable,
   setCatalogPackageVisibility,
 } from "@/lib/package-visibility.fn";
@@ -700,7 +701,26 @@ function AdminCatalogPage() {
                     }
                   />
                   <th className="px-2 py-2 text-center">Tampil</th>
-                  <th className="px-2 py-2 text-center">Langganan</th>
+                  <th className="px-2 py-2 text-center">
+                    <button
+                      type="button"
+                      className="underline"
+                      title="Nyalakan Langganan untuk semua paket Firsty"
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            "Nyalakan opsi Langganan untuk SEMUA paket Firsty? Paket yang tidak memenuhi syarat Firsty tetap tidak menampilkan opsinya.",
+                          )
+                        ) {
+                          void setAllCatalogPackagesSubscribable({
+                            data: { subscribable: true },
+                          }).then(() => router.invalidate());
+                        }
+                      }}
+                    >
+                      Langganan
+                    </button>
+                  </th>
                   <th className="px-2 py-2 text-right">Status</th>
                   <th className="px-2 py-2 text-right">Aksi</th>
                 </tr>

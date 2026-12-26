@@ -70,3 +70,21 @@ export async function setPackageSubscribable(input: {
   `);
   subMemo = null;
 }
+
+/** Opens every given package for "Langganan" in one statement. Returns how many rows were touched. */
+export async function setAllPackagesSubscribable(input: {
+  packageCodes: string[];
+  subscribable: boolean;
+  actor: string;
+}): Promise<number> {
+  if (input.packageCodes.length === 0) return 0;
+  const result = await db.execute(sql`
+    insert into public.esim_package_visibility (package_code, hidden, subscribable, updated_by, updated_at)
+    select code, false, ${input.subscribable}, ${input.actor}, now()
+      from unnest(${input.packageCodes}::text[]) as code
+    on conflict (package_code) do update
+      set subscribable = excluded.subscribable, updated_by = excluded.updated_by, updated_at = now()
+    returning package_code`);
+  subMemo = null;
+  return result.rows.length;
+}
