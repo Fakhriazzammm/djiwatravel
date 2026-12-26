@@ -30,7 +30,7 @@ import {
   projectAdminCustomer,
   projectAdminPrivacy,
 } from "@/lib/admin-display";
-import { EsimKpis, FilterChips, UsageBar } from "@/components/admin-esim-ui";
+import { SectionHeader, EsimKpis, FilterChips, UsageBar } from "@/components/admin-esim-ui";
 import {
   AdminShell,
   AdminSurface,
@@ -429,6 +429,10 @@ function AdminOrdersList() {
             </div>
           </AdminSurface>
         )}
+        <SectionHeader
+          title="Daftar order"
+          meta={`Halaman ${search.page + 1} · ${privateMode ? "••" : orders.length} order`}
+        />
         <div className="flex items-start gap-3">
           <AdminSurface className="min-w-0 flex-1 p-3">
             <div className="overflow-auto">

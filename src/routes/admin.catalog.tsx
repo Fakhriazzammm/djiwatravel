@@ -1,3 +1,4 @@
+import { SectionHeader } from "@/components/admin-esim-ui";
 import { MoneyInput } from "@/components/money-input";
 import {
   AlertTriangle,
@@ -618,6 +619,10 @@ function AdminCatalogPage() {
           </span>
         </div>
 
+        <SectionHeader
+          title="Katalog paket"
+          meta={`${slice.filteredCount} dari ${slice.totalCount} paket`}
+        />
         {/* One table at every width: on a phone it scrolls sideways, only this body scrolls */}
         <AdminSurface className="overflow-hidden p-0">
           <div

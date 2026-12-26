@@ -1,6 +1,7 @@
 import { AlertTriangle, Check, LoaderCircle, RefreshCw } from "lucide-react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
+import { FilterChips } from "@/components/admin-esim-ui";
 import {
   AdminShell,
   AdminStatStrip,
@@ -183,30 +184,19 @@ function AdminPreorders() {
             </div>
           ) : (
             <div className="mt-3">
-              <div className="mb-2 flex flex-wrap gap-1.5">
-                {(
+              <FilterChips
+                label="Filter status pre-order"
+                value={filter}
+                onChange={setFilter}
+                options={(
                   [
                     ["all", "Semua"],
                     ["waiting", "Menunggu saldo"],
                     ["processing", "Diproses"],
                     ["refund_review", "Antrean Admin"],
                   ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={filter === id}
-                    onClick={() => setFilter(id)}
-                    className={`min-h-8 rounded-full border px-3 text-xs font-semibold ${
-                      filter === id
-                        ? "border-foreground bg-foreground text-background"
-                        : "border-border bg-surface text-muted-foreground"
-                    }`}
-                  >
-                    {label} {countOf(id)}
-                  </button>
-                ))}
-              </div>
+                ).map(([id, label]) => ({ id, label, count: countOf(id) }))}
+              />
               {shownRows.length === 0 && (
                 <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
                   Tidak ada preorder di filter ini.

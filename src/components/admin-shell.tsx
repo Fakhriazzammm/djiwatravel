@@ -22,7 +22,7 @@ export function CountBadge({ n, label }: { n: number; label: string }) {
 
 const adminUi = {
   canvas: "bg-background text-foreground",
-  surface: "rounded-2xl border border-border/70 bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.04)]",
+  surface: "rounded-2xl border border-border bg-surface",
   control: "min-h-11 rounded-xl text-[13px]",
   label: "text-[11px] font-medium text-muted-foreground",
   value: "tabular-nums text-base font-semibold tracking-tight",
@@ -355,7 +355,7 @@ export function AdminShell({
           {tabBar && (
             <nav
               aria-label={`Bagian ${tabBar.label}`}
-              className="mx-auto mt-2.5 flex max-w-[1360px] gap-1.5 overflow-x-auto pb-0.5"
+              className="mx-auto mt-2.5 flex max-w-[1360px] overflow-x-auto border border-border bg-surface"
             >
               {tabBar.tabs.map((tab) => {
                 const [path, hash] = tab.href.split("#");
@@ -365,7 +365,7 @@ export function AdminShell({
                     to={path as never}
                     hash={hash ?? ""}
                     aria-current={tab.active ? "page" : undefined}
-                    className={`inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red ${tab.active ? "bg-foreground text-background" : "bg-secondary text-muted-foreground hover:text-foreground"}`}
+                    className={`inline-flex h-9 shrink-0 items-center px-4 font-mono text-[11px] font-medium uppercase tracking-[0.08em] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red ${tab.active ? "bg-foreground text-background" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}
                   >
                     {tab.label}
                     {tabBadges?.[tab.href] ? (
@@ -427,26 +427,26 @@ export function AdminStatStrip({
           ? "text-[#137a48]"
           : "text-muted-foreground";
   return (
-    <div className={`grid grid-cols-2 gap-2 ${cols} ${className}`}>
+    <div className={`grid grid-cols-2 gap-px border border-border bg-border ${cols} ${className}`}>
       {items.map((item) => {
         const content = (
           <>
-            <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="truncate font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
               {item.label}
             </p>
-            <p className="mt-0.5 truncate text-xl font-bold tabular-nums tracking-tight">
+            <p className="mt-1 truncate text-[22px] font-medium leading-tight tabular-nums">
               {item.value}
             </p>
             {item.detail && (
               <p
-                className={`line-clamp-2 break-words text-[11px] font-semibold leading-snug ${toneClass(item.tone)}`}
+                className={`line-clamp-2 break-words font-mono text-[10.5px] leading-snug ${toneClass(item.tone)}`}
               >
                 {item.detail}
               </p>
             )}
           </>
         );
-        const base = "block min-w-0 rounded-xl border border-border/70 bg-surface px-3 py-2.5";
+        const base = "block min-w-0 bg-surface px-3 py-3";
         return item.href ? (
           <Link
             key={item.label}

@@ -1,3 +1,4 @@
+import { SectionHeader } from "@/components/admin-esim-ui";
 import { CircleX, Eye, EyeOff, LoaderCircle, ShieldCheck, X } from "lucide-react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
@@ -170,6 +171,7 @@ function AdminProvisioning() {
           </AdminSurface>
         ) : (
           <>
+            <SectionHeader title="Antrean provisioning" meta={`${mask(queue.length)} order`} />
             <div className="flex items-start gap-3">
               <AdminSurface className="min-w-0 flex-1 p-3">
                 <div className="overflow-auto">

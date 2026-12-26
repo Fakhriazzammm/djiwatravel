@@ -449,3 +449,17 @@ body {
 .admin-flat :is([class*="rounded"]):not([role="switch"], [role="switch"] *, [class*="size-"]) {
   border-radius: 2px;
 }
+
+/* Admin tables: mono caps headers, hairline rows, compact. */
+.admin-flat thead th,
+.admin-flat thead [role="columnheader"] {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.admin-flat table td {
+  font-variant-numeric: tabular-nums;
+}

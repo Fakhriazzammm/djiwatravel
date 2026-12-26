@@ -1,5 +1,6 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
+import { FilterChips } from "@/components/admin-esim-ui";
 import { requireAdmin } from "@/lib/admin-guard";
 import { getAdminVouchers, saveAdminVoucher } from "@/lib/voucher.fn";
 import {
@@ -209,22 +210,19 @@ function AdminVouchers() {
             Voucher baru
           </button>
         </div>
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {(["Semua", "Aktif", "Dijadwalkan", "Berakhir", "Nonaktif"] as const).map((f) => (
-            <button
-              key={f}
-              type="button"
-              aria-pressed={filter === f}
-              onClick={() => setFilter(f)}
-              className={`min-h-8 rounded-full border px-3 text-xs font-semibold ${
-                filter === f
-                  ? "border-foreground bg-foreground text-background"
-                  : "border-border bg-surface text-muted-foreground"
-              }`}
-            >
-              {f} {f === "Semua" ? vouchers.length : (counts[f] ?? 0)}
-            </button>
-          ))}
+        <div className="mt-3">
+          <FilterChips
+            label="Filter status voucher"
+            value={filter}
+            onChange={setFilter}
+            options={(["Semua", "Aktif", "Dijadwalkan", "Berakhir", "Nonaktif"] as const).map(
+              (f) => ({
+                id: f,
+                label: f,
+                count: f === "Semua" ? vouchers.length : (counts[f] ?? 0),
+              }),
+            )}
+          />
         </div>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
