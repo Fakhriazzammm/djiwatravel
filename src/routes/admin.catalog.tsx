@@ -391,10 +391,18 @@ function AdminCatalogPage() {
             {
               label: "Profit",
               value: ruleSummary.percentLabel,
-              detail:
+              detail: [
                 ruleSummary.countryCount + ruleSummary.packageCount > 0
                   ? `${ruleSummary.countryCount} negara · ${ruleSummary.packageCount} paket khusus`
                   : "semua paket",
+                kpi.averageMarginPercent === null
+                  ? null
+                  : `margin rata-rata ${kpi.averageMarginPercent.toFixed(1)}%`,
+                kpi.lossMakingCount > 0 ? `${kpi.lossMakingCount} paket rugi` : null,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+              tone: kpi.lossMakingCount > 0 ? "danger" : "neutral",
             },
             ...(firstyOps
               ? [

@@ -36,6 +36,16 @@ function AdminPreorders() {
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [filter, setFilter] = useState<"all" | "waiting" | "processing" | "refund_review">("all");
+  const kindOf = (row: (typeof data.rows)[number]) =>
+    row.preorderStatus === "refund_review"
+      ? "refund_review"
+      : row.preorderStatus === "processing"
+        ? "processing"
+        : "waiting";
+  const countOf = (f: typeof filter) =>
+    f === "all" ? data.rows.length : data.rows.filter((row) => kindOf(row) === f).length;
+  const shownRows = data.rows.filter((row) => filter === "all" || kindOf(row) === filter);
 
   const refresh = async () => {
     setRefreshing(true);
@@ -173,7 +183,36 @@ function AdminPreorders() {
             </div>
           ) : (
             <div className="mt-3 space-y-2">
-              {data.rows.map((row) => {
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    ["all", "Semua"],
+                    ["waiting", "Menunggu saldo"],
+                    ["processing", "Diproses"],
+                    ["refund_review", "Antrean Admin"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={filter === id}
+                    onClick={() => setFilter(id)}
+                    className={`min-h-8 rounded-full border px-3 text-xs font-semibold ${
+                      filter === id
+                        ? "border-foreground bg-foreground text-background"
+                        : "border-border bg-surface text-muted-foreground"
+                    }`}
+                  >
+                    {label} {countOf(id)}
+                  </button>
+                ))}
+              </div>
+              {shownRows.length === 0 && (
+                <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+                  Tidak ada preorder di filter ini.
+                </p>
+              )}
+              {shownRows.map((row) => {
                 const review = row.preorderStatus === "refund_review";
                 const processing = row.preorderStatus === "processing";
                 const action = row.providerOrderNo ? "check_provider" : "buy";

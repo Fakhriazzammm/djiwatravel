@@ -225,6 +225,8 @@ export type AdminCatalogKpi = {
   affordableCount: number;
   unknownBalanceCount: number;
   averageMarginPercent: number | null;
+  /** Packages sold at or below provider cost. */
+  lossMakingCount: number;
   cheapestSellingPriceIdr: number | null;
   priciestSellingPriceIdr: number | null;
 };
@@ -241,6 +243,7 @@ export function summarizeAdminCatalog(
     unaffordableCount: allRows.filter((row) => row.affordable === false).length,
     affordableCount: allRows.filter((row) => row.affordable === true).length,
     unknownBalanceCount: allRows.filter((row) => row.affordable === null).length,
+    lossMakingCount: allRows.filter((row) => row.marginIdr <= 0).length,
     averageMarginPercent:
       margins.length === 0
         ? null
