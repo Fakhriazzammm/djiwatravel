@@ -438,7 +438,9 @@ export function AdminStatStrip({
               {item.value}
             </p>
             {item.detail && (
-              <p className={`truncate text-[11px] font-semibold ${toneClass(item.tone)}`}>
+              <p
+                className={`line-clamp-2 break-words text-[11px] font-semibold leading-snug ${toneClass(item.tone)}`}
+              >
                 {item.detail}
               </p>
             )}

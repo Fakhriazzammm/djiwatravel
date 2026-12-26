@@ -374,8 +374,6 @@ function AdminCatalogPage() {
             <div className="admin-progress" role="progressbar" aria-label="Memproses" />
           ) : null}
         </div>
-        {firstyOps && <AdminFirstyWebhookCard />}
-        {firstyOps && <AdminFirstySubscriptionPlanForm />}
         <AdminStatStrip
           columns={firstyOps ? 4 : 3}
           items={[
@@ -431,7 +429,7 @@ function AdminCatalogPage() {
 
         {/* Toolbar */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <label className="flex min-h-10 min-w-0 flex-1 basis-32 items-center gap-2 rounded-xl border border-border bg-surface px-3 shadow-sm sm:min-h-11">
+          <label className="flex min-h-10 min-w-0 flex-1 basis-full items-center sm:basis-48 gap-2 rounded-xl border border-border bg-surface px-3 shadow-sm sm:min-h-11">
             <Search className="size-4 text-muted-foreground" />
             <input
               value={qDraft}
@@ -981,6 +979,19 @@ function AdminCatalogPage() {
             </button>
           </div>
         </div>
+        {firstyOps && (
+          <details className="group rounded-xl border border-border/70 bg-surface">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-[13px] font-semibold">
+              Alat Firsty: webhook &amp; paket langganan
+              <span className="text-xs text-muted-foreground group-open:hidden">Buka</span>
+              <span className="hidden text-xs text-muted-foreground group-open:inline">Tutup</span>
+            </summary>
+            <div className="space-y-2 border-t border-border/70 p-2">
+              <AdminFirstyWebhookCard />
+              <AdminFirstySubscriptionPlanForm />
+            </div>
+          </details>
+        )}
       </div>
 
       {/* Rules + history sheet: reachable from the toolbar, never behind a scroll */}
