@@ -57,7 +57,7 @@ import { rupiah } from "@/lib/pricing";
 const isFirstyPackageId = (id: string) => id.trim().startsWith("firsty:");
 
 function Wrap({ embedded, children }: { embedded: boolean; children: ReactNode }) {
-  return embedded ? <Fragment>{children}</Fragment> : <Wrap embedded={embedded}>{children}</Wrap>;
+  return embedded ? <Fragment>{children}</Fragment> : <Page>{children}</Page>;
 }
 
 /** The whole eSIM detail. `embedded` drops the page chrome so /my-esim can show it under the eSIM chips. */
