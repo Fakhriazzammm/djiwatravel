@@ -46,6 +46,7 @@ import { Route as AdminFeedsRouteImport } from './routes/admin.feeds'
 import { Route as AdminFinanceRouteImport } from './routes/admin.finance'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
+import { Route as AdminNotificationsComposeRouteImport } from './routes/admin.notifications-compose'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
 import { Route as AdminOverviewRouteImport } from './routes/admin.overview'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
@@ -335,6 +336,12 @@ const AdminNotificationsRoute = AdminNotificationsRouteImport.update({
   path: '/admin/notifications',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminNotificationsComposeRoute =
+  AdminNotificationsComposeRouteImport.update({
+    id: '/admin/notifications-compose',
+    path: '/admin/notifications-compose',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AdminOrdersRoute = AdminOrdersRouteImport.update({
   id: '/admin/orders',
   path: '/admin/orders',
@@ -897,6 +904,7 @@ export interface FileRoutesByFullPath {
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/notifications': typeof AdminNotificationsRoute
+  '/admin/notifications-compose': typeof AdminNotificationsComposeRoute
   '/admin/orders': typeof AdminOrdersRouteWithChildren
   '/admin/overview': typeof AdminOverviewRoute
   '/admin/payments': typeof AdminPaymentsRoute
@@ -1039,6 +1047,7 @@ export interface FileRoutesByTo {
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/notifications': typeof AdminNotificationsRoute
+  '/admin/notifications-compose': typeof AdminNotificationsComposeRoute
   '/admin/orders': typeof AdminOrdersRouteWithChildren
   '/admin/overview': typeof AdminOverviewRoute
   '/admin/payments': typeof AdminPaymentsRoute
@@ -1182,6 +1191,7 @@ export interface FileRoutesById {
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/notifications': typeof AdminNotificationsRoute
+  '/admin/notifications-compose': typeof AdminNotificationsComposeRoute
   '/admin/orders': typeof AdminOrdersRouteWithChildren
   '/admin/overview': typeof AdminOverviewRoute
   '/admin/payments': typeof AdminPaymentsRoute
@@ -1326,6 +1336,7 @@ export interface FileRouteTypes {
     | '/admin/finance'
     | '/admin/login'
     | '/admin/notifications'
+    | '/admin/notifications-compose'
     | '/admin/orders'
     | '/admin/overview'
     | '/admin/payments'
@@ -1468,6 +1479,7 @@ export interface FileRouteTypes {
     | '/admin/finance'
     | '/admin/login'
     | '/admin/notifications'
+    | '/admin/notifications-compose'
     | '/admin/orders'
     | '/admin/overview'
     | '/admin/payments'
@@ -1610,6 +1622,7 @@ export interface FileRouteTypes {
     | '/admin/finance'
     | '/admin/login'
     | '/admin/notifications'
+    | '/admin/notifications-compose'
     | '/admin/orders'
     | '/admin/overview'
     | '/admin/payments'
@@ -1753,6 +1766,7 @@ export interface RootRouteChildren {
   AdminFinanceRoute: typeof AdminFinanceRoute
   AdminLoginRoute: typeof AdminLoginRoute
   AdminNotificationsRoute: typeof AdminNotificationsRoute
+  AdminNotificationsComposeRoute: typeof AdminNotificationsComposeRoute
   AdminOrdersRoute: typeof AdminOrdersRouteWithChildren
   AdminOverviewRoute: typeof AdminOverviewRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
@@ -2110,6 +2124,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/notifications'
       fullPath: '/admin/notifications'
       preLoaderRoute: typeof AdminNotificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/notifications-compose': {
+      id: '/admin/notifications-compose'
+      path: '/admin/notifications-compose'
+      fullPath: '/admin/notifications-compose'
+      preLoaderRoute: typeof AdminNotificationsComposeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/orders': {
@@ -2936,6 +2957,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminFinanceRoute: AdminFinanceRoute,
   AdminLoginRoute: AdminLoginRoute,
   AdminNotificationsRoute: AdminNotificationsRoute,
+  AdminNotificationsComposeRoute: AdminNotificationsComposeRoute,
   AdminOrdersRoute: AdminOrdersRouteWithChildren,
   AdminOverviewRoute: AdminOverviewRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,

@@ -1,4 +1,4 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { requireAdmin } from "@/lib/admin-guard";
 import { getAdminNotifications, revokeAdminNotification } from "@/lib/admin-notifications.fn";
@@ -121,6 +121,15 @@ function AdminNotifications() {
       subtitle="Pantau notifikasi pelanggan: status baca, pengiriman push, dan tarik notifikasi yang keliru."
     >
       <div className="space-y-2">
+        <Link
+          to="/admin/notifications-compose"
+          className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-border bg-background px-4 text-sm font-semibold"
+        >
+          Tulis notifikasi baru
+          <span className="text-xs font-normal text-muted-foreground">
+            Template · pratinjau · kirim
+          </span>
+        </Link>
         <AdminStatStrip
           columns={5}
           items={[
