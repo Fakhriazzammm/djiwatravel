@@ -9,6 +9,7 @@ import {
   rupiahShort,
 } from "@/components/admin-traffic-parts";
 import type { TrafficDashboard } from "@/lib/traffic-dashboard";
+import { destinations } from "@/lib/catalog";
 import { buildTrackedLink, toCsv } from "@/lib/traffic-growth";
 
 const id = (v: number) => v.toLocaleString("id-ID");
@@ -124,6 +125,12 @@ const CHANNELS: Array<{ label: string; source: string; medium: string }> = [
 const PAGES: Array<{ label: string; path: string }> = [
   { label: "Beranda", path: "/" },
   { label: "Katalog eSIM", path: "/explore" },
+  ...[...destinations]
+    .sort((a, b) => a.nameId.localeCompare(b.nameId, "id"))
+    .map((d) => ({
+      label: `Destinasi: ${d.nameId}`,
+      path: `/destination/${d.code.toLowerCase()}`,
+    })),
 ];
 
 /** One tap copies a ready tracked link; the campaign name is the channel plus the current month. */
