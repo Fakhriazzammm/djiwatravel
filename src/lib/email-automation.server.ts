@@ -234,7 +234,7 @@ async function sweepOrderStatus(kind: "shopping_status" | "shipping_status") {
     ? ["PAID", "PURCHASED", "SHIPPED", "ARRIVED", "DELIVERED"]
     : ["PAID", "SHIPPED", "ARRIVED", "DELIVERED"];
   const rows = await pool.query(
-    `select s.id, s.public_code, s.status, s.courier, s.tracking_number, lower(trim(p.email)) as email
+    `select s.id, s.public_code, s.status, s.courier, s.tracking_number, s.customer_auth_subject, lower(trim(p.email)) as email
        from public.${table} s
        join public.customer_profiles p on p.auth_user_id = s.customer_auth_subject
       where s.status = any($1::text[]) and s.updated_at > now() - interval '3 days'
@@ -245,10 +245,24 @@ async function sweepOrderStatus(kind: "shopping_status" | "shipping_status") {
   for (const row of rows.rows as Array<Record<string, unknown>>) {
     const status = String(row["status"]);
     const copy = STATUS_COPY[status];
-    if (!copy || !row["email"]) continue;
+    if (!copy) continue;
     const id = String(row["id"]);
     const code = String(row["public_code"]);
     const label = shopping ? "Titip Belanja" : "Kirim Barang";
+    // In-app + push share the email's switch and once-per-status idempotency.
+    if (row["customer_auth_subject"]) {
+      const { createCustomerNotification } = await import("./push.server");
+      await createCustomerNotification({
+        subject: String(row["customer_auth_subject"]),
+        type: "order_status",
+        title: `${label}: ${copy.title}`,
+        body: `${copy.body} Kode ${code}.`,
+        href: shopping ? `/titip-belanja/pesanan/${id}` : `/kirim-barang/${id}`,
+        eventKey: `${kind}:${status}:${id}`,
+        source: "email-automation",
+      }).catch(() => undefined);
+    }
+    if (!row["email"]) continue;
     const href = `${APP_ORIGIN}${shopping ? `/titip-belanja/pesanan/${id}` : `/kirim-barang/${id}`}`;
     const rowsOut: Array<[string, string]> = [["Kode pesanan", code]];
     if (status === "SHIPPED" && row["tracking_number"]) {

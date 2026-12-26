@@ -26,12 +26,12 @@ export const AUTOMATION_INFO: Record<
   },
   shopping_status: {
     label: "Status Titip Belanja",
-    detail: "Dibayar, dibeli, dikirim, tiba, dan diterima.",
+    detail: "Email dan push: dibayar, dibeli, dikirim, tiba, dan diterima.",
     optional: false,
   },
   shipping_status: {
     label: "Status Kirim Barang",
-    detail: "Dibayar, dikirim, tiba, dan diterima.",
+    detail: "Email dan push: dibayar, dikirim, tiba, dan diterima.",
     optional: false,
   },
   low_quota: {
