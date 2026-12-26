@@ -19,6 +19,7 @@ import { requireAdmin } from "@/lib/admin-guard";
 import { getAdminOrders, getAdminOrdersSummary } from "@/lib/admin-read-model.fn";
 import {
   ADMIN_ORDER_MODES,
+  ADMIN_ORDER_PERIOD_TABS,
   ADMIN_ORDER_RANGES,
   ADMIN_ORDER_STATUSES,
   ADMIN_ORDERS_PAGE_SIZE,
@@ -30,7 +31,15 @@ import {
   projectAdminCustomer,
   projectAdminPrivacy,
 } from "@/lib/admin-display";
-import { SectionHeader, EsimKpis, FilterChips, UsageBar } from "@/components/admin-esim-ui";
+import {
+  ActivityPanel,
+  EsimKpis,
+  FilterChips,
+  PeriodStrip,
+  PeriodTabs,
+  SectionHeader,
+  UsageBar,
+} from "@/components/admin-esim-ui";
 import {
   AdminShell,
   AdminSurface,
@@ -42,8 +51,27 @@ import {
 const RANGE_LABEL: Record<(typeof ADMIN_ORDER_RANGES)[number], string> = {
   ALL: "Semua waktu",
   TODAY: "Hari ini",
+  YESTERDAY: "Kemarin",
+  WEEK: "Minggu ini",
+  LAST_WEEK: "Minggu lalu",
+  MONTH: "Bulan ini",
+  LAST_MONTH: "Bulan lalu",
+  "3M": "3 bulan",
+  "6M": "6 bulan",
   "7D": "7 hari",
   "30D": "30 hari",
+};
+const ACTIVITY_TAG: Record<string, [string, "neutral" | "good" | "warn" | "danger"]> = {
+  PAYMENT_PENDING: ["Menunggu", "warn"],
+  ORDER_CREATED: ["Order", "neutral"],
+  PAYMENT_CONFIRMED: ["Dibayar", "warn"],
+  PROVISIONING: ["Diproses", "warn"],
+  PROVISIONING_FAILED: ["Gagal", "danger"],
+  READY: ["Siap", "good"],
+  INSTALLED: ["Terpasang", "good"],
+  EXPIRED: ["Kedaluwarsa", "neutral"],
+  CANCELLED: ["Batal", "danger"],
+  REFUNDED: ["Refund", "danger"],
 };
 const MODE_LABEL: Record<(typeof ADMIN_ORDER_MODES)[number], string> = {
   ALL: "Semua jenis",
@@ -211,6 +239,54 @@ function AdminOrdersList() {
   return (
     <AdminShell title="Orders" subtitle="Daftar order Travel">
       <div className="space-y-2">
+        <PeriodTabs
+          tabs={ADMIN_ORDER_PERIOD_TABS}
+          value={search.range as (typeof ADMIN_ORDER_PERIOD_TABS)[number][0]}
+          onChange={(range) => go({ range, page: 0 })}
+        />
+        {summary && (
+          <div className="grid gap-2 lg:grid-cols-[220px_1fr]">
+            <button
+              type="button"
+              onClick={() =>
+                go({
+                  status: search.status === "PAYMENT_PENDING" ? "ALL" : "PAYMENT_PENDING",
+                  page: 0,
+                })
+              }
+              className="border border-border bg-surface px-4 py-4 text-left hover:bg-secondary"
+            >
+              <b className="block text-[44px] font-light leading-none tabular-nums">
+                {summary.pending}
+              </b>
+              <span className="mt-3 block font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                Menunggu bayar
+              </span>
+              <span className="block font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
+                semua waktu
+              </span>
+            </button>
+            <ActivityPanel
+              title="Aktivitas langsung · order"
+              items={summary.activity.map((a, i) => {
+                const [tag, tone] = ACTIVITY_TAG[a.status] ?? [
+                  humanizeAdminStatus(a.status),
+                  "neutral" as const,
+                ];
+                return {
+                  id: `${a.code}-${i}`,
+                  tag,
+                  tone,
+                  at: a.at,
+                  text: `${a.code}${a.preorder ? " · pre-order" : ""} · ${
+                    privateMode ? "Rp ••••" : `Rp ${a.amount.toLocaleString("id-ID")}`
+                  }`,
+                };
+              })}
+            />
+          </div>
+        )}
+        <SectionHeader title="Ringkasan order" meta="Total semua waktu" />
         {summary && (
           <EsimKpis
             testId="admin-orders-summary"
@@ -228,6 +304,18 @@ function AdminOrdersList() {
                     active: search.status === stat.status,
                   }
                 : {}),
+            }))}
+          />
+        )}
+        {summary && (
+          <PeriodStrip
+            active={search.range as never}
+            onSelect={(range) => go({ range: range as typeof search.range, page: 0 })}
+            items={summary.periods.map((p) => ({
+              key: p.key,
+              label: RANGE_LABEL[p.key],
+              orders: p.orders,
+              amount: privateMode ? "Rp ••••" : `Rp ${p.revenue.toLocaleString("id-ID")}`,
             }))}
           />
         )}
@@ -374,20 +462,6 @@ function AdminOrdersList() {
               {ADMIN_ORDER_MODES.map((value) => (
                 <option key={value} value={value}>
                   {MODE_LABEL[value]}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Filter waktu order"
-              value={search.range}
-              onChange={(event) =>
-                go({ range: event.target.value as typeof search.range, page: 0 })
-              }
-              className={selectClass}
-            >
-              {ADMIN_ORDER_RANGES.map((value) => (
-                <option key={value} value={value}>
-                  {RANGE_LABEL[value]}
                 </option>
               ))}
             </select>

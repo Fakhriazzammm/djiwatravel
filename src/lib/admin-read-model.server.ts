@@ -163,7 +163,42 @@ export const normalizeAdminOrdersQuery = (input: AdminOrdersQuery = {}) => ({
     : "ALL",
 });
 
-const RANGE_INTERVAL: Record<string, string> = { TODAY: "1 day", "7D": "7 days", "30D": "30 days" };
+/** Order-date window [start, end) for a period tab, in Jakarta calendar time. ALL has no window. */
+const JKT = sql`'Asia/Jakarta'`;
+const jktDay = sql`(date_trunc('day', now() at time zone ${JKT}))`;
+const jktWeek = sql`(date_trunc('week', now() at time zone ${JKT}))`;
+const jktMonth = sql`(date_trunc('month', now() at time zone ${JKT}))`;
+const PERIOD_BOUNDS: Record<
+  string,
+  { start: ReturnType<typeof sql>; end: ReturnType<typeof sql> | null }
+> = {
+  TODAY: { start: sql`${jktDay} at time zone ${JKT}`, end: null },
+  YESTERDAY: {
+    start: sql`(${jktDay} - interval '1 day') at time zone ${JKT}`,
+    end: sql`${jktDay} at time zone ${JKT}`,
+  },
+  WEEK: { start: sql`${jktWeek} at time zone ${JKT}`, end: null },
+  LAST_WEEK: {
+    start: sql`(${jktWeek} - interval '7 days') at time zone ${JKT}`,
+    end: sql`${jktWeek} at time zone ${JKT}`,
+  },
+  MONTH: { start: sql`${jktMonth} at time zone ${JKT}`, end: null },
+  LAST_MONTH: {
+    start: sql`(${jktMonth} - interval '1 month') at time zone ${JKT}`,
+    end: sql`${jktMonth} at time zone ${JKT}`,
+  },
+  "3M": { start: sql`now() - interval '3 months'`, end: null },
+  "6M": { start: sql`now() - interval '6 months'`, end: null },
+  "7D": { start: sql`now() - interval '7 days'`, end: null },
+  "30D": { start: sql`now() - interval '30 days'`, end: null },
+};
+const periodFilter = (range: string, column = sql`o.created_at`) => {
+  const b = PERIOD_BOUNDS[range];
+  if (!b) return sql``;
+  return b.end
+    ? sql`and ${column} >= ${b.start} and ${column} < ${b.end}`
+    : sql`and ${column} >= ${b.start}`;
+};
 
 export const getAdminOrdersHandler = async (input: AdminOrdersQuery = {}) => {
   await requireAdmin();
@@ -177,12 +212,7 @@ export const getAdminOrdersHandler = async (input: AdminOrdersQuery = {}) => {
     : sql``;
   const statusFilter = query.status === "ALL" ? sql`` : sql`and o.status = ${query.status}`;
   const modeFilter = query.mode === "ALL" ? sql`` : sql`and o.fulfillment_mode = ${query.mode}`;
-  const rangeInterval = RANGE_INTERVAL[query.range];
-  const rangeFilter = rangeInterval
-    ? query.range === "TODAY"
-      ? sql`and o.created_at >= date_trunc('day', now())`
-      : sql`and o.created_at >= now() - ${rangeInterval}::interval`
-    : sql``;
+  const rangeFilter = periodFilter(query.range);
   const result = await db.execute(sql`
     select o.id, o.public_order_code, o.status, o.currency_code, o.total_amount,
            o.paid_at, o.fulfillment_mode, o.topup_for_order_id is not null as is_topup,
@@ -272,7 +302,39 @@ export const getAdminOrdersSummaryHandler = async () => {
       from public.customer_orders
   `);
   const row = (result.rows[0] ?? {}) as Row;
+  const periodKeys = ["TODAY", "YESTERDAY", "WEEK", "LAST_WEEK", "MONTH", "LAST_MONTH"] as const;
+  const periodRows = await Promise.all(
+    periodKeys.map((key) =>
+      db.execute(sql`
+        select count(*) as orders,
+               coalesce(sum(total_amount) filter (
+                 where paid_at is not null and currency_code = 'IDR'
+                   and status not in ('CANCELLED', 'REFUNDED')), 0) as revenue
+          from public.customer_orders o
+         where true ${periodFilter(key, sql`o.created_at`)}`),
+    ),
+  );
+  const periods = periodKeys.map((key, i) => ({
+    key,
+    orders: number((periodRows[i]?.rows[0] ?? {}) as Row, "orders"),
+    revenue: number((periodRows[i]?.rows[0] ?? {}) as Row, "revenue"),
+  }));
+  const activityRows = await db.execute(sql`
+    select o.public_order_code, o.status, o.total_amount, o.currency_code, o.fulfillment_mode,
+           o.updated_at, (o.paid_at is not null) as paid
+      from public.customer_orders o
+     order by o.updated_at desc limit 8`);
+  const activity = (activityRows.rows as Row[]).map((r) => ({
+    code: text(r, "public_order_code") ?? "",
+    status: text(r, "status") ?? "",
+    amount: number(r, "total_amount"),
+    currency: text(r, "currency_code") ?? "IDR",
+    preorder: text(r, "fulfillment_mode") === "preorder",
+    at: text(r, "updated_at"),
+  }));
   return {
+    periods,
+    activity,
     total: number(row, "total"),
     today: number(row, "today"),
     pending: number(row, "pending"),

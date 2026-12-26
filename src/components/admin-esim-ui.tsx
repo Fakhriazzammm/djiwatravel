@@ -139,3 +139,117 @@ export function UsageBar({ percent, label }: { percent: number | null; label: Re
     </div>
   );
 }
+
+/** Joined period tabs (Hari ini, Kemarin, Minggu ini ...). */
+export function PeriodTabs<T extends string>({
+  tabs,
+  value,
+  onChange,
+}: {
+  tabs: ReadonlyArray<readonly [T, string]>;
+  value: T;
+  onChange: (id: T) => void;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label="Periode"
+      className="flex max-w-full overflow-x-auto border border-border bg-surface"
+    >
+      {tabs.map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={value === id}
+          onClick={() => onChange(id)}
+          className={`h-9 shrink-0 whitespace-nowrap px-4 font-mono text-[11px] font-medium uppercase tracking-[0.1em] ${
+            value === id
+              ? "bg-foreground text-background"
+              : "text-muted-foreground hover:bg-secondary"
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Per-period comparison cells (orders + revenue). Clicking a cell selects that period. */
+export function PeriodStrip<T extends string>({
+  items,
+  active,
+  onSelect,
+}: {
+  items: ReadonlyArray<{ key: T; label: string; orders: number; amount: string }>;
+  active: T;
+  onSelect: (key: T) => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-px border border-border bg-border sm:grid-cols-3 lg:grid-cols-6">
+      {items.map((p) => (
+        <button
+          key={p.key}
+          type="button"
+          onClick={() => onSelect(p.key)}
+          aria-pressed={active === p.key}
+          className={`min-w-0 px-3 py-2.5 text-left hover:bg-secondary ${active === p.key ? "bg-brand-red-soft" : "bg-surface"}`}
+        >
+          <span className={`block truncate ${MONO_LABEL}`}>
+            {p.label} · {p.orders} order
+          </span>
+          <b className="mt-0.5 block truncate text-[15px] font-medium tabular-nums">{p.amount}</b>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export type ActivityItem = { id: string; tag: string; tone: Tone; text: string; at: string | null };
+
+const ago = (iso: string | null): string => {
+  if (!iso) return "";
+  const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
+  if (s < 60) return "baru saja";
+  if (s < 3600) return `${Math.floor(s / 60)} mnt lalu`;
+  if (s < 86400) return `${Math.floor(s / 3600)} jam lalu`;
+  return `${Math.floor(s / 86400)} hari lalu`;
+};
+
+/** "Aktivitas langsung": the latest events as rows with a mono tag, message and relative time. */
+export function ActivityPanel({ title, items }: { title: string; items: ActivityItem[] }) {
+  return (
+    <div className="min-w-0 border border-border bg-surface" data-testid="admin-activity">
+      <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
+        <span className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.1em]">
+          <span aria-hidden="true" className="size-2 rounded-full bg-emerald-500" />
+          {title}
+        </span>
+        <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
+          {items.length} kejadian
+        </span>
+      </div>
+      {items.length === 0 ? (
+        <p className="px-3 py-4 text-xs text-muted-foreground">Belum ada aktivitas.</p>
+      ) : (
+        <ul>
+          {items.map((it) => (
+            <li
+              key={it.id}
+              className="grid grid-cols-[84px_1fr_auto] items-center gap-3 border-b border-border/70 px-3 py-1.5 text-[12.5px] last:border-0"
+            >
+              <span
+                className={`font-mono text-[10px] font-semibold uppercase tracking-[0.08em] ${toneText[it.tone]}`}
+              >
+                {it.tag}
+              </span>
+              <span className="min-w-0 truncate">{it.text}</span>
+              <span className="font-mono text-[10.5px] text-muted-foreground">{ago(it.at)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

@@ -9,6 +9,7 @@ import {
   StatusPill,
 } from "@/components/admin-shell";
 import { getAdminReadiness } from "@/lib/admin-readiness.fn";
+import { SectionHeader } from "@/components/admin-esim-ui";
 import { AdminHomeEsimPanel } from "@/components/admin-home-esim-panel";
 import { getAdminHomeEsimConfig } from "@/lib/home-esim-config.fn";
 import { AdminGeoPanel } from "@/components/admin-geo-panel";
@@ -75,6 +76,16 @@ function AdminSettings() {
   return (
     <AdminShell title="Pengaturan" subtitle="Server readiness">
       <div className="space-y-3">
+        <SectionHeader title="Pengaturan eSIM" meta="Beranda · berbagi eSIM" />
+        <section id="esim" className="scroll-mt-24">
+          <AdminHomeEsimPanel
+            initial={homeEsim.config}
+            version={homeEsim.version}
+            railPool={rail}
+          />
+        </section>
+        <AdminEsimSharingPanel initial={esimSharing.config} version={esimSharing.version} />
+        <SectionHeader title="Kesiapan sistem" meta={`${ready}/${counted.length} siap`} />
         <AdminSurface className="p-3" data-testid="admin-readiness-board">
           <div className="flex items-center justify-between gap-2">
             <SectionHeading
@@ -108,20 +119,12 @@ function AdminSettings() {
             <p>Secret dan raw provider payload tidak pernah ditampilkan.</p>
           </div>
         </AdminSurface>
-        <section id="esim" className="scroll-mt-24">
-          <AdminHomeEsimPanel
-            initial={homeEsim.config}
-            version={homeEsim.version}
-            railPool={rail}
-          />
-        </section>
         <section id="marketing" className="scroll-mt-24">
           <AdminGeoPanel initial={geo.config} version={geo.version} />
         </section>
         <section id="pwa" className="scroll-mt-24">
           <AdminPwaPanel initial={pwa.config} version={pwa.version} stats={pwa.stats} />
         </section>
-        <AdminEsimSharingPanel initial={esimSharing.config} version={esimSharing.version} />
         <section id="itinerary" className="scroll-mt-24">
           <AdminItineraryMapPanel
             initial={itineraryMap.config}
