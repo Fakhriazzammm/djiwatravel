@@ -148,7 +148,11 @@ export function TrafficPanel({
           value={s.orders}
           label="Pesanan dibayar"
           hint={
-            range.range === "semua" ? undefined : <Delta now={s.orders} before={s.previousOrders} />
+            s.orders > 0 && s.trackedOrders < s.orders ? (
+              `${s.trackedOrders}/${s.orders} terlacak asalnya`
+            ) : range.range === "semua" ? undefined : (
+              <Delta now={s.orders} before={s.previousOrders} />
+            )
           }
         />
         <Stat value={s.aov} format={formatRupiah} label="Rata-rata per pesanan" />

@@ -45,6 +45,7 @@ export type TrafficDashboard = {
     revenue: number;
     previousRevenue: number;
     orders: number;
+    trackedOrders: number;
     previousOrders: number;
     aov: number;
     visitors: number;

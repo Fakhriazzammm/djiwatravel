@@ -7,3 +7,10 @@ export const getSiteTraffic = createServerFn({ method: "GET" })
     const { getSiteTrafficHandler } = await import("./site-events.server");
     return getSiteTrafficHandler(data.period);
   });
+
+export const linkOrderToVisit = createServerFn({ method: "POST" })
+  .validator((data: unknown) => data)
+  .handler(async ({ data }) => {
+    const { linkOrderToVisitHandler } = await import("./site-events.server");
+    return linkOrderToVisitHandler(data);
+  });

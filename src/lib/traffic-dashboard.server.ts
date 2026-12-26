@@ -158,7 +158,9 @@ export async function getTrafficDashboardHandler(
         `select count(*)::int as v from traffic_bot_hits where kind='unknown_bot' and created_at >= ${SINCE} and created_at < ${UNTIL}`,
       ),
       q(
-        `${sales} select coalesce(sum(amount),0)::numeric as revenue, count(*)::int as orders from sales where at >= ${SINCE} and at < ${UNTIL}`,
+        `${sales} select coalesce(sum(amount),0)::numeric as revenue, count(*)::int as orders,
+                count(*) filter (where exists (select 1 from site_events e where e.event_name='order_start' and e.target = sales.id))::int as tracked
+           from sales where at >= ${SINCE} and at < ${UNTIL}`,
       ),
       q(
         `${sales} select coalesce(sum(amount),0)::numeric as revenue, count(*)::int as orders from sales where at >= ${PREV_SINCE} and at < ${PREV_UNTIL}`,
@@ -270,6 +272,7 @@ export async function getTrafficDashboardHandler(
         revenue,
         previousRevenue: n(salesPrev[0]?.["revenue"]),
         orders,
+        trackedOrders: n(sk?.["tracked"]),
         previousOrders: n(salesPrev[0]?.["orders"]),
         aov: orders > 0 ? Math.round(revenue / orders) : 0,
         visitors,

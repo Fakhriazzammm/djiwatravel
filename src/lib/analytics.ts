@@ -184,7 +184,14 @@ function sendSiteEvent(name: SiteEventName, path: string, target?: string) {
 
 /** Links this browser session to the order it just created (anonymous: order id only). */
 export function trackOrderStart(path: string, orderId: string) {
-  if (/^[A-Za-z0-9-]{8,60}$/.test(orderId)) sendSiteEvent("order_start", path, orderId);
+  if (!isBrowser() || !/^[A-Za-z0-9-]{8,60}$/.test(orderId)) return;
+  void import("./site-events.fn")
+    .then(({ linkOrderToVisit }) =>
+      linkOrderToVisit({ data: { orderId, sessionId: readSessionId(), path } }),
+    )
+    .catch(() => {
+      // Measurement must never affect checkout.
+    });
 }
 
 /** Records one click on a public page, labelled by an internal path or a short plain label. */

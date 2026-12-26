@@ -1,4 +1,5 @@
 import { pool } from "../db/client.server";
+import { z } from "zod";
 import { requireAdmin } from "./admin-guard";
 import {
   siteEventInput,
@@ -26,6 +27,47 @@ export async function recordSiteEvent(raw: unknown): Promise<{ ok: true }> {
     );
   } catch (error) {
     console.warn("[travel] site event not stored", error instanceof Error ? error.message : "");
+  }
+  return { ok: true };
+}
+
+const linkOrderInput = z.object({
+  orderId: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9-]{8,60}$/),
+  sessionId: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_-]{8,64}$/),
+  path: z.string().trim().max(200),
+});
+
+/**
+ * Links a just-created order to the visit that made it (target = order id). It runs as a server
+ * function, not the page beacon, so ad blockers cannot drop it and package codes with dots or
+ * underscores cannot fail path rules. Source and device are copied from the session's first
+ * event; a session with no events still yields a "(langsung)" order rather than "Tidak terlacak".
+ */
+export async function linkOrderToVisitHandler(raw: unknown): Promise<{ ok: true }> {
+  const input = linkOrderInput.parse(raw);
+  const path = `/${input.path.replace(/[^A-Za-z0-9_/-]+/g, "-").replace(/^\/+/, "")}`.slice(0, 120);
+  try {
+    await pool.query(
+      `insert into site_events (event_name, path, target, session_id, referrer_host, utm_source, device)
+       select 'order_start', $3, $1, $2, f.referrer_host, f.utm_source, coalesce(f.device, 'other')
+         from (select 1) one
+         left join lateral (
+           select referrer_host, utm_source, device from site_events
+            where session_id = $2 and event_name <> 'order_start'
+            order by created_at asc limit 1) f on true
+        where (exists (select 1 from customer_orders where id::text = $1 and created_at > now() - interval '6 hours')
+            or exists (select 1 from shopping_orders where id::text = $1 and created_at > now() - interval '6 hours'))
+          and not exists (select 1 from site_events where event_name = 'order_start' and target = $1)`,
+      [input.orderId, input.sessionId, path],
+    );
+  } catch (error) {
+    console.warn("[travel] order visit not linked", error instanceof Error ? error.message : "");
   }
   return { ok: true };
 }
