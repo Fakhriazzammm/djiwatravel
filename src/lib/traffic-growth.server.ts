@@ -95,8 +95,18 @@ export async function getTrafficGrowth(
           group by 1 order by v desc limit 8`),
       q(`select path, target, count(*)::int v from site_events where event_name='click' and target is not null
             and ${inWin("created_at")} group by 1, 2 order by v desc, 1, 2 limit 15`),
-      q(`select id::text, on_day::text d, label from traffic_annotations
-          where on_day >= (now() - interval '90 days')::date order by on_day desc, created_at desc limit 20`),
+      q(`select id, d, label from (
+           select id::text, on_day::text d, label, created_at from traffic_annotations
+            where on_day >= (now() - interval '90 days')::date
+           union all
+           select id::text, (created_at at time zone 'Asia/Jakarta')::date::text,
+                  case action when 'voucher.create' then 'Voucher baru dibuat'
+                              when 'email_broadcast_send' then 'Email massal terkirim'
+                              else 'Notifikasi massal terkirim' end, created_at
+             from admin_audit_logs
+            where action in ('voucher.create','email_broadcast_send','notification_broadcast_send')
+              and created_at >= now() - interval '90 days'
+         ) e order by d desc, created_at desc limit 20`),
       q(`select
            count(*) filter (where event_name='page_view' and created_at > now() - interval '24 hours')::int pv,
            count(*) filter (where event_name='page_view' and created_at <= now() - interval '24 hours')::int pv_prev,

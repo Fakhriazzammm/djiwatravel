@@ -1,6 +1,5 @@
-import { useRouter } from "@tanstack/react-router";
-import { Download, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Download } from "lucide-react";
+import { useState } from "react";
 import {
   Block,
   Cap,
@@ -11,7 +10,6 @@ import {
 } from "@/components/admin-traffic-parts";
 import type { TrafficDashboard } from "@/lib/traffic-dashboard";
 import { buildTrackedLink, toCsv } from "@/lib/traffic-growth";
-import { addTrafficAnnotation, deleteTrafficAnnotation } from "@/lib/traffic-growth.fn";
 
 const id = (v: number) => v.toLocaleString("id-ID");
 const th = `${MONO} px-2 py-1 text-left font-semibold`;
@@ -116,135 +114,82 @@ function exportAll(data: TrafficDashboard) {
   for (const [name, csv] of sections) downloadCsv(`lalu-lintas-${name}-${day}.csv`, csv);
 }
 
+const CHANNELS: Array<{ label: string; source: string; medium: string }> = [
+  { label: "Instagram", source: "instagram", medium: "social" },
+  { label: "TikTok", source: "tiktok", medium: "social" },
+  { label: "Facebook", source: "facebook", medium: "social" },
+  { label: "WhatsApp", source: "whatsapp", medium: "chat" },
+  { label: "Email", source: "email", medium: "email" },
+];
+const PAGES: Array<{ label: string; path: string }> = [
+  { label: "Beranda", path: "/" },
+  { label: "Katalog eSIM", path: "/explore" },
+];
+
+/** One tap copies a ready tracked link; the campaign name is the channel plus the current month. */
 function TrackedLinkBuilder() {
-  const [f, setF] = useState({ path: "/", source: "instagram", medium: "social", campaign: "" });
-  const [copied, setCopied] = useState(false);
-  const link = useMemo(
-    () =>
-      typeof window === "undefined"
-        ? null
-        : buildTrackedLink({ origin: window.location.origin, ...f }),
-    [f],
-  );
-  const field = (key: keyof typeof f, label: string, placeholder: string) => (
-    <label className="grid gap-0.5">
-      <span className={MONO}>{label}</span>
-      <input
-        value={f[key]}
-        placeholder={placeholder}
-        onChange={(e) => {
-          setCopied(false);
-          setF({ ...f, [key]: e.target.value });
-        }}
-        className="h-8 border border-border bg-background px-2 text-xs"
-      />
-    </label>
-  );
+  const [pagePath, setPagePath] = useState("/");
+  const [copied, setCopied] = useState<string | null>(null);
+  const month = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" }).slice(0, 7);
+  const linkFor = (c: (typeof CHANNELS)[number]) =>
+    typeof window === "undefined"
+      ? null
+      : buildTrackedLink({
+          origin: window.location.origin,
+          path: pagePath,
+          source: c.source,
+          medium: c.medium,
+          campaign: `${c.source}-${month}`,
+        });
   return (
     <div>
-      <Cap>Buat tautan pelacak (UTM)</Cap>
-      <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-4">
-        {field("path", "Halaman", "/destination/jp")}
-        {field("source", "Sumber", "instagram")}
-        {field("medium", "Medium", "social")}
-        {field("campaign", "Kampanye", "natal-2026")}
-      </div>
-      <div className="mt-2 flex items-center gap-2">
-        <code className="min-w-0 flex-1 truncate border border-border bg-muted/40 px-2 py-1.5 text-[11px]">
-          {link ?? "Isi sumber dan kampanye"}
-        </code>
-        <button
-          type="button"
-          disabled={!link}
-          onClick={async () => {
-            if (link) {
-              await navigator.clipboard.writeText(link);
-              setCopied(true);
-            }
-          }}
-          className="h-8 border border-border px-3 text-xs disabled:opacity-40"
+      <Cap>Tautan pelacak (UTM): ketuk kanal untuk menyalin</Cap>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <select
+          value={pagePath}
+          onChange={(e) => setPagePath(e.target.value)}
+          aria-label="Halaman tujuan"
+          className="h-8 border border-border bg-background px-2 text-xs"
         >
-          {copied ? "Tersalin" : "Salin"}
-        </button>
+          {PAGES.map((p) => (
+            <option key={p.path} value={p.path}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+        {CHANNELS.map((c) => (
+          <button
+            key={c.source}
+            type="button"
+            onClick={async () => {
+              const link = linkFor(c);
+              if (!link) return;
+              await navigator.clipboard.writeText(link);
+              setCopied(c.source);
+            }}
+            className="h-8 border border-border px-3 text-xs hover:bg-muted/40"
+          >
+            {copied === c.source ? "Tersalin" : c.label}
+          </button>
+        ))}
       </div>
     </div>
   );
 }
 
 function Annotations({ items }: { items: NonNullable<TrafficDashboard["growth"]>["annotations"] }) {
-  const router = useRouter();
-  const [day, setDay] = useState(() =>
-    new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" }),
-  );
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const run = async (action: () => Promise<unknown>) => {
-    setBusy(true);
-    try {
-      await action();
-      await router.invalidate();
-    } finally {
-      setBusy(false);
-    }
-  };
   return (
     <div>
-      <Cap>Catatan peristiwa (promo, deploy, posting)</Cap>
-      <form
-        className="mt-2 flex flex-wrap gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (text.trim().length < 2) return;
-          void run(async () => {
-            await addTrafficAnnotation({ data: { day, label: text } });
-            setText("");
-          });
-        }}
-      >
-        <input
-          type="date"
-          value={day}
-          onChange={(e) => setDay(e.target.value)}
-          className="h-8 border border-border bg-background px-2 text-xs"
-        />
-        <input
-          value={text}
-          maxLength={80}
-          placeholder="Promo Natal tayang di Instagram"
-          onChange={(e) => setText(e.target.value)}
-          className="h-8 min-w-0 flex-1 border border-border bg-background px-2 text-xs"
-        />
-        <button
-          type="submit"
-          disabled={busy || text.trim().length < 2}
-          className="h-8 border border-border px-3 text-xs disabled:opacity-40"
-        >
-          Tambah
-        </button>
-      </form>
+      <Cap>Peristiwa otomatis (voucher, email massal, notifikasi massal)</Cap>
       {items.length === 0 ? (
         <p className="py-2 text-[11px] text-muted-foreground">
-          Belum ada catatan 90 hari terakhir.
+          Belum ada peristiwa 90 hari terakhir.
         </p>
       ) : (
         <ul className="mt-1 font-mono text-[11px]">
           {items.map((a) => (
-            <li
-              key={a.id}
-              className="flex items-center justify-between gap-2 border-t border-border py-1 first:border-0"
-            >
-              <span className="min-w-0 truncate">
-                <span className="text-muted-foreground">{a.day}</span> · {a.label}
-              </span>
-              <button
-                type="button"
-                aria-label={`Hapus catatan ${a.label}`}
-                disabled={busy}
-                onClick={() => void run(() => deleteTrafficAnnotation({ data: { id: a.id } }))}
-                className="shrink-0 p-1 text-muted-foreground hover:text-destructive"
-              >
-                <Trash2 className="size-3" />
-              </button>
+            <li key={a.id} className="border-t border-border py-1 first:border-0">
+              <span className="text-muted-foreground">{a.day}</span> · {a.label}
             </li>
           ))}
         </ul>
