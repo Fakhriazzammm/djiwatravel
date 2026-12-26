@@ -608,7 +608,9 @@ export const getAdminProvisioningHandler = async () => {
            (o.status in ('PAYMENT_CONFIRMED','PROVISIONING')
              and coalesce(o.paid_at, p.created_at, o.updated_at)
                  < now() - make_interval(secs => ${PROVISIONING_DELAY_MS / 1000})) as stalled,
-           coalesce(cp.email, a.email) as customer_email, coalesce(cp.whatsapp, a.whatsapp) as customer_whatsapp
+           coalesce(cp.email, a.email) as customer_email, coalesce(cp.whatsapp, a.whatsapp) as customer_whatsapp,
+           o.paid_at, o.created_at as order_created_at, p.provider as esim_provider,
+           (select string_agg(coalesce(i.package_name_snapshot, 'Paket belum tersedia') || ' × ' || i.quantity::text, ', ' order by i.id) from public.customer_order_items i where i.order_id = o.id) as item_summary
       from public.customer_orders o
       left join public.esim_provisioning_orders p on p.order_id = o.id
       left join public.guest_order_access a on a.order_id = o.id
@@ -630,6 +632,10 @@ export const getAdminProvisioningHandler = async () => {
     nextRetryAt: text(row, "next_retry_at"),
     createdAt: text(row, "created_at")!,
     updatedAt: text(row, "updated_at")!,
+    itemSummary: text(row, "item_summary"),
+    esimProvider: text(row, "esim_provider"),
+    paidAt: text(row, "paid_at"),
+    orderCreatedAt: text(row, "order_created_at"),
     customer: toAdminCustomer(text(row, "customer_email"), text(row, "customer_whatsapp")),
   }));
 };

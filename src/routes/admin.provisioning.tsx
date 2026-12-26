@@ -17,6 +17,7 @@ import {
   AdminSurface,
   SectionHeading,
   PipelineBar,
+  ProviderPill,
   StatusPill,
 } from "@/components/admin-shell";
 export const Route = createFileRoute("/admin/provisioning")({
@@ -178,6 +179,7 @@ function AdminProvisioning() {
                         <th className="px-2.5 py-2 font-semibold">Status</th>
                         <th className="px-2.5 py-2 font-semibold">Order</th>
                         <th className="px-2.5 py-2 font-semibold">Customer</th>
+                        <th className="px-2.5 py-2 font-semibold">Paket</th>
                         <th className="px-2.5 py-2 font-semibold">Percobaan</th>
                         <th className="px-2.5 py-2 font-semibold">Update</th>
                         <th className="px-2.5 py-2 font-semibold">Error</th>
@@ -213,6 +215,12 @@ function AdminProvisioning() {
                           </td>
                           <td className="px-2.5 py-2">
                             {projectAdminCustomer(x.customer, privateMode).label}
+                          </td>
+                          <td className="px-2.5 py-2">
+                            <div className="max-w-[200px] truncate">
+                              {projectAdminPrivacy(x.itemSummary ?? "—", privateMode)}
+                            </div>
+                            <ProviderPill provider={x.esimProvider} />
                           </td>
                           <td className="px-2.5 py-2 tabular-nums">
                             {projectAdminCount(x.provisioningAttempts, privateMode)}
@@ -265,6 +273,43 @@ function AdminProvisioning() {
                       </p>
                     )}
                   </div>
+                  <ol className="mt-3 space-y-2.5 text-xs" aria-label="Linimasa order">
+                    {[
+                      { t: "Order dibuat", at: current.orderCreatedAt, c: "bg-emerald-500" },
+                      {
+                        t: "Pembayaran lunas",
+                        at: current.paidAt,
+                        c: current.paidAt ? "bg-emerald-500" : "bg-border",
+                      },
+                      {
+                        t: `Provisioning ke ${current.esimProvider ?? "provider"}`,
+                        at: current.createdAt,
+                        c: current.status === "FAILED" ? "bg-destructive" : "bg-amber-500",
+                      },
+                      {
+                        t: current.stalled
+                          ? "Belum ada respons provider > 15 menit"
+                          : current.status === "FAILED"
+                            ? "Provisioning gagal"
+                            : "Menunggu eSIM siap",
+                        at: current.updatedAt,
+                        c:
+                          current.stalled || current.status === "FAILED"
+                            ? "bg-destructive"
+                            : "bg-border",
+                      },
+                    ].map((e) => (
+                      <li key={e.t} className="flex gap-2.5">
+                        <span className={`mt-1 size-2.5 shrink-0 rounded-full ${e.c}`} />
+                        <span>
+                          <b className="block font-semibold">{e.t}</b>
+                          <span className="text-muted-foreground">
+                            {e.at ? formatAdminDateTime(e.at) : "—"}
+                          </span>
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {retryButton(current)}
                     <Link
