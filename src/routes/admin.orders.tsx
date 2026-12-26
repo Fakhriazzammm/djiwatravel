@@ -206,73 +206,7 @@ function AdminOrdersList() {
         },
       ]
     : [];
-  const card = (order: (typeof orders)[number]) => {
-    const who = buyer(order);
-    return (
-      <Link
-        key={order.detailHref}
-        to={order.detailHref as never}
-        className="block rounded-xl bg-secondary p-2.5 text-xs active:bg-secondary/70"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <b className="truncate">{projectAdminPrivacy(order.displayIdentifier, privateMode)}</b>
-          <span className="flex shrink-0 items-center gap-1">
-            <ProviderPill provider={order.esimProvider} />
-            <StatusPill tone={statusTone(order.status)}>
-              {humanizeAdminStatus(order.status)}
-            </StatusPill>
-          </span>
-        </div>
-        <div className="mt-1 flex items-center gap-1.5">
-          <span className="truncate text-[13px] font-semibold">{who.name}</span>
-          <span className="shrink-0 rounded-full bg-surface px-1.5 py-0.5 text-[10px] text-muted-foreground">
-            {order.isMember ? "Member" : "Tamu"}
-          </span>
-          {order.isTopup && (
-            <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
-              Top-up
-            </span>
-          )}
-          {order.fulfillmentMode === "preorder" && (
-            <span className="shrink-0 rounded-full bg-[#fff4df] px-1.5 py-0.5 text-[10px] text-[#9a6100]">
-              Pre-order
-            </span>
-          )}
-        </div>
-        <div className="mt-0.5 flex flex-wrap gap-x-3 text-[11px] text-muted-foreground">
-          <span className="break-all">{who.email}</span>
-          <span>{who.whatsapp}</span>
-        </div>
-        <div className="mt-1.5 grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-[11px]">
-          <span className="truncate">
-            {projectAdminPrivacy(order.itemSummary ?? "Paket —", privateMode)}
-          </span>
-          <b className="text-right">
-            {projectAdminAmount(order.totalAmount, order.currencyCode, privateMode)}
-          </b>
-          <span className="truncate text-muted-foreground">
-            {projectAdminPrivacy(order.paymentProviderLabel ?? "Belum dibayar", privateMode)}
-            {order.paidAt ? ` · lunas ${formatAdminDateTime(order.paidAt)}` : ""}
-          </span>
-          <span className="text-right text-muted-foreground">
-            eSIM {humanizeAdminStatus(order.provisioningStatus)}
-          </span>
-        </div>
-        {order.usage.state !== "none" && (
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-            <StatusPill tone={order.usage.tone}>{order.usage.label}</StatusPill>
-            {order.usage.detail && (
-              <span className="text-muted-foreground">{order.usage.detail}</span>
-            )}
-          </div>
-        )}
-        <div className="mt-1 text-[10px] text-muted-foreground">
-          Dibuat {formatAdminDateTime(order.createdAt)} · update{" "}
-          {formatAdminDateTime(order.updatedAt)}
-        </div>
-      </Link>
-    );
-  };
+
   const selectClass = "min-h-10 rounded-xl border border-border bg-surface px-2 text-xs";
   return (
     <AdminShell title="Orders" subtitle="Daftar order Travel">
@@ -496,7 +430,7 @@ function AdminOrdersList() {
           </AdminSurface>
         )}
         <div className="flex items-start gap-3">
-          <AdminSurface className="hidden min-w-0 flex-1 p-3 lg:block">
+          <AdminSurface className="min-w-0 flex-1 p-3">
             <div className="overflow-auto">
               <table className="w-full min-w-[860px] text-xs">
                 <thead className="border-b text-left text-muted-foreground">
@@ -712,11 +646,6 @@ function AdminOrdersList() {
               </div>
             </AdminSurface>
           )}
-        </div>
-        <div className="lg:hidden">
-          <AdminSurface className="p-3">
-            <div className="space-y-1.5">{orders.map(card)}</div>
-          </AdminSurface>
         </div>
         <div className="flex items-center justify-end gap-1.5 text-[11px] text-muted-foreground">
           <button

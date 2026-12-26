@@ -212,115 +212,121 @@ function AdminPreorders() {
                   Tidak ada preorder di filter ini.
                 </p>
               )}
-              <div className="hidden gap-x-4 border-y border-border bg-secondary/50 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground lg:grid lg:grid-cols-[1.3fr_1.4fr_1fr_1fr_1fr_1.4fr]">
-                <span>Order</span>
-                <span>Paket</span>
-                <span>Bayar</span>
-                <span>Biaya provider</span>
-                <span>Status</span>
-                <span className="text-right">Aksi</span>
+              <div className="overflow-x-auto">
+                <div className="min-w-[920px]">
+                  <div className="grid gap-x-4 border-y border-border bg-secondary/50 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground grid-cols-[1.3fr_1.4fr_1fr_1fr_1fr_1.4fr]">
+                    <span>Order</span>
+                    <span>Paket</span>
+                    <span>Bayar</span>
+                    <span>Biaya provider</span>
+                    <span>Status</span>
+                    <span className="text-right">Aksi</span>
+                  </div>
+                  {shownRows.map((row) => {
+                    const review = row.preorderStatus === "refund_review";
+                    const processing = row.preorderStatus === "processing";
+                    const action = row.providerOrderNo ? "check_provider" : "buy";
+                    const isBusy = busy === row.id;
+                    return (
+                      <article
+                        key={row.id}
+                        className="grid items-center gap-x-4 gap-y-2 border-b border-border/60 px-3 py-3 text-xs last:border-0 grid-cols-[1.3fr_1.4fr_1fr_1fr_1fr_1.4fr]"
+                      >
+                        <div className="min-w-0">
+                          <Link
+                            to={`/admin/orders/${row.id}` as never}
+                            className="font-mono font-semibold text-brand-red"
+                          >
+                            {row.orderCode}
+                          </Link>
+                          <p className="truncate text-muted-foreground">
+                            {row.customerEmail ?? "Email tidak tersedia"}
+                            {row.customerWhatsapp ? ` · ${row.customerWhatsapp}` : ""}
+                          </p>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="flex items-center gap-1.5 font-medium">
+                            <span className="truncate">{row.packageName}</span>
+                            <ProviderPill provider={row.provider} />
+                          </p>
+                          <p className="truncate font-mono text-[10px] text-muted-foreground">
+                            {row.packageCode}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="font-semibold">{idr(row.amountIdr)}</p>
+                          <p className={row.paidInFull ? "text-[#0b7a3b]" : "text-destructive"}>
+                            {row.paidInFull ? "Lunas" : "Belum lunas"} ·{" "}
+                            {formatAdminDateTime(row.paidAt)}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="font-semibold">{rupiah(row.providerCostIdr)}</p>
+                          <p
+                            className={
+                              (row.shortfallIdr ?? 0) > 0
+                                ? "text-destructive"
+                                : "text-muted-foreground"
+                            }
+                          >
+                            Kurang {rupiah(row.shortfallIdr)}
+                          </p>
+                        </div>
+                        <div>
+                          <StatusPill tone={review ? "danger" : processing ? "warn" : "neutral"}>
+                            {review ? "Antrean Admin" : processing ? "Diproses" : "Menunggu saldo"}
+                          </StatusPill>
+                          <p className="mt-0.5 text-muted-foreground">
+                            Tenggat {formatAdminDateTime(row.deadlineAt)}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 lg:justify-end">
+                          {action === "buy" && (
+                            <button
+                              type="button"
+                              onClick={() => void act(row.id, "buy")}
+                              disabled={isBusy || !data.balance.known}
+                              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand-red px-3 text-xs font-semibold text-white disabled:opacity-50"
+                            >
+                              {isBusy ? (
+                                <LoaderCircle className="size-4 animate-spin" />
+                              ) : (
+                                <Check className="size-4" />
+                              )}
+                              {review
+                                ? "Coba beli sekarang"
+                                : processing
+                                  ? "Coba ulang pembelian"
+                                  : "Coba beli setelah top-up"}
+                            </button>
+                          )}
+                          {action === "check_provider" && (
+                            <button
+                              type="button"
+                              onClick={() => void act(row.id, "check_provider")}
+                              disabled={isBusy}
+                              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand-red px-3 text-xs font-semibold text-white disabled:opacity-50"
+                            >
+                              {isBusy ? (
+                                <LoaderCircle className="size-4 animate-spin" />
+                              ) : (
+                                <RefreshCw className="size-4" />
+                              )}
+                              Periksa status eSIM
+                            </button>
+                          )}
+                          <Link
+                            to={`/admin/orders/${row.id}` as never}
+                            className="inline-flex min-h-10 items-center rounded-xl border border-border px-3 text-xs font-semibold"
+                          >
+                            Buka pesanan
+                          </Link>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
               </div>
-              {shownRows.map((row) => {
-                const review = row.preorderStatus === "refund_review";
-                const processing = row.preorderStatus === "processing";
-                const action = row.providerOrderNo ? "check_provider" : "buy";
-                const isBusy = busy === row.id;
-                return (
-                  <article
-                    key={row.id}
-                    className="grid items-center gap-x-4 gap-y-2 border-b border-border/60 px-3 py-3 text-xs last:border-0 lg:grid-cols-[1.3fr_1.4fr_1fr_1fr_1fr_1.4fr]"
-                  >
-                    <div className="min-w-0">
-                      <Link
-                        to={`/admin/orders/${row.id}` as never}
-                        className="font-mono font-semibold text-brand-red"
-                      >
-                        {row.orderCode}
-                      </Link>
-                      <p className="truncate text-muted-foreground">
-                        {row.customerEmail ?? "Email tidak tersedia"}
-                        {row.customerWhatsapp ? ` · ${row.customerWhatsapp}` : ""}
-                      </p>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="flex items-center gap-1.5 font-medium">
-                        <span className="truncate">{row.packageName}</span>
-                        <ProviderPill provider={row.provider} />
-                      </p>
-                      <p className="truncate font-mono text-[10px] text-muted-foreground">
-                        {row.packageCode}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="font-semibold">{idr(row.amountIdr)}</p>
-                      <p className={row.paidInFull ? "text-[#0b7a3b]" : "text-destructive"}>
-                        {row.paidInFull ? "Lunas" : "Belum lunas"} ·{" "}
-                        {formatAdminDateTime(row.paidAt)}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="font-semibold">{rupiah(row.providerCostIdr)}</p>
-                      <p
-                        className={
-                          (row.shortfallIdr ?? 0) > 0 ? "text-destructive" : "text-muted-foreground"
-                        }
-                      >
-                        Kurang {rupiah(row.shortfallIdr)}
-                      </p>
-                    </div>
-                    <div>
-                      <StatusPill tone={review ? "danger" : processing ? "warn" : "neutral"}>
-                        {review ? "Antrean Admin" : processing ? "Diproses" : "Menunggu saldo"}
-                      </StatusPill>
-                      <p className="mt-0.5 text-muted-foreground">
-                        Tenggat {formatAdminDateTime(row.deadlineAt)}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5 lg:justify-end">
-                      {action === "buy" && (
-                        <button
-                          type="button"
-                          onClick={() => void act(row.id, "buy")}
-                          disabled={isBusy || !data.balance.known}
-                          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand-red px-3 text-xs font-semibold text-white disabled:opacity-50"
-                        >
-                          {isBusy ? (
-                            <LoaderCircle className="size-4 animate-spin" />
-                          ) : (
-                            <Check className="size-4" />
-                          )}
-                          {review
-                            ? "Coba beli sekarang"
-                            : processing
-                              ? "Coba ulang pembelian"
-                              : "Coba beli setelah top-up"}
-                        </button>
-                      )}
-                      {action === "check_provider" && (
-                        <button
-                          type="button"
-                          onClick={() => void act(row.id, "check_provider")}
-                          disabled={isBusy}
-                          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand-red px-3 text-xs font-semibold text-white disabled:opacity-50"
-                        >
-                          {isBusy ? (
-                            <LoaderCircle className="size-4 animate-spin" />
-                          ) : (
-                            <RefreshCw className="size-4" />
-                          )}
-                          Periksa status eSIM
-                        </button>
-                      )}
-                      <Link
-                        to={`/admin/orders/${row.id}` as never}
-                        className="inline-flex min-h-10 items-center rounded-xl border border-border px-3 text-xs font-semibold"
-                      >
-                        Buka pesanan
-                      </Link>
-                    </div>
-                  </article>
-                );
-              })}
             </div>
           )}
         </AdminSurface>

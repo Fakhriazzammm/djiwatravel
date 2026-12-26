@@ -171,7 +171,7 @@ function AdminProvisioning() {
         ) : (
           <>
             <div className="flex items-start gap-3">
-              <AdminSurface className="hidden min-w-0 flex-1 p-3 lg:block">
+              <AdminSurface className="min-w-0 flex-1 p-3">
                 <div className="overflow-auto">
                   <table className="w-full min-w-[760px] text-left text-xs">
                     <thead className="border-b border-border bg-secondary/50 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -321,44 +321,6 @@ function AdminProvisioning() {
                   </div>
                 </AdminSurface>
               )}
-            </div>
-            <div className="lg:hidden">
-              <AdminSurface className="p-3">
-                <div className="space-y-1.5">
-                  {queue.map((x) => {
-                    const Icon =
-                      x.status === "FAILED"
-                        ? CircleX
-                        : x.status === "PROVISIONING"
-                          ? LoaderCircle
-                          : ShieldCheck;
-                    return (
-                      <div key={x.detailHref} className="rounded-xl bg-secondary p-2.5 text-xs">
-                        <Link to={x.detailHref as never} className="block">
-                          <div className="flex items-center gap-2">
-                            <Icon className="size-4 shrink-0 text-muted-foreground" />
-                            <b className="min-w-0 flex-1 truncate">
-                              {projectAdminPrivacy(x.displayIdentifier, privateMode)}
-                            </b>
-                            <StatusPill tone={tone(x)}>{humanizeAdminStatus(x.status)}</StatusPill>
-                          </div>
-                          <p className="mt-1 text-muted-foreground">
-                            {projectAdminCustomer(x.customer, privateMode).label} ·{" "}
-                            {projectAdminCount(x.provisioningAttempts, privateMode)} percobaan ·{" "}
-                            {formatAdminDateTime(x.updatedAt)}
-                          </p>
-                          {x.lastError && (
-                            <p className="mt-1 truncate text-destructive">
-                              {projectAdminPrivacy(x.lastError, privateMode)}
-                            </p>
-                          )}
-                        </Link>
-                        {x.status === "FAILED" && <div className="mt-2">{retryButton(x)}</div>}
-                      </div>
-                    );
-                  })}
-                </div>
-              </AdminSurface>
             </div>
           </>
         )}

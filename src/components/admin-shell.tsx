@@ -206,7 +206,7 @@ export function AdminShell({
     void navigate({ to: "/admin/pesanan", search: { q: query.trim(), kind: "" } });
   };
   return (
-    <div className={`min-h-screen ${adminUi.canvas}`}>
+    <div className={`admin-flat min-h-screen ${adminUi.canvas}`}>
       {/* Chrome that must hug the viewport lives outside the animating page subtree. */}
       <FixedLayer>
         <aside

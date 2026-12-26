@@ -444,3 +444,8 @@ body {
     opacity: 0.55;
   }
 }
+
+/* Admin is a work tool: square corners everywhere except switches and small dots/avatars (size-*). */
+.admin-flat :is([class*="rounded"]):not([role="switch"], [role="switch"] *, [class*="size-"]) {
+  border-radius: 2px;
+}
