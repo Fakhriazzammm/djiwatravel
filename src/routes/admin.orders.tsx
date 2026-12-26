@@ -24,7 +24,13 @@ import {
   projectAdminCustomer,
   projectAdminPrivacy,
 } from "@/lib/admin-display";
-import { AdminShell, AdminSurface, ProviderPill, StatusPill } from "@/components/admin-shell";
+import {
+  AdminShell,
+  AdminSurface,
+  PipelineBar,
+  ProviderPill,
+  StatusPill,
+} from "@/components/admin-shell";
 
 const RANGE_LABEL: Record<(typeof ADMIN_ORDER_RANGES)[number], string> = {
   ALL: "Semua waktu",
@@ -228,6 +234,58 @@ function AdminOrdersList() {
             })}
           </div>
         )}
+        {summary && (summary.stalled > 0 || summary.failed > 0 || summary.expiredUnpaid > 0) && (
+          <AdminSurface className="p-3">
+            <p className="mb-2 text-[13px] font-bold">Perlu tindakan</p>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {summary.stalled > 0 && (
+                <Link
+                  to="/admin/provisioning"
+                  className="rounded-xl border border-destructive/30 bg-destructive/5 p-2.5 text-xs"
+                >
+                  <b className="block text-destructive">
+                    {summary.stalled} order tertahan lebih dari 15 menit
+                  </b>
+                  <span className="text-muted-foreground">Dibayar tapi eSIM belum siap</span>
+                  <span className="mt-1.5 block font-semibold text-destructive">
+                    Buka provisioning →
+                  </span>
+                </Link>
+              )}
+              {summary.failed > 0 && (
+                <button
+                  type="button"
+                  onClick={() => go({ status: "PROVISIONING_FAILED", page: 0 })}
+                  className="rounded-xl border border-destructive/30 bg-destructive/5 p-2.5 text-left text-xs"
+                >
+                  <b className="block text-destructive">{summary.failed} order gagal diproses</b>
+                  <span className="text-muted-foreground">Perlu retry atau refund</span>
+                  <span className="mt-1.5 block font-semibold text-destructive">
+                    Filter order gagal →
+                  </span>
+                </button>
+              )}
+              {summary.expiredUnpaid > 0 && (
+                <button
+                  type="button"
+                  onClick={() => go({ status: "EXPIRED", page: 0 })}
+                  className="rounded-xl border border-[#f1dfb0] bg-[#fffaf0] p-2.5 text-left text-xs"
+                >
+                  <b className="block text-[#8a5200]">
+                    {summary.expiredUnpaid} order kedaluwarsa belum lunas
+                  </b>
+                  <span className="text-muted-foreground">
+                    {privateMode
+                      ? "Rp ••••"
+                      : `Rp ${summary.expiredUnpaidAmount.toLocaleString("id-ID")}`}{" "}
+                    potensi, tidak ada tindakan wajib
+                  </span>
+                  <span className="mt-1.5 block font-semibold text-[#8a5200]">Lihat order →</span>
+                </button>
+              )}
+            </div>
+          </AdminSurface>
+        )}
         <AdminSurface className="p-2.5">
           <form
             className="flex gap-2"
@@ -414,6 +472,9 @@ function AdminOrdersList() {
                             {humanizeAdminStatus(order.status)}
                           </StatusPill>{" "}
                           <ProviderPill provider={order.esimProvider} />
+                          <div className="mt-1.5">
+                            <PipelineBar status={order.status} />
+                          </div>
                           <div className="mt-0.5 text-muted-foreground">
                             eSIM: {humanizeAdminStatus(order.provisioningStatus)}
                           </div>

@@ -246,6 +246,12 @@ export const getAdminOrdersSummaryHandler = async () => {
            count(*) filter (where status = 'PAYMENT_PENDING') as pending,
            count(*) filter (where status in ('PROVISIONING', 'PAYMENT_CONFIRMED')) as processing,
            count(*) filter (where status = 'PROVISIONING_FAILED') as failed,
+           count(*) filter (where status in ('PAYMENT_CONFIRMED', 'PROVISIONING')
+                              and coalesce(paid_at, updated_at)
+                                  < now() - make_interval(secs => ${PROVISIONING_DELAY_MS / 1000})) as stalled,
+           count(*) filter (where status = 'EXPIRED' and paid_at is null) as expired_unpaid,
+           coalesce(sum(total_amount) filter (
+             where status = 'EXPIRED' and paid_at is null and currency_code = 'IDR'), 0) as expired_unpaid_amount,
            count(*) filter (where status in ('READY', 'INSTALLED')) as delivered,
            count(*) filter (where fulfillment_mode = 'preorder'
                               and status not in ('EXPIRED', 'CANCELLED', 'REFUNDED')) as preorder,
@@ -264,6 +270,9 @@ export const getAdminOrdersSummaryHandler = async () => {
     pending: number(row, "pending"),
     processing: number(row, "processing"),
     failed: number(row, "failed"),
+    stalled: number(row, "stalled"),
+    expiredUnpaid: number(row, "expired_unpaid"),
+    expiredUnpaidAmount: number(row, "expired_unpaid_amount"),
     delivered: number(row, "delivered"),
     preorder: number(row, "preorder"),
     revenue: number(row, "revenue"),

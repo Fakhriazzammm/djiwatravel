@@ -2,7 +2,13 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { requireAdmin } from "@/lib/admin-guard";
 import { getAdminVouchers, saveAdminVoucher } from "@/lib/voucher.fn";
-import { AdminShell, AdminSurface, SectionHeading, StatusPill } from "@/components/admin-shell";
+import {
+  AdminShell,
+  AdminStatStrip,
+  AdminSurface,
+  SectionHeading,
+  StatusPill,
+} from "@/components/admin-shell";
 import { formatAdminDateTime } from "@/lib/admin-display";
 import { rupiah } from "@/lib/pricing";
 import {
@@ -112,6 +118,19 @@ function AdminVouchers() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [filter, setFilter] = useState<"Semua" | "Aktif" | "Dijadwalkan" | "Berakhir" | "Nonaktif">(
+    "Semua",
+  );
+  const counts = vouchers.reduce<Record<string, number>>((acc, v) => {
+    const label = statusOf(v).label;
+    acc[label] = (acc[label] ?? 0) + 1;
+    return acc;
+  }, {});
+  const weekAhead = Date.now() + 7 * 86_400_000;
+  const endingSoon = vouchers.filter(
+    (v) => statusOf(v).label === "Aktif" && v.endsAt && Date.parse(v.endsAt) <= weekAhead,
+  ).length;
+  const shown = vouchers.filter((v) => filter === "Semua" || statusOf(v).label === filter);
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((d) => (d ? { ...d, [key]: value } : d));
@@ -149,6 +168,33 @@ function AdminVouchers() {
         </p>
       )}
 
+      <AdminStatStrip
+        className="mt-4"
+        columns={4}
+        items={[
+          {
+            label: "Aktif",
+            value: String(counts["Aktif"] ?? 0),
+            detail: `dari ${vouchers.length} voucher`,
+          },
+          {
+            label: "Dijadwalkan",
+            value: String(counts["Dijadwalkan"] ?? 0),
+            detail: "belum mulai",
+          },
+          {
+            label: "Segera berakhir",
+            value: String(endingSoon),
+            detail: "dalam 7 hari",
+            tone: endingSoon ? "warn" : "neutral",
+          },
+          {
+            label: "Berakhir / nonaktif",
+            value: String((counts["Berakhir"] ?? 0) + (counts["Nonaktif"] ?? 0)),
+            detail: "tidak bisa dipakai",
+          },
+        ]}
+      />
       <AdminSurface className="mt-4 p-4">
         <div className="flex items-center justify-between gap-3">
           <SectionHeading
@@ -163,6 +209,23 @@ function AdminVouchers() {
             Voucher baru
           </button>
         </div>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {(["Semua", "Aktif", "Dijadwalkan", "Berakhir", "Nonaktif"] as const).map((f) => (
+            <button
+              key={f}
+              type="button"
+              aria-pressed={filter === f}
+              onClick={() => setFilter(f)}
+              className={`min-h-8 rounded-full border px-3 text-xs font-semibold ${
+                filter === f
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-border bg-surface text-muted-foreground"
+              }`}
+            >
+              {f} {f === "Semua" ? vouchers.length : (counts[f] ?? 0)}
+            </button>
+          ))}
+        </div>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead className="text-xs text-muted-foreground">
@@ -176,14 +239,14 @@ function AdminVouchers() {
               </tr>
             </thead>
             <tbody>
-              {vouchers.length === 0 && (
+              {shown.length === 0 && (
                 <tr>
                   <td colSpan={6} className="p-6 text-center text-muted-foreground">
                     Belum ada voucher.
                   </td>
                 </tr>
               )}
-              {vouchers.map((v) => {
+              {shown.map((v) => {
                 const st = statusOf(v);
                 return (
                   <tr key={v.id} className="border-b align-top last:border-0">

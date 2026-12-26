@@ -604,3 +604,42 @@ export function DisabledSafeAction({
     </button>
   );
 }
+
+const PIPELINE_STEPS = ["Dibayar", "Diproses", "Siap", "Terpasang"] as const;
+
+/** Four-step fulfilment bar (paid → provisioning → ready → installed) so a queue reads at a glance. */
+export function PipelineBar({ status }: { status: string }) {
+  const failed = ["PROVISIONING_FAILED", "EXPIRED", "CANCELLED", "REFUNDED"].includes(status);
+  const reached =
+    status === "INSTALLED"
+      ? 4
+      : status === "READY"
+        ? 3
+        : ["PROVISIONING", "PAYMENT_CONFIRMED"].includes(status)
+          ? 1
+          : 0;
+  const active = ["PROVISIONING", "PAYMENT_CONFIRMED"].includes(status);
+  return (
+    <span
+      className="flex gap-0.5"
+      role="img"
+      aria-label={`Tahap: ${failed ? "gagal" : (PIPELINE_STEPS[Math.max(reached - 1, 0)] ?? "Belum dibayar")}`}
+    >
+      {PIPELINE_STEPS.map((step, i) => (
+        <span
+          key={step}
+          title={step}
+          className={`h-1 w-4 rounded-full ${
+            failed
+              ? "bg-destructive/40"
+              : i < reached
+                ? "bg-emerald-500"
+                : i === reached && active
+                  ? "bg-amber-500"
+                  : "bg-border"
+          }`}
+        />
+      ))}
+    </span>
+  );
+}

@@ -16,6 +16,7 @@ import {
   AdminStatStrip,
   AdminSurface,
   SectionHeading,
+  PipelineBar,
   StatusPill,
 } from "@/components/admin-shell";
 export const Route = createFileRoute("/admin/provisioning")({
@@ -35,6 +36,7 @@ function AdminProvisioning() {
   const active = queue.filter((x) => x.status === "PROVISIONING").length;
   const ready = queue.filter((x) => x.status === "READY").length;
   const stalled = queue.filter((x) => x.stalled).length;
+  const retryable = queue.filter((x) => x.status === "FAILED" || x.status === "NOT_STARTED").length;
   type QueueRow = (typeof queue)[number];
   const current = queue.find((x) => x.detailHref === selectedHref) ?? null;
   const mask = (value: number) => (privateMode ? "••••" : value);
@@ -54,6 +56,23 @@ function AdminProvisioning() {
     } finally {
       setRetrying(null);
     }
+  };
+  const retryAll = async () => {
+    const targets = queue.filter((x) => x.status === "FAILED" || x.status === "NOT_STARTED");
+    setRetrying("ALL");
+    setNotice(null);
+    let ok = 0;
+    for (const x of targets) {
+      try {
+        await retryAdminProvisioning({ data: { orderId: orderIdOf(x) } });
+        ok += 1;
+      } catch {
+        // Counted below; per-order errors stay visible in the queue after refresh.
+      }
+    }
+    setNotice(`Retry dikirim untuk ${ok} dari ${targets.length} order.`);
+    await router.invalidate();
+    setRetrying(null);
   };
   const retryButton = (x: QueueRow) =>
     (x.status === "FAILED" || x.status === "NOT_STARTED") && (
@@ -85,6 +104,16 @@ function AdminProvisioning() {
           <p role="status" className="rounded-xl bg-secondary p-3 text-sm">
             {notice}
           </p>
+        )}
+        {retryable > 0 && (
+          <button
+            type="button"
+            onClick={() => void retryAll()}
+            disabled={retrying !== null}
+            className="min-h-9 rounded-lg bg-brand-red px-3 text-xs font-semibold text-white disabled:opacity-50"
+          >
+            {retrying === "ALL" ? "Mengirim…" : `Retry semua yang gagal (${retryable})`}
+          </button>
         )}
         <div className="flex items-center justify-between gap-2">
           <SectionHeading
@@ -155,6 +184,9 @@ function AdminProvisioning() {
                               {x.stalled ? "Tertahan · " : ""}
                               {humanizeAdminStatus(x.status)}
                             </StatusPill>
+                            <div className="mt-1.5">
+                              <PipelineBar status={x.orderStatus} />
+                            </div>
                           </td>
                           <td className="px-2.5 py-2">
                             <Link
