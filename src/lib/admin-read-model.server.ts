@@ -132,13 +132,21 @@ export type AdminOrdersQuery = {
 };
 
 function usageFromRow(row: Row) {
-  return describeAdminEsimUsage({
-    hasProfile: row["has_profile"] !== null && row["has_profile"] !== undefined,
-    providerStatus: text(row, "provider_status"),
-    usedBytes: nullableNumber(row, "used_bytes"),
-    totalBytes: nullableNumber(row, "total_bytes"),
-    measuredAt: text(row, "usage_at"),
-  });
+  const usedBytes = nullableNumber(row, "used_bytes");
+  const totalBytes = nullableNumber(row, "total_bytes");
+  return {
+    ...describeAdminEsimUsage({
+      hasProfile: row["has_profile"] !== null && row["has_profile"] !== undefined,
+      providerStatus: text(row, "provider_status"),
+      usedBytes,
+      totalBytes,
+      measuredAt: text(row, "usage_at"),
+    }),
+    usedPercent:
+      usedBytes !== null && totalBytes
+        ? Math.min(100, Math.round((usedBytes / totalBytes) * 100))
+        : null,
+  };
 }
 
 export const normalizeAdminOrdersQuery = (input: AdminOrdersQuery = {}) => ({

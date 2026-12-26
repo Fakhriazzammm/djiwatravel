@@ -418,38 +418,38 @@ export function AdminStatStrip({
     5: "sm:grid-cols-5",
     6: "sm:grid-cols-6",
   }[columns];
+  const toneClass = (tone: AdminStatItem["tone"]) =>
+    tone === "warn"
+      ? "text-[#8a5200]"
+      : tone === "danger"
+        ? "text-destructive"
+        : tone === "good"
+          ? "text-[#137a48]"
+          : "text-muted-foreground";
   return (
-    <div
-      className={`-mx-1 flex snap-x gap-1.5 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:grid sm:gap-0 sm:divide-x sm:divide-border/60 sm:overflow-hidden sm:rounded-2xl sm:border sm:border-border/70 sm:bg-surface sm:p-0 sm:shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${cols} ${className}`}
-    >
+    <div className={`grid grid-cols-2 gap-2 ${cols} ${className}`}>
       {items.map((item) => {
         const content = (
           <>
-            <p className="whitespace-nowrap text-[11px] text-muted-foreground">{item.label}</p>
-            <p
-              className={`text-base font-semibold tabular-nums tracking-tight ${
-                item.tone === "warn"
-                  ? "text-[#9a6100]"
-                  : item.tone === "danger"
-                    ? "text-destructive"
-                    : item.tone === "good"
-                      ? "text-success"
-                      : ""
-              }`}
-            >
+            <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              {item.label}
+            </p>
+            <p className="mt-0.5 truncate text-xl font-bold tabular-nums tracking-tight">
               {item.value}
             </p>
             {item.detail && (
-              <p className="whitespace-nowrap text-[11px] text-muted-foreground">{item.detail}</p>
+              <p className={`truncate text-[11px] font-semibold ${toneClass(item.tone)}`}>
+                {item.detail}
+              </p>
             )}
           </>
         );
-        const base = "block shrink-0 snap-start px-2 py-0.5 sm:min-w-0 sm:px-4 sm:py-3";
+        const base = "block min-w-0 rounded-xl border border-border/70 bg-surface px-3 py-2.5";
         return item.href ? (
           <Link
             key={item.label}
             to={item.href as never}
-            className={`${base} rounded-lg transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red`}
+            className={`${base} transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red`}
           >
             {content}
           </Link>

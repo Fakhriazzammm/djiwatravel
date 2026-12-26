@@ -145,10 +145,24 @@ function AdminProvisioning() {
                 : "Queue kosong",
             },
             { label: "Gagal", value: mask(failed), tone: failed > 0 ? "danger" : "neutral" },
-            { label: "Berjalan", value: mask(active), tone: active > 0 ? "warn" : "neutral" },
+            {
+              label: "Berjalan",
+              value: mask(active),
+              ...(stalled > 0 ? { detail: `${stalled} tertahan > 15 mnt` } : {}),
+              tone: stalled > 0 ? "danger" : active > 0 ? "warn" : "neutral",
+            },
             { label: "Siap", value: mask(ready), tone: ready > 0 ? "good" : "neutral" },
           ]}
         />
+        {stalled > 0 && (
+          <div
+            role="alert"
+            className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm font-semibold text-destructive"
+          >
+            {stalled} order dibayar tapi eSIM belum siap lebih dari 15 menit. Cek status provider
+            lalu coba ulang.
+          </div>
+        )}
         {!queue.length ? (
           <AdminSurface className="p-4 text-sm text-muted-foreground">
             Tidak ada provisioning exception dari database Travel.

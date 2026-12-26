@@ -24,6 +24,7 @@ import {
   projectAdminCustomer,
   projectAdminPrivacy,
 } from "@/lib/admin-display";
+import { EsimKpis, FilterChips, UsageBar } from "@/components/admin-esim-ui";
 import {
   AdminShell,
   AdminSurface,
@@ -111,21 +112,34 @@ function AdminOrdersList() {
       whatsapp: customer.whatsapp ?? "WhatsApp —",
     };
   };
-  const stats: Array<{ label: string; value: string; status?: (typeof search)["status"] }> = summary
+  const stats: Array<{
+    label: string;
+    value: string;
+    detail?: string;
+    tone?: "neutral" | "good" | "warn" | "danger";
+    status?: (typeof search)["status"];
+  }> = summary
     ? [
         { label: "Total", value: String(summary.total) },
-        { label: "Hari ini", value: String(summary.today) },
+        {
+          label: "Hari ini",
+          value: String(summary.today),
+          detail: privateMode ? "Rp ••••" : `Rp ${summary.revenueToday.toLocaleString("id-ID")}`,
+        },
         { label: "Menunggu bayar", value: String(summary.pending), status: "PAYMENT_PENDING" },
-        { label: "Diproses", value: String(summary.processing), status: "PROVISIONING" },
+        {
+          label: "Diproses",
+          value: String(summary.processing),
+          status: "PROVISIONING",
+          ...(summary.stalled > 0
+            ? { detail: `${summary.stalled} tertahan`, tone: "danger" as const }
+            : {}),
+        },
         { label: "Gagal", value: String(summary.failed), status: "PROVISIONING_FAILED" },
         { label: "Terkirim", value: String(summary.delivered), status: "READY" },
         {
           label: "Omzet",
           value: privateMode ? "Rp ••••" : `Rp ${summary.revenue.toLocaleString("id-ID")}`,
-        },
-        {
-          label: "Omzet hari ini",
-          value: privateMode ? "Rp ••••" : `Rp ${summary.revenueToday.toLocaleString("id-ID")}`,
         },
       ]
     : [];
@@ -201,38 +215,24 @@ function AdminOrdersList() {
     <AdminShell title="Orders" subtitle="Daftar order Travel">
       <div className="space-y-2">
         {summary && (
-          <div
-            className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border/70 bg-border/60 shadow-[0_1px_2px_rgba(16,24,40,0.04)] min-[460px]:grid-cols-4 lg:grid-cols-8"
-            data-testid="admin-orders-summary"
-          >
-            {stats.map((stat) => {
-              const active = stat.status !== undefined && search.status === stat.status;
-              const body = (
-                <>
-                  <span className="block truncate text-[11px] text-muted-foreground">
-                    {stat.label}
-                  </span>
-                  <b className="block truncate text-[15px] tabular-nums">{stat.value}</b>
-                </>
-              );
-              const base = "min-w-0 px-3 py-2.5 text-left transition-colors";
-              return stat.status ? (
-                <button
-                  key={stat.label}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => go({ status: active ? "ALL" : stat.status!, page: 0 })}
-                  className={`${base} ${active ? "bg-brand-red-soft text-brand-red" : "bg-surface hover:bg-secondary"}`}
-                >
-                  {body}
-                </button>
-              ) : (
-                <div key={stat.label} className={`${base} bg-surface`}>
-                  {body}
-                </div>
-              );
-            })}
-          </div>
+          <EsimKpis
+            testId="admin-orders-summary"
+            items={stats.map((stat) => ({
+              label: stat.label,
+              value: stat.value,
+              ...(stat.detail ? { detail: stat.detail, tone: stat.tone ?? "neutral" } : {}),
+              ...(stat.status
+                ? {
+                    onClick: () =>
+                      go({
+                        status: search.status === stat.status ? "ALL" : stat.status!,
+                        page: 0,
+                      }),
+                    active: search.status === stat.status,
+                  }
+                : {}),
+            }))}
+          />
         )}
         {summary && (summary.stalled > 0 || summary.failed > 0 || summary.expiredUnpaid > 0) && (
           <AdminSurface className="p-3">
@@ -311,21 +311,18 @@ function AdminOrdersList() {
               Cari
             </button>
           </form>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <select
-              aria-label="Filter status order"
+          <div className="mt-2">
+            <FilterChips
+              label="Filter status order"
               value={search.status}
-              onChange={(event) =>
-                go({ status: event.target.value as typeof search.status, page: 0 })
-              }
-              className={selectClass}
-            >
-              {ADMIN_ORDER_STATUSES.map((value) => (
-                <option key={value} value={value}>
-                  {value === "ALL" ? "Semua status" : humanizeAdminStatus(value)}
-                </option>
-              ))}
-            </select>
+              onChange={(status) => go({ status, page: 0 })}
+              options={ADMIN_ORDER_STATUSES.map((value) => ({
+                id: value,
+                label: value === "ALL" ? "Semua" : humanizeAdminStatus(value),
+              }))}
+            />
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <select
               aria-label="Filter jenis order"
               value={search.mode}
@@ -396,13 +393,18 @@ function AdminOrdersList() {
               <table className="w-full min-w-[860px] text-xs">
                 <thead className="border-b text-left text-muted-foreground">
                   <tr>
-                    {["Order", "Pembeli", "Paket / total", "Pembayaran", "Status", "Waktu"].map(
-                      (x) => (
-                        <th key={x} className="px-2.5 py-2 font-medium">
-                          {x}
-                        </th>
-                      ),
-                    )}
+                    {[
+                      "Order",
+                      "Pembeli",
+                      "Paket / total",
+                      "Bayar",
+                      "Alur eSIM & pemakaian",
+                      "Waktu",
+                    ].map((x) => (
+                      <th key={x} className="px-2.5 py-2 font-medium">
+                        {x}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -475,17 +477,18 @@ function AdminOrdersList() {
                           <div className="mt-1.5">
                             <PipelineBar status={order.status} />
                           </div>
-                          <div className="mt-0.5 text-muted-foreground">
-                            eSIM: {humanizeAdminStatus(order.provisioningStatus)}
+                          <div className="mt-1">
+                            {order.usage.state === "none" ? (
+                              <span className="text-[11px] text-muted-foreground">
+                                eSIM: {humanizeAdminStatus(order.provisioningStatus)}
+                              </span>
+                            ) : (
+                              <UsageBar
+                                percent={order.usage.usedPercent}
+                                label={order.usage.detail ?? order.usage.label}
+                              />
+                            )}
                           </div>
-                          {order.usage.state !== "none" && (
-                            <div className="mt-1">
-                              <StatusPill tone={order.usage.tone}>{order.usage.label}</StatusPill>
-                              {order.usage.detail && (
-                                <div className="text-muted-foreground">{order.usage.detail}</div>
-                              )}
-                            </div>
-                          )}
                         </td>
                         <td className="px-2.5 py-2 text-muted-foreground">
                           {formatAdminDateTime(order.createdAt)}
