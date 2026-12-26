@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
-import { AdminSurface } from "@/components/admin-shell";
-import { createFirstySubscriptionPlan, listSubscribablePlans } from "@/lib/firsty-subscriptions.fn";
+import {
+  createFirstySubscriptionPlan,
+  listAdminFirstySubscriptions,
+  listSubscribablePlans,
+  setFirstySubscriptionPlanActive,
+} from "@/lib/firsty-subscriptions.fn";
 
 type Option = { planReference: string; label: string };
 
@@ -14,7 +18,12 @@ export function AdminFirstySubscriptionPlanForm() {
   const [price, setPrice] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [overview, setOverview] = useState<Awaited<
+    ReturnType<typeof listAdminFirstySubscriptions>
+  > | null>(null);
+  const reload = () => listAdminFirstySubscriptions().then(setOverview, () => undefined);
   useEffect(() => {
+    void reload();
     listSubscribablePlans().then(setOptions, () => setMsg("Gagal memuat paket Firsty"));
   }, []);
   const submit = async () => {
@@ -30,6 +39,7 @@ export function AdminFirstySubscriptionPlanForm() {
         },
       });
       setMsg(`Paket langganan dibuat: ${out.planReference}`);
+      void reload();
       setName("");
       setPicked([]);
       setPrice("");
@@ -136,6 +146,75 @@ export function AdminFirstySubscriptionPlanForm() {
         </p>
         {msg && <p className="text-xs">{msg}</p>}
       </div>
+      {overview && (
+        <div
+          className="mt-3 space-y-3 border-t border-border/70 pt-3 text-[13px]"
+          data-testid="firsty-subscription-overview"
+        >
+          <div>
+            <div className="mb-1 font-semibold">Paket di toko</div>
+            {overview.plans.length === 0 ? (
+              <p className="text-xs text-muted-foreground">Belum ada paket langganan.</p>
+            ) : (
+              <ul className="space-y-1">
+                {overview.plans.map((p) => (
+                  <li
+                    key={p.plan_reference}
+                    className="flex items-center justify-between gap-2 rounded-lg bg-surface px-3 py-1.5"
+                  >
+                    <span>
+                      {p.name}
+                      <span className="block text-xs text-muted-foreground">
+                        Rp{Number(p.price_idr).toLocaleString("id-ID")}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void setFirstySubscriptionPlanActive({
+                          data: { planReference: p.plan_reference, active: !p.active },
+                        }).then(reload, (e) => setMsg(e instanceof Error ? e.message : "Gagal"))
+                      }
+                      className={`min-h-8 rounded-lg px-3 text-xs font-semibold ${p.active ? "bg-emerald-100 text-emerald-800" : "bg-secondary text-muted-foreground"}`}
+                    >
+                      {p.active ? "Tampil" : "Disembunyikan"}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div>
+            <div className="mb-1 font-semibold">
+              Langganan berjalan ({overview.subscriptions.length})
+            </div>
+            {overview.subscriptions.length === 0 ? (
+              <p className="text-xs text-muted-foreground">Belum ada pelanggan berlangganan.</p>
+            ) : (
+              <ul className="space-y-1">
+                {overview.subscriptions.map((x) => (
+                  <li key={x.subscriptionReference} className="rounded-lg bg-surface px-3 py-1.5">
+                    <a href={`/admin/orders/${x.orderId}`} className="font-medium underline">
+                      {x.orderCode}
+                    </a>
+                    {" · "}
+                    {x.planName}
+                    <span className="block text-xs text-muted-foreground">
+                      {x.status}
+                      {x.nextRenewalAt
+                        ? ` · perpanjang ${new Date(x.nextRenewalAt).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}`
+                        : ""}
+                      {x.invoiceStatus
+                        ? ` · tagihan ${x.invoiceStatus === "PAID" ? "lunas" : x.invoiceStatus === "PENDING" ? "menunggu bayar" : "hangus"}`
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
