@@ -4,19 +4,24 @@ import { z } from "zod";
 import { db } from "@/db/client.server";
 import { customerOrders } from "../../drizzle/schema";
 import { getAuthenticatedUser } from "./customer-session.fn";
-import { readSubscriptionForOrder } from "./firsty-subscriptions.server";
+import { firstyPost } from "./firsty";
+import { readSubscriptionForOrder, syncFirstySubscription } from "./firsty-subscriptions.server";
 
-export async function memberSubscriptionHandler({ data }: { data: unknown }) {
-  const { orderId } = z.object({ orderId: z.string().uuid() }).parse(data);
+async function ownedOrder(orderId: string) {
   const user = await getAuthenticatedUser();
   const owned = await db
     .select({ id: customerOrders.id })
     .from(customerOrders)
     .where(and(eq(customerOrders.id, orderId), eq(customerOrders.customerAuthSubject, user.id)))
     .limit(1);
-  if (owned.length === 0) return null;
+  return owned.length > 0;
+}
+
+export async function memberSubscriptionHandler({ data }: { data: unknown }) {
+  const { orderId } = z.object({ orderId: z.string().uuid() }).parse(data);
+  if (!(await ownedOrder(orderId))) return null;
   const s = await readSubscriptionForOrder(orderId);
-  if (!s) return { subscription: null, offers: await memberOffers(orderId) };
+  if (!s) return null;
   const inv = await db
     .execute(
       sql`select i.payment_url, i.due_at, i.amount_idr
@@ -29,65 +34,47 @@ export async function memberSubscriptionHandler({ data }: { data: unknown }) {
   const open = inv.rows[0] as
     { payment_url: string; due_at: string | Date; amount_idr: number } | undefined;
   return {
-    offers: [],
-    subscription: {
-      invoice: open
-        ? {
-            paymentUrl: open.payment_url,
-            dueAt: new Date(open.due_at).toISOString(),
-            amountIdr: Number(open.amount_idr),
-          }
-        : null,
-      status: s.status,
-      planName: s.planName ?? "Langganan data",
-      priceIdr: s.priceIdr,
-      nextRenewalAt: s.nextRenewalAt,
-      periodEndsAt: s.periodEndsAt,
-    },
+    invoice: open
+      ? {
+          paymentUrl: open.payment_url,
+          dueAt: new Date(open.due_at).toISOString(),
+          amountIdr: Number(open.amount_idr),
+        }
+      : null,
+    status: s.status,
+    planName: s.planName ?? "Langganan data",
+    priceIdr: s.priceIdr,
+    nextRenewalAt: s.nextRenewalAt,
+    periodEndsAt: s.periodEndsAt,
   };
 }
 
-/** Plans the shop sells (active ones) when this eSIM has no subscription yet, plus a first invoice already open. */
-async function memberOffers(orderId: string) {
-  const r = await db
-    .execute(
-      sql`select p.plan_reference, p.name, p.price_idr, p.renewal_unit, p.renewal_count,
-                 (select i.payment_url from public.firsty_subscription_invoices i
-                   join public.esim_provisioning_orders po on po.id = i.provisioning_order_id
-                  where po.order_id = ${orderId}::uuid and i.kind = 'start' and i.status = 'PENDING'
-                    and i.plan_reference = p.plan_reference and i.payment_url is not null limit 1) as payment_url
-            from public.firsty_subscription_plans p
-           where p.active and p.price_idr > 0 order by p.price_idr`,
-    )
-    .catch(() => ({ rows: [] }));
-  return (
-    r.rows as Array<{
-      plan_reference: string;
-      name: string;
-      price_idr: number;
-      renewal_unit: string;
-      renewal_count: number;
-      payment_url: string | null;
-    }>
-  ).map((p) => ({
-    planReference: p.plan_reference,
-    name: p.name,
-    priceIdr: Number(p.price_idr),
-    renewalUnit: p.renewal_unit,
-    renewalCount: Number(p.renewal_count),
-    paymentUrl: p.payment_url,
-  }));
-}
-
-export async function memberStartSubscriptionHandler({ data }: { data: unknown }) {
-  const input = z
-    .object({ orderId: z.string().uuid(), planReference: z.string().trim().length(10) })
-    .parse(data);
-  const user = await getAuthenticatedUser();
-  const { requestSubscriptionStart } = await import("./firsty-subscription-billing.server");
-  return requestSubscriptionStart({
-    orderId: input.orderId,
-    customerAuthSubject: user.id,
-    planReference: input.planReference,
-  });
+/** The customer stops renewing: the subscription ends at the close of the paid period, data stays usable until then. */
+export async function memberStopSubscriptionHandler({ data }: { data: unknown }) {
+  const { orderId } = z.object({ orderId: z.string().uuid() }).parse(data);
+  if (!(await ownedOrder(orderId))) throw new Error("eSIM tidak ditemukan.");
+  const r = await db.execute(sql`
+    select s.profile_reference, s.subscription_reference, s.status
+      from public.firsty_subscriptions s
+      join public.esim_provisioning_orders po on po.id = s.provisioning_order_id
+     where po.order_id = ${orderId}::uuid and s.status <> 'terminated' limit 1`);
+  const row = r.rows[0] as
+    { profile_reference: string; subscription_reference: string; status: string } | undefined;
+  if (!row) throw new Error("Langganan tidak ditemukan.");
+  try {
+    await firstyPost(
+      `/profiles/${encodeURIComponent(row.profile_reference)}/subscriptions/${encodeURIComponent(row.subscription_reference)}/actions`,
+      { action: "terminate", when: "period_end" },
+      `djiwa-substop-${row.subscription_reference}`,
+    );
+  } catch (error) {
+    console.error("[subscription] berhenti berlangganan ditolak", {
+      reason: error instanceof Error ? error.message.slice(0, 160) : "unknown",
+    });
+    throw new Error("Belum bisa menghentikan langganan. Hubungi bantuan.");
+  }
+  await syncFirstySubscription(row.profile_reference, row.subscription_reference).catch(
+    () => undefined,
+  );
+  return { ok: true as const };
 }

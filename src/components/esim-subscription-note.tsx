@@ -1,82 +1,50 @@
 import { useEffect, useState } from "react";
 import {
   getMemberFirstySubscription,
-  startMemberFirstySubscription,
+  stopMemberFirstySubscription,
 } from "@/lib/firsty-subscriptions.fn";
 
 type Sub = Awaited<ReturnType<typeof getMemberFirstySubscription>>;
 const LABEL: Record<string, string> = {
-  pending: "Menunggu eSIM aktif",
+  pending: "Menunggu eSIM dipakai",
   active: "Aktif",
   suspended: "Dijeda",
+  terminated: "Berhenti",
 };
+const day = (iso: string) =>
+  new Date(iso).toLocaleDateString("id-ID", { day: "numeric", month: "short" });
 
-/** Customer's own data subscription on this eSIM: status and next renewal, read-only. */
+/** Customer's own data subscription on this eSIM: status, next renewal, the open invoice, and a stop button. */
 export function EsimSubscriptionNote({ orderId }: { orderId: string }) {
-  const [state, setState] = useState<Sub>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [sub, setSub] = useState<Sub>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const load = () =>
+    getMemberFirstySubscription({ data: { orderId } }).then(setSub, () => setSub(null));
   useEffect(() => {
-    getMemberFirstySubscription({ data: { orderId } }).then(setState, () => setState(null));
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderId]);
-  if (!state) return null;
-  const sub = state.subscription;
-  const start = async (planReference: string) => {
-    setBusy(planReference);
+  if (!sub) return null;
+  const stop = async () => {
+    if (
+      !window.confirm(
+        "Hentikan perpanjangan? Kuota tetap bisa dipakai sampai periode ini berakhir.",
+      )
+    )
+      return;
+    setBusy(true);
     setError(null);
     try {
-      const out = await startMemberFirstySubscription({ data: { orderId, planReference } });
-      window.location.href = out.paymentUrl;
+      await stopMemberFirstySubscription({ data: { orderId } });
+      await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Gagal membuat tagihan");
-      setBusy(null);
+      setError(e instanceof Error ? e.message : "Gagal menghentikan langganan");
+    } finally {
+      setBusy(false);
     }
   };
-  if (!sub) {
-    if (state.offers.length === 0) return null;
-    return (
-      <section
-        className="mt-2.5 rounded-2xl bg-surface px-4 py-3 text-[13px]"
-        data-testid="esim-subscription-offers"
-      >
-        <div className="font-medium">Langganan data</div>
-        <div className="text-muted-foreground">
-          Kuota baru otomatis tiap periode, tanpa beli ulang.
-        </div>
-        <ul className="mt-2 space-y-2">
-          {state.offers.map((o) => (
-            <li
-              key={o.planReference}
-              className="flex items-center justify-between gap-2 rounded-xl bg-secondary px-3 py-2"
-            >
-              <span>
-                {o.name}
-                <span className="block text-xs text-muted-foreground">
-                  Rp{o.priceIdr.toLocaleString("id-ID")} /{" "}
-                  {o.renewalUnit === "month" ? "bulan" : `${o.renewalCount} hari`}
-                </span>
-              </span>
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={() =>
-                  o.paymentUrl ? (window.location.href = o.paymentUrl) : void start(o.planReference)
-                }
-                className="min-h-9 shrink-0 rounded-lg bg-brand-red px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
-              >
-                {busy === o.planReference
-                  ? "Memproses…"
-                  : o.paymentUrl
-                    ? "Lanjut bayar"
-                    : "Aktifkan"}
-              </button>
-            </li>
-          ))}
-        </ul>
-        {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
-      </section>
-    );
-  }
+  const ending = sub.status === "terminated";
   return (
     <section
       className="mt-2.5 rounded-2xl bg-surface px-4 py-3 text-[13px]"
@@ -85,18 +53,14 @@ export function EsimSubscriptionNote({ orderId }: { orderId: string }) {
       <div className="font-medium">{sub.planName}</div>
       <div className="text-muted-foreground">
         {LABEL[sub.status] ?? sub.status}
-        {sub.nextRenewalAt
-          ? ` · perpanjang ${new Date(sub.nextRenewalAt).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}`
-          : ""}
+        {sub.nextRenewalAt && !ending ? ` · perpanjang ${day(sub.nextRenewalAt)}` : ""}
+        {ending && sub.periodEndsAt ? ` · kuota sampai ${day(sub.periodEndsAt)}` : ""}
       </div>
       {sub.invoice && (
         <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-secondary px-3 py-2">
           <span>
             Tagihan Rp{sub.invoice.amountIdr.toLocaleString("id-ID")} · jatuh tempo{" "}
-            {new Date(sub.invoice.dueAt).toLocaleDateString("id-ID", {
-              day: "numeric",
-              month: "short",
-            })}
+            {day(sub.invoice.dueAt)}
           </span>
           <a
             href={sub.invoice.paymentUrl}
@@ -106,6 +70,17 @@ export function EsimSubscriptionNote({ orderId }: { orderId: string }) {
           </a>
         </div>
       )}
+      {!ending && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void stop()}
+          className="mt-2 text-xs text-muted-foreground underline disabled:opacity-50"
+        >
+          Hentikan perpanjangan
+        </button>
+      )}
+      {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
     </section>
   );
 }

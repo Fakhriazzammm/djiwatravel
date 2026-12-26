@@ -17,3 +17,19 @@ export const setCatalogPackageVisibility = createServerFn({ method: "POST" })
     clearResellerCatalogCache();
     return { ok: true as const };
   });
+
+export const setCatalogPackageSubscribable = createServerFn({ method: "POST" })
+  .validator((data: { packageCode: string; subscribable: boolean }) => {
+    const packageCode = String(data?.packageCode ?? "").trim();
+    if (!packageCode || packageCode.length > 120) throw new Error("Kode paket tidak valid");
+    return { packageCode, subscribable: data.subscribable === true };
+  })
+  .handler(async ({ data }) => {
+    const { requireAdmin } = await import("@/lib/admin-guard");
+    await requireAdmin();
+    const { setPackageSubscribable } = await import("./package-visibility.server");
+    const { getAdminEmail } = await import("@/lib/admin-guard.server");
+    const actor = (await getAdminEmail().catch(() => null)) ?? "unknown-admin";
+    await setPackageSubscribable({ ...data, actor });
+    return { ok: true as const };
+  });

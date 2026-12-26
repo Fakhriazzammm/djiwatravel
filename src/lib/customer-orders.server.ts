@@ -32,6 +32,8 @@ export const createAuthenticatedOrderSchema = z.object({
   /** Firsty top-up: the member's own order whose eSIM receives the package. */
   topupForOrderId: z.string().uuid().optional(),
   voucherCode: z.string().trim().max(40).optional(),
+  /** Bought as a subscription: the package renews every period (Firsty packages Admin opened for it). */
+  subscribe: z.boolean().optional().default(false),
   deviceSignature: z.unknown().optional(),
 });
 
@@ -142,6 +144,22 @@ export async function createAuthenticatedOrderDraftHandler({
     if (origin.rows.length === 0) throw new Error("eSIM asal tidak ditemukan atau belum siap.");
   }
 
+  let subscriptionPlanReference: string | null = null;
+  if (data.subscribe) {
+    if (fulfillmentMode === "preorder")
+      throw new Error("Langganan tidak tersedia untuk pre-order.");
+    if (data.topupForOrderId) throw new Error("Langganan tidak tersedia untuk tambah data.");
+    const { ensurePackageSubscriptionPlan } = await import("./firsty-package-subscription.server");
+    subscriptionPlanReference = await ensurePackageSubscriptionPlan(pkg.packageCode).catch(
+      (error) => {
+        console.error("[subscription] paket langganan gagal disiapkan", {
+          reason: error instanceof Error ? error.message.slice(0, 160) : "unknown",
+        });
+        throw new Error("Langganan untuk paket ini sedang tidak tersedia.");
+      },
+    );
+  }
+
   const price = pkg.sellingPrice;
   const id = randomUUID();
   const publicOrderCode = randomBytes(12).toString("hex").toUpperCase();
@@ -174,6 +192,7 @@ export async function createAuthenticatedOrderDraftHandler({
         : {}),
       idempotencyKey: data.idempotencyKey,
       ...(data.topupForOrderId ? { topupForOrderId: data.topupForOrderId } : {}),
+      ...(subscriptionPlanReference ? { subscriptionPlanReference } : {}),
       // Ownership is set at creation and never left null.
       customerAuthSubject: user.id,
       customerAuthLinkedAt: new Date().toISOString(),

@@ -36,11 +36,14 @@ export function mapFirstySubscription(body: unknown): FirstySubscriptionRow | nu
     periodStartsAt: str(period?.startsAt),
     periodEndsAt: str(period?.endsAt),
     terminatedAt: str(data["terminatedAt"]),
-    scheduledActions: Array.isArray(data["scheduledActions"]) ? (data["scheduledActions"] as unknown[]) : [],
+    scheduledActions: Array.isArray(data["scheduledActions"])
+      ? (data["scheduledActions"] as unknown[])
+      : [],
   };
 }
 
-export const isFirstySubscriptionEvent = (type: string): boolean => type.startsWith("subscription.");
+export const isFirstySubscriptionEvent = (type: string): boolean =>
+  type.startsWith("subscription.");
 
 export type FirstyRenewal = { unit: "month"; count: 1 } | { unit: "day"; count: number };
 
@@ -57,9 +60,35 @@ export type FirstySubscriptionAction =
   | { action: "change_plan"; when: "now" | "period_end"; subscriptionPlanReference: string };
 
 /** Subscription statuses: a pending one only accepts `terminate` now. */
-export function allowedFirstyActions(status: string): Array<"suspend" | "resume" | "terminate" | "change_plan"> {
+export function allowedFirstyActions(
+  status: string,
+): Array<"suspend" | "resume" | "terminate" | "change_plan"> {
   if (status === "pending") return ["terminate"];
   if (status === "active") return ["suspend", "terminate", "change_plan"];
   if (status === "suspended") return ["resume", "terminate"];
   return [];
 }
+
+/**
+ * The renewal cadence a package can be sold on as a subscription, or null when it cannot.
+ * Firsty only accepts a data plan with relative alignment whose validity covers the renewal period.
+ * The period follows the package itself: a 7-day package renews every 7 days, a 1-month one monthly.
+ */
+export function subscriptionCadence(plan: {
+  type: string;
+  alignment: string;
+  recurring: boolean;
+  validity: { unit: string; count: number };
+}): FirstyRenewal | null {
+  if (plan.type !== "data" || plan.alignment !== "relative" || plan.recurring) return null;
+  const count = Number(plan.validity?.count);
+  if (!Number.isInteger(count) || count < 1) return null;
+  const unit = String(plan.validity?.unit ?? "").toLowerCase();
+  if (unit.startsWith("month")) return count === 1 ? { unit: "month", count: 1 } : null;
+  if (!unit.startsWith("day")) return null;
+  if (count >= 4 && count <= 30) return { unit: "day", count };
+  return null;
+}
+
+export const renewalLabel = (r: FirstyRenewal): string =>
+  r.unit === "month" ? "bulan" : `${r.count} hari`;

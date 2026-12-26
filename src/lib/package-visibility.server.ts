@@ -37,3 +37,36 @@ export async function setAdminPackageHidden(input: {
   `);
   memo = null;
 }
+
+let subMemo: { at: number; codes: Set<string> } | null = null;
+
+/** Package codes Admin has opened for "Langganan". Cached briefly; fails closed (not offered) on DB error. */
+export async function getSubscribablePackages(): Promise<Set<string>> {
+  if (subMemo && Date.now() - subMemo.at < TTL_MS) return subMemo.codes;
+  try {
+    const result = await db.execute(
+      sql`select package_code from public.esim_package_visibility where subscribable`,
+    );
+    const codes = new Set(
+      (result.rows as Array<{ package_code: string }>).map((row) => row.package_code),
+    );
+    subMemo = { at: Date.now(), codes };
+    return codes;
+  } catch {
+    return subMemo?.codes ?? new Set();
+  }
+}
+
+export async function setPackageSubscribable(input: {
+  packageCode: string;
+  subscribable: boolean;
+  actor: string;
+}): Promise<void> {
+  await db.execute(sql`
+    insert into public.esim_package_visibility (package_code, hidden, subscribable, updated_by, updated_at)
+    values (${input.packageCode}, false, ${input.subscribable}, ${input.actor}, now())
+    on conflict (package_code) do update
+      set subscribable = excluded.subscribable, updated_by = excluded.updated_by, updated_at = now()
+  `);
+  subMemo = null;
+}

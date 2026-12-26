@@ -9,6 +9,7 @@ export type FirstyEsim = {
   activationCode?: string | null;
   status?: string | null;
   lifecycleStatus?: string | null;
+  subscription?: { subscriptionReference?: string; status?: string } | null;
   packages?: Array<{
     packageReference?: string;
     status?: string;
@@ -24,11 +25,15 @@ export function firstyEsimVariant(): "sandbox" | "travel_ota" {
 }
 
 /** provider_order_no keeps both references: every later call needs the profile and the eSIM. */
-export function firstyOrderNo(esim: Pick<FirstyEsim, "profileReference" | "esimReference">): string {
+export function firstyOrderNo(
+  esim: Pick<FirstyEsim, "profileReference" | "esimReference">,
+): string {
   return `${esim.profileReference}:${esim.esimReference}`;
 }
 
-export function parseFirstyOrderNo(orderNo: string): { profileReference: string; esimReference: string } | null {
+export function parseFirstyOrderNo(
+  orderNo: string,
+): { profileReference: string; esimReference: string } | null {
   const [profileReference, esimReference, extra] = orderNo.split(":");
   if (!profileReference || !esimReference || extra !== undefined) return null;
   return { profileReference, esimReference };
@@ -41,18 +46,24 @@ export function parseFirstyOrderNo(orderNo: string): { profileReference: string;
 export async function placeFirstyOrder(input: {
   transactionId: string;
   packageCode: string;
+  /** Bought as a subscription: Firsty orders each period's package itself, starting once the eSIM has service. */
+  subscriptionPlanReference?: string | null;
 }): Promise<FirstyEsim> {
   const body = await firstyPost<{ data?: FirstyEsim }>(
     "/esims",
     {
       esimVariant: firstyEsimVariant(),
       externalProfileId: input.transactionId,
-      packages: [
-        {
-          planReference: firstyPlanReference(input.packageCode),
-          externalTransactionId: input.transactionId,
-        },
-      ],
+      ...(input.subscriptionPlanReference
+        ? { subscription: { subscriptionPlanReference: input.subscriptionPlanReference } }
+        : {
+            packages: [
+              {
+                planReference: firstyPlanReference(input.packageCode),
+                externalTransactionId: input.transactionId,
+              },
+            ],
+          }),
     },
     input.transactionId,
   );

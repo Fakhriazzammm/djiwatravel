@@ -108,74 +108,7 @@ export async function readSubscriptionForOrder(orderId: string) {
 
 // ---- Admin -----------------------------------------------------------------------------------
 
-const planInput = z.object({
-  name: z.string().trim().min(2).max(80),
-  includedPlanReferences: z.array(z.string().trim().length(14)).min(1).max(5),
-  renewalUnit: z.enum(["month", "day"]),
-  renewalCount: z.number().int(),
-  priceIdr: z.number().int().min(0).max(100_000_000),
-});
-export const createFirstySubscriptionPlanInput = (d: unknown) => planInput.parse(d);
-
-export async function createFirstySubscriptionPlanHandler({ data }: { data: unknown }) {
-  const input = planInput.parse(data);
-  await requireAdmin();
-  const actor = (await getAdminEmailHandler()) ?? "admin";
-  const renewal = parseFirstyRenewal(input.renewalUnit, input.renewalCount);
-  let planRef: string | undefined;
-  try {
-    const res = await firstyPost<{ data?: { subscriptionPlanReference?: string } }>(
-      "/subscription-plans",
-      { name: input.name, includedPlanReferences: input.includedPlanReferences, renewal },
-      `djiwa-subplan-${randomUUID()}`,
-    );
-    planRef = res.data?.subscriptionPlanReference;
-  } catch (error) {
-    friendly(error);
-  }
-  if (!planRef) throw new Error("firsty_subscription_plan_no_reference");
-  await db.execute(sql`insert into public.firsty_subscription_plans
-    (plan_reference, name, included_plan_references, renewal_unit, renewal_count, price_idr)
-    values (${planRef}, ${input.name}, ${input.includedPlanReferences}::text[], ${renewal.unit}, ${renewal.count}, ${input.priceIdr})
-    on conflict (plan_reference) do nothing`);
-  await recordAdminAction({
-    actor,
-    action: "firsty.subscription_plan.create",
-    entityType: "firsty_subscription_plan",
-    entityId: planRef,
-    reason: input.name,
-    after: { renewal, price: input.priceIdr },
-  }).catch(() => undefined);
-  return { planReference: planRef };
-}
-
-export async function listFirstySubscriptionPlansHandler() {
-  await requireAdmin();
-  const r = await db
-    .execute(
-      sql`select plan_reference, name, renewal_unit, renewal_count, price_idr, active
-    from public.firsty_subscription_plans order by created_at desc`,
-    )
-    .catch((e: unknown) => {
-      if ((e as { code?: string })?.code === "42P01") return { rows: [] };
-      throw e;
-    });
-  return r.rows as Array<{
-    plan_reference: string;
-    name: string;
-    renewal_unit: string;
-    renewal_count: number;
-    price_idr: number;
-    active: boolean;
-  }>;
-}
-
 const orderInput = z.discriminatedUnion("op", [
-  z.object({
-    op: z.literal("start"),
-    orderId: z.string().uuid(),
-    subscriptionPlanReference: z.string().trim().length(10),
-  }),
   z.object({
     op: z.enum(["suspend", "resume", "terminate"]),
     orderId: z.string().uuid(),
@@ -196,26 +129,7 @@ export async function adminFirstySubscriptionHandler({ data }: { data: unknown }
   const actor = (await getAdminEmailHandler()) ?? "admin";
   const origin = await originOf(input.orderId);
   try {
-    if (input.op === "start") {
-      const plan = await db.execute(
-        sql`select 1 from public.firsty_subscription_plans where plan_reference = ${input.subscriptionPlanReference} and active`,
-      );
-      if (plan.rows.length === 0) throw new Error("Paket langganan tidak ditemukan atau nonaktif.");
-      const res = await firstyPost(
-        `/profiles/${encodeURIComponent(origin.profileReference)}/subscriptions`,
-        {
-          subscriptionPlanReference: input.subscriptionPlanReference,
-          esimReference: origin.esimReference,
-        },
-        `djiwa-sub-${input.orderId}-${input.subscriptionPlanReference}`,
-      );
-      const row = mapFirstySubscription(res) as FirstySubscriptionRow;
-      if (!row) throw new Error("firsty_subscription_no_reference");
-      await db.execute(sql`insert into public.firsty_subscriptions
-        (subscription_reference, provisioning_order_id, profile_reference, esim_reference, plan_reference, status, last_event_at)
-        values (${row.subscriptionReference}, ${origin.provisioningId}::uuid, ${row.profileReference}, ${row.esimReference}, ${row.planReference}, ${row.status}, now())
-        on conflict (subscription_reference) do nothing`);
-    } else {
+    {
       const sub =
         await db.execute(sql`select subscription_reference, status from public.firsty_subscriptions
         where provisioning_order_id = ${origin.provisioningId}::uuid and status <> 'terminated' limit 1`);
@@ -264,47 +178,7 @@ export async function adminFirstySubscriptionHandler({ data }: { data: unknown }
 export async function readAdminSubscriptionHandler({ data }: { data: unknown }) {
   await requireAdmin();
   const { orderId } = z.object({ orderId: z.string().uuid() }).parse(data);
-  return {
-    subscription: await readSubscriptionForOrder(orderId),
-    plans: await listFirstySubscriptionPlansHandler(),
-  };
-}
-
-/** Package plans a subscription plan may include: data, relative alignment (Firsty's rule). */
-export async function listSubscribablePlansHandler() {
-  await requireAdmin();
-  const { fetchFirstyPlans } = await import("./firsty");
-  const { firstyPlanDisplayName } = await import("./firsty-catalog");
-  const plans = await fetchFirstyPlans();
-  return plans
-    .filter((p) => p.type === "data" && p.alignment === "relative" && !p.recurring)
-    .map((p) => ({
-      planReference: p.planReference,
-      label: `${firstyPlanDisplayName(p, p.planReference)} · ${p.validity.count} ${p.validity.unit}`,
-    }))
-    .sort((a, b) => a.label.localeCompare(b.label))
-    .slice(0, 400);
-}
-
-/** Shop switch: an inactive plan is no longer offered to customers; running subscriptions are untouched. */
-export async function setSubscriptionPlanActiveHandler({ data }: { data: unknown }) {
-  const input = z
-    .object({ planReference: z.string().trim().length(10), active: z.boolean() })
-    .parse(data);
-  await requireAdmin();
-  const actor = (await getAdminEmailHandler()) ?? "admin";
-  const r =
-    await db.execute(sql`update public.firsty_subscription_plans set active = ${input.active}
-    where plan_reference = ${input.planReference} returning plan_reference`);
-  if (r.rows.length === 0) throw new Error("Paket langganan tidak ditemukan.");
-  await recordAdminAction({
-    actor,
-    action: "firsty.subscription_plan.toggle",
-    entityType: "firsty_subscription_plan",
-    entityId: input.planReference,
-    reason: input.active ? "tampil di toko" : "disembunyikan dari toko",
-  }).catch(() => undefined);
-  return { planReference: input.planReference, active: input.active };
+  return { subscription: await readSubscriptionForOrder(orderId) };
 }
 
 /** Admin overview: every subscription with its order and the payment state of the latest invoice. */

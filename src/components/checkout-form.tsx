@@ -71,6 +71,7 @@ const SAFE_ORDER_ERRORS = [
   "Harga paket belum dapat diverifikasi",
   "sedang habis",
   "Lengkapi profil member",
+  "Langganan",
 ];
 
 export function CheckoutForm({
@@ -78,8 +79,10 @@ export function CheckoutForm({
   djiwaPayEnabled,
   variant = "page",
   topupForOrderId,
+  subscriptionPeriod,
 }: CheckoutFormData & { variant?: "page" | "sheet"; topupForOrderId?: string }) {
   const [voucher, setVoucher] = useState<CheckoutVoucher | null>(null);
+  const [subscribe, setSubscribe] = useState(false);
   const grossPrice = pkg.priceIdr;
   // What the customer pays. The server recomputes the discount when it creates the order.
   const price = grossPrice - (voucher?.discountIdr ?? 0);
@@ -148,6 +151,8 @@ export function CheckoutForm({
   // Members need their verified profile; guests can check out with the contact details above.
   const packageCheckoutReady = pkg.sellable || pkg.preorderAvailable;
   const preorder = !pkg.sellable && pkg.preorderAvailable;
+  // Subscription is a purchase option on the package: not for pre-orders or top-ups.
+  const canSubscribe = Boolean(subscriptionPeriod) && !preorder && !topupForOrderId;
   const method: NewCheckoutPaymentMethod = preorder ? "qris" : chosenMethod;
   const canPay =
     valid &&
@@ -177,6 +182,7 @@ export function CheckoutForm({
         preorderRequested: Boolean(pkg.preorderAvailable && !pkg.sellable),
         ...(topupForOrderId && user ? { topupForOrderId } : {}),
         ...(voucher ? { voucherCode: voucher.code } : {}),
+        ...(subscribe && canSubscribe ? { subscribe: true } : {}),
       });
       trackOrderStart(`/plan/${pkg.packageCode}`, o.id);
       // Go straight to the payment page: leaving the customer on the order screen when a
@@ -243,6 +249,34 @@ export function CheckoutForm({
         </div>
         <p className="shrink-0 text-right text-sm font-bold">{rupiah(grossPrice)}</p>
       </div>
+
+      {canSubscribe && (
+        <fieldset className="mt-2 grid grid-cols-2 gap-2" data-testid="checkout-purchase-option">
+          <legend className="sr-only">Cara beli</legend>
+          {[
+            { on: false, title: "Satuan", note: "Bayar sekali" },
+            { on: true, title: "Langganan", note: `Perpanjang tiap ${subscriptionPeriod}` },
+          ].map((o) => (
+            <button
+              key={o.title}
+              type="button"
+              aria-pressed={subscribe === o.on}
+              onClick={() => setSubscribe(o.on)}
+              className={`rounded-2xl border p-3 text-left text-[13px] ${subscribe === o.on ? "border-brand-red bg-brand-red-soft" : "border-border bg-surface"}`}
+            >
+              <span className="block font-semibold">{o.title}</span>
+              <span className="text-muted-foreground">{o.note}</span>
+            </button>
+          ))}
+          {subscribe && (
+            <p className="col-span-2 text-xs text-muted-foreground">
+              Hari ini bayar {rupiah(price)}. Tiap periode kami kirim tagihan 3 hari sebelum jatuh
+              tempo. Tidak dibayar, langganan berhenti otomatis. Bisa dihentikan kapan saja di
+              halaman eSIM.
+            </p>
+          )}
+        </fieldset>
+      )}
 
       {isTopup && (
         <div

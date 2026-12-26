@@ -14,7 +14,6 @@ import {
 } from "./mayar-settlement.server";
 import { createCustomerNotification } from "./push.server";
 import { syncFirstySubscription } from "./firsty-subscriptions.server";
-import { parseFirstyOrderNo } from "./firsty-order";
 
 type SubRow = {
   subscription_reference: string;
@@ -40,19 +39,19 @@ const path = (profile: string, sub: string) =>
 async function liveSubscriptions(): Promise<SubRow[]> {
   const r = await db.execute(sql`
     select s.subscription_reference, s.profile_reference, s.esim_reference, s.plan_reference,
-           s.provisioning_order_id, s.next_renewal_at, p.price_idr, p.name as plan_name,
+           s.provisioning_order_id, s.next_renewal_at, coalesce(s.price_idr, p.price_idr) as price_idr, p.name as plan_name,
            o.id as order_id, o.public_order_code, o.customer_auth_subject,
            coalesce(cp.email, a.email) as email, coalesce(cp.whatsapp, a.whatsapp) as whatsapp,
            i.id as invoice_id
       from public.firsty_subscriptions s
-      join public.firsty_subscription_plans p on p.plan_reference = s.plan_reference
+      left join public.firsty_subscription_plans p on p.plan_reference = s.plan_reference
       join public.esim_provisioning_orders po on po.id = s.provisioning_order_id
       join public.customer_orders o on o.id = po.order_id
       left join public.guest_order_access a on a.order_id = o.id
       left join public.customer_profiles cp on cp.auth_user_id = o.customer_auth_subject
       left join public.firsty_subscription_invoices i
         on i.subscription_reference = s.subscription_reference and i.due_at = s.next_renewal_at
-     where s.status in ('active', 'suspended') and s.next_renewal_at is not null and p.price_idr > 0`);
+     where s.status in ('active', 'suspended') and s.next_renewal_at is not null and coalesce(s.price_idr, p.price_idr, 0) > 0`);
   return r.rows as SubRow[];
 }
 
@@ -174,18 +173,16 @@ type OpenInvoice = {
   profile_reference: string | null;
   esim_reference: string | null;
   sub_status: string | null;
-  kind: string;
-  provider_order_no: string | null;
 };
 
 async function openInvoices(): Promise<OpenInvoice[]> {
   const r = await db.execute(sql`
-    select i.*, po.provider_order_no, o.id as order_id, o.public_order_code, s.profile_reference, s.esim_reference, s.status as sub_status
+    select i.*, o.id as order_id, o.public_order_code, s.profile_reference, s.esim_reference, s.status as sub_status
       from public.firsty_subscription_invoices i
       join public.esim_provisioning_orders po on po.id = i.provisioning_order_id
       join public.customer_orders o on o.id = po.order_id
       left join public.firsty_subscriptions s on s.subscription_reference = i.subscription_reference
-     where i.status = 'PENDING' or (i.status = 'PAID' and (not i.finance_posted or (i.kind = 'start' and not i.restarted)))`);
+     where i.status = 'PENDING' or (i.status = 'PAID' and not i.finance_posted)`);
   return r.rows as OpenInvoice[];
 }
 
@@ -215,16 +212,7 @@ async function settle(inv: OpenInvoice): Promise<void> {
        where id = ${inv.id}::uuid and status = 'PENDING' returning id`);
     if (upd.rows.length === 0) return;
     inv.status = "PAID";
-    if (inv.kind !== "start") await keepSubscription(inv);
-  }
-  if (inv.status === "PAID" && inv.kind === "start" && !inv.restarted) {
-    // Paid but Firsty refused: keep retrying each sweep, and never block posting the money to finance.
-    await startPaidSubscription(inv).catch((error) =>
-      console.error("[subscription] mulai langganan setelah bayar gagal, dicoba lagi", {
-        invoice: inv.id,
-        reason: error instanceof Error ? error.message.slice(0, 160) : "unknown",
-      }),
-    );
+    await keepSubscription(inv);
   }
   if (inv.status === "PAID" && !inv.finance_posted) {
     try {
@@ -277,8 +265,8 @@ async function keepSubscription(inv: OpenInvoice): Promise<void> {
     if (ref) {
       await db.execute(sql`
         insert into public.firsty_subscriptions
-          (subscription_reference, provisioning_order_id, profile_reference, esim_reference, plan_reference, status, last_event_at)
-        values (${ref}, ${inv.provisioning_order_id}::uuid, ${profile}, ${inv.esim_reference}, ${inv.plan_reference}, ${res.data?.status ?? "pending"}, now())
+          (subscription_reference, provisioning_order_id, profile_reference, esim_reference, plan_reference, status, price_idr, last_event_at)
+        values (${ref}, ${inv.provisioning_order_id}::uuid, ${profile}, ${inv.esim_reference}, ${inv.plan_reference}, ${res.data?.status ?? "pending"}, ${inv.amount_idr}, now())
         on conflict (subscription_reference) do nothing`);
     }
     await db.execute(
@@ -286,107 +274,6 @@ async function keepSubscription(inv: OpenInvoice): Promise<void> {
     );
   }
   await syncFirstySubscription(profile, inv.subscription_reference).catch(() => undefined);
-}
-
-/** Paid first period: start the Firsty subscription on the customer's eSIM. Retried each sweep until it sticks. */
-async function startPaidSubscription(inv: OpenInvoice): Promise<void> {
-  const refs = inv.provider_order_no ? parseFirstyOrderNo(inv.provider_order_no) : null;
-  if (!refs) return;
-  const res = await firstyPost<{ data?: { subscriptionReference?: string; status?: string } }>(
-    `/profiles/${encodeURIComponent(refs.profileReference)}/subscriptions`,
-    { subscriptionPlanReference: inv.plan_reference, esimReference: refs.esimReference },
-    `djiwa-substart-${inv.id}`,
-  );
-  const ref = res.data?.subscriptionReference;
-  if (!ref) throw new Error("firsty_subscription_no_reference");
-  await db.execute(sql`
-    insert into public.firsty_subscriptions
-      (subscription_reference, provisioning_order_id, profile_reference, esim_reference, plan_reference, status, last_event_at)
-    values (${ref}, ${inv.provisioning_order_id}::uuid, ${refs.profileReference}, ${refs.esimReference}, ${inv.plan_reference}, ${res.data?.status ?? "pending"}, now())
-    on conflict (subscription_reference) do nothing`);
-  await db.execute(
-    sql`update public.firsty_subscription_invoices set restarted = true, subscription_reference = ${ref} where id = ${inv.id}::uuid`,
-  );
-  await syncFirstySubscription(refs.profileReference, ref).catch(() => undefined);
-}
-
-/**
- * A customer starts a data subscription on an eSIM they own: one Mayar invoice for the first period.
- * The subscription itself starts only after payment (see startPaidSubscription).
- */
-export async function requestSubscriptionStart(input: {
-  orderId: string;
-  customerAuthSubject: string;
-  planReference: string;
-}): Promise<{ paymentUrl: string }> {
-  const found = await db.execute(sql`
-    select po.id as provisioning_id, po.provider_order_no, o.public_order_code,
-           coalesce(cp.email, a.email) as email, coalesce(cp.whatsapp, a.whatsapp) as whatsapp,
-           p.plan_reference, p.name, p.price_idr, p.active
-      from public.customer_orders o
-      join public.esim_provisioning_orders po on po.order_id = o.id and po.provider = 'firsty' and po.provider_order_no is not null
-      left join public.guest_order_access a on a.order_id = o.id
-      left join public.customer_profiles cp on cp.auth_user_id = o.customer_auth_subject
-      join public.firsty_subscription_plans p on p.plan_reference = ${input.planReference}
-     where o.id = ${input.orderId}::uuid and o.customer_auth_subject = ${input.customerAuthSubject}
-     limit 1`);
-  const row = found.rows[0] as
-    | {
-        provisioning_id: string;
-        provider_order_no: string;
-        public_order_code: string;
-        email: string | null;
-        whatsapp: string | null;
-        plan_reference: string;
-        name: string;
-        price_idr: number;
-        active: boolean;
-      }
-    | undefined;
-  if (!row || !row.active) throw new Error("Paket langganan tidak tersedia.");
-  const refs = parseFirstyOrderNo(row.provider_order_no);
-  if (!refs) throw new Error("eSIM ini belum bisa berlangganan.");
-  if (!row.email) throw new Error("Lengkapi email di profil dulu agar tagihan bisa dikirim.");
-  if (row.price_idr <= 0) throw new Error("Paket ini belum punya harga.");
-  const live = await db.execute(sql`
-    select 1 from public.firsty_subscriptions where profile_reference = ${refs.profileReference} and status <> 'terminated' limit 1`);
-  if (live.rows.length > 0) throw new Error("eSIM ini sudah berlangganan.");
-  const open = await db.execute(sql`
-    select payment_url from public.firsty_subscription_invoices
-     where provisioning_order_id = ${row.provisioning_id}::uuid and kind = 'start' and status = 'PENDING' and payment_url is not null limit 1`);
-  const existing = (open.rows[0] as { payment_url: string } | undefined)?.payment_url;
-  if (existing) return { paymentUrl: existing };
-  const dueAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
-  const claim = await db.execute(sql`
-    insert into public.firsty_subscription_invoices
-      (subscription_reference, provisioning_order_id, plan_reference, due_at, amount_idr, kind)
-    values (${`start:${row.provisioning_id}`}, ${row.provisioning_id}::uuid, ${row.plan_reference},
-            ${dueAt.toISOString()}::timestamptz, ${row.price_idr}, 'start')
-    on conflict do nothing returning id`);
-  const claimed = claim.rows[0] as { id: string } | undefined;
-  if (!claimed) throw new Error("Tagihan sedang dibuat, coba lagi sebentar.");
-  try {
-    const data = await createMayarInvoice({
-      orderId: input.orderId,
-      amountIdr: row.price_idr,
-      email: row.email,
-      whatsapp: row.whatsapp,
-      description: `Djiwa ${row.name} ${row.public_order_code} periode pertama`,
-    });
-    await db.execute(sql`
-      update public.firsty_subscription_invoices set invoice_id = ${data.invoiceId},
-        transaction_id = ${data.transactionId}, payment_url = ${data.paymentUrl}
-       where id = ${claimed.id}::uuid`);
-    return { paymentUrl: data.paymentUrl };
-  } catch (error) {
-    await db.execute(
-      sql`delete from public.firsty_subscription_invoices where id = ${claimed.id}::uuid and invoice_id is null`,
-    );
-    console.error("[subscription] tagihan awal gagal", {
-      reason: error instanceof Error ? error.message.slice(0, 160) : "unknown",
-    });
-    throw new Error("Gagal membuat tagihan. Coba lagi.");
-  }
 }
 
 /** One pass: bill renewals due soon, then settle what customers paid. Safe to repeat every minute. */

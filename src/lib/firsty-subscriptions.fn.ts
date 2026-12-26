@@ -17,16 +17,6 @@ export const adminFirstySubscriptionAction = createServerFn({ method: "POST" })
     return adminFirstySubscriptionHandler({ data });
   });
 
-export const createFirstySubscriptionPlan = createServerFn({ method: "POST" })
-  .validator(async (data: unknown) => {
-    const { createFirstySubscriptionPlanInput } = await import("./firsty-subscriptions.server");
-    return createFirstySubscriptionPlanInput(data);
-  })
-  .handler(async ({ data }) => {
-    const { createFirstySubscriptionPlanHandler } = await import("./firsty-subscriptions.server");
-    return createFirstySubscriptionPlanHandler({ data });
-  });
-
 /** Customer view of their own subscription: only for an order they own. */
 export const getMemberFirstySubscription = createServerFn({ method: "GET" })
   .validator((data: { orderId: string }) => data)
@@ -35,30 +25,14 @@ export const getMemberFirstySubscription = createServerFn({ method: "GET" })
     return memberSubscriptionHandler({ data });
   });
 
-export const listSubscribablePlans = createServerFn({ method: "GET" }).handler(async () => {
-  const { listSubscribablePlansHandler } = await import("./firsty-subscriptions.server");
-  return listSubscribablePlansHandler();
-});
-
-export const startMemberFirstySubscription = createServerFn({ method: "POST" })
-  .validator((data: { orderId: string; planReference: string }) => data)
+export const stopMemberFirstySubscription = createServerFn({ method: "POST" })
+  .validator((data: { orderId: string }) => data)
   .handler(async ({ data }) => {
-    const { memberStartSubscriptionHandler } = await import("./firsty-subscriptions.member.server");
-    return memberStartSubscriptionHandler({ data });
-  });
-
-export const setFirstySubscriptionPlanActive = createServerFn({ method: "POST" })
-  .validator((data: { planReference: string; active: boolean }) => data)
-  .handler(async ({ data }) => {
-    const { setSubscriptionPlanActiveHandler } = await import("./firsty-subscriptions.server");
-    return setSubscriptionPlanActiveHandler({ data });
+    const { memberStopSubscriptionHandler } = await import("./firsty-subscriptions.member.server");
+    return memberStopSubscriptionHandler({ data });
   });
 
 export const listAdminFirstySubscriptions = createServerFn({ method: "GET" }).handler(async () => {
-  const { listAdminSubscriptionsHandler, listFirstySubscriptionPlansHandler } =
-    await import("./firsty-subscriptions.server");
-  return {
-    subscriptions: await listAdminSubscriptionsHandler(),
-    plans: await listFirstySubscriptionPlansHandler(),
-  };
+  const { listAdminSubscriptionsHandler } = await import("./firsty-subscriptions.server");
+  return listAdminSubscriptionsHandler();
 });

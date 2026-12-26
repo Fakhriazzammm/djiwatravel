@@ -18,6 +18,9 @@ export const loadCheckout = createServerFn({ method: "GET" })
     const pkg = live ?? (catalog && resolveCheckoutPackage(catalog.packages, data));
     if (!pkg) throw notFound();
     const sellability = await getSellabilityState([pkg]);
+    const { subscriptionOfferFor } = await import("@/lib/firsty-package-subscription.server");
+    const { renewalLabel } = await import("@/lib/firsty-subscriptions");
+    const cadence = await subscriptionOfferFor(pkg.packageCode).catch(() => null);
     // Display fields only: the full record carries our cost basis (lib/package-view.ts).
     return {
       priceCurrent: Boolean(live || (catalog && isCatalogPriceCurrent(catalog.syncedAt))),
@@ -26,6 +29,8 @@ export const loadCheckout = createServerFn({ method: "GET" })
         pkg.available !== false && !sellability.hidden.has(pkg.packageCode),
         pkg.available !== false && sellability.preorderable.has(pkg.packageCode),
       ),
+      /** Label of the renewal period (e.g. "bulan", "7 hari") when Admin opened this package for subscription. */
+      subscriptionPeriod: cadence ? renewalLabel(cadence) : null,
       djiwaPayEnabled:
         Buffer.byteLength(
           process.env["DJIWA_TRAVEL_WALLET_PAYMENT_SECRET"]?.trim() ?? "",

@@ -26,7 +26,7 @@ import {
   SectionHeading,
   StatusPill,
 } from "@/components/admin-shell";
-import { AdminFirstySubscriptionPlanForm } from "@/components/admin-firsty-subscription-plan-form";
+import { AdminFirstySubscriptionList } from "@/components/admin-firsty-subscription-list";
 import { AdminFirstyWebhookCard } from "@/components/admin-firsty-webhook-card";
 import { AdminPendingScreen } from "@/components/admin-loading";
 import { FixedLayer } from "@/components/motion-primitives";
@@ -34,7 +34,10 @@ import { useTypingPlaceholder } from "@/hooks/use-typing-placeholder";
 import { formatAdminDateTime } from "@/lib/admin-display";
 import { BYTES_PER_GB, BYTES_PER_MB, isUnlimitedVolume } from "@/lib/data-allowance";
 import { readAdminCatalogPage } from "@/lib/admin-catalog.fn";
-import { setCatalogPackageVisibility } from "@/lib/package-visibility.fn";
+import {
+  setCatalogPackageSubscribable,
+  setCatalogPackageVisibility,
+} from "@/lib/package-visibility.fn";
 import { readAdminFirstyOps } from "@/lib/admin-preorders.fn";
 import { validatePriceRuleInput } from "@/lib/price-rules";
 import {
@@ -347,6 +350,16 @@ function AdminCatalogPage() {
     setVisibilityBusy(packageCode);
     try {
       await setCatalogPackageVisibility({ data: { packageCode, hidden: visible } });
+      await router.invalidate();
+    } finally {
+      setVisibilityBusy(null);
+    }
+  };
+
+  const toggleSubscribable = async (packageCode: string, subscribable: boolean) => {
+    setVisibilityBusy(packageCode);
+    try {
+      await setCatalogPackageSubscribable({ data: { packageCode, subscribable: !subscribable } });
       await router.invalidate();
     } finally {
       setVisibilityBusy(null);
@@ -687,6 +700,7 @@ function AdminCatalogPage() {
                     }
                   />
                   <th className="px-2 py-2 text-center">Tampil</th>
+                  <th className="px-2 py-2 text-center">Langganan</th>
                   <th className="px-2 py-2 text-right">Status</th>
                   <th className="px-2 py-2 text-right">Aksi</th>
                 </tr>
@@ -811,6 +825,25 @@ function AdminCatalogPage() {
                         />
                       </button>
                     </td>
+                    <td className="px-2 py-1.5 text-center">
+                      {row.packageCode.startsWith("firsty:") ? (
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={row.subscribable}
+                          aria-label={`Buka opsi langganan untuk ${row.packageCode}`}
+                          disabled={visibilityBusy === row.packageCode}
+                          onClick={() => void toggleSubscribable(row.packageCode, row.subscribable)}
+                          className={`relative inline-block h-5 w-9 rounded-full transition-colors disabled:opacity-50 ${row.subscribable ? "bg-emerald-500" : "bg-border"}`}
+                        >
+                          <span
+                            className={`absolute top-0.5 size-4 rounded-full bg-white transition-all ${row.subscribable ? "left-[18px]" : "left-0.5"}`}
+                          />
+                        </button>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </td>
                     <td className="px-2 py-1.5 text-right">
                       <StatusCell affordable={row.affordable} />
                     </td>
@@ -828,7 +861,7 @@ function AdminCatalogPage() {
                 {slice.rows.length === 0 && (
                   <tr>
                     <td
-                      colSpan={9}
+                      colSpan={10}
                       className="px-3 py-8 text-center text-[13px] text-muted-foreground"
                     >
                       Tidak ada paket pada filter ini.
@@ -982,13 +1015,13 @@ function AdminCatalogPage() {
         {firstyOps && (
           <details className="group rounded-xl border border-border/70 bg-surface">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-[13px] font-semibold">
-              Alat Firsty: webhook &amp; paket langganan
+              Alat Firsty: webhook &amp; langganan berjalan
               <span className="text-xs text-muted-foreground group-open:hidden">Buka</span>
               <span className="hidden text-xs text-muted-foreground group-open:inline">Tutup</span>
             </summary>
             <div className="space-y-2 border-t border-border/70 p-2">
               <AdminFirstyWebhookCard />
-              <AdminFirstySubscriptionPlanForm />
+              <AdminFirstySubscriptionList />
             </div>
           </details>
         )}

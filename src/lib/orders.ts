@@ -323,6 +323,7 @@ export async function createOrder(
     preorderRequested?: boolean;
     topupForOrderId?: string;
     voucherCode?: string;
+    subscribe?: boolean;
   },
 ): Promise<Order> {
   let pending: PendingOrder | undefined;
@@ -397,6 +398,7 @@ export async function createOrder(
           idempotencyKey,
           preorderRequested: o.preorderRequested ?? false,
           ...(o.topupForOrderId ? { topupForOrderId: o.topupForOrderId } : {}),
+          ...(o.subscribe ? { subscribe: true } : {}),
           ...(o.voucherCode ? { voucherCode: o.voucherCode } : {}),
           deviceSignature,
         },

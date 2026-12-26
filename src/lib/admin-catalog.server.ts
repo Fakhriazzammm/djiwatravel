@@ -20,7 +20,7 @@ import { getActivePriceRules } from "@/lib/price-rules.server";
 import { RESELLER_CONFIG } from "@/lib/reseller-config";
 import { getResellerCatalog } from "@/lib/reseller-catalog-cache";
 import { activeEsimProvider, PROVIDER_LABEL } from "@/lib/esim-provider";
-import { getAdminHiddenPackages } from "@/lib/package-visibility.server";
+import { getAdminHiddenPackages, getSubscribablePackages } from "@/lib/package-visibility.server";
 import { affordableCeilingUsd, sellabilityMode } from "@/lib/sellability";
 import {
   listOpenShortageAlerts,
@@ -116,11 +116,12 @@ export const readAdminCatalogPageHandler = async ({
   data: ReturnType<typeof readAdminCatalogPageInput>;
 }): Promise<AdminCatalogPayload> => {
   await requireAdmin();
-  const [catalog, rules, snapshot, hiddenCodes] = await Promise.all([
+  const [catalog, rules, snapshot, hiddenCodes, subscribableCodes] = await Promise.all([
     getResellerCatalog(),
     getActivePriceRules(),
     getBalanceSnapshot(),
     getAdminHiddenPackages(),
+    getSubscribablePackages(),
   ]);
   await resolveCoveredShortageAlerts(snapshot.balanceUnits).catch(() => undefined);
   const shortageAlerts = await listOpenShortageAlerts().catch(() => []);
@@ -129,6 +130,7 @@ export const readAdminCatalogPageHandler = async ({
     rules,
     balanceUnits: snapshot.balanceUnits,
     hiddenCodes,
+    subscribableCodes,
     usdToIdr: RESELLER_CONFIG.usdToIdr,
   });
   const filtered = filterAdminCatalogRows(rows, data.filter);

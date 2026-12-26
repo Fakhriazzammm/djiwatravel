@@ -234,6 +234,7 @@ export const customerOrders = pgTable(
     paidAt: timestamp("paid_at", { withTimezone: true, mode: "string" }),
     idempotencyKey: text("idempotency_key").notNull(),
     topupForOrderId: uuid("topup_for_order_id"),
+    subscriptionPlanReference: text("subscription_plan_reference"),
   voucherCode: text("voucher_code"),
   discountAmount: numeric("discount_amount").default("0").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })

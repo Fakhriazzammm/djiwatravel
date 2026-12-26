@@ -25,14 +25,43 @@ export type ProvisionSettledOptions = {
   balanceLimitUnits?: number;
 };
 
-/** Places the Firsty order (eSIM + package in one call); the idempotency key makes a retry safe. */
+/**
+ * Places the Firsty order (eSIM + package in one call); the idempotency key makes a retry safe.
+ * A subscription order carries the plan instead of a package and records the subscription it opens.
+ */
 async function orderViaFirsty(
+  orderId: string,
   transactionId: string,
   item: { packageCode: string },
 ): Promise<ProviderResponse> {
-  const esim = await placeFirstyOrder({ transactionId, packageCode: item.packageCode });
+  const planRow = await db.execute(
+    sql`select subscription_plan_reference from public.customer_orders where id = ${orderId}::uuid`,
+  );
+  const subscriptionPlanReference =
+    (planRow.rows[0] as { subscription_plan_reference: string | null } | undefined)
+      ?.subscription_plan_reference ?? null;
+  const esim = await placeFirstyOrder({
+    transactionId,
+    packageCode: item.packageCode,
+    subscriptionPlanReference,
+  });
+  if (subscriptionPlanReference) {
+    const ref = esim.subscription?.subscriptionReference;
+    if (!ref) throw new Error("firsty_order_failed:no_subscription_reference");
+    await db.execute(sql`
+      insert into public.firsty_subscriptions
+        (subscription_reference, provisioning_order_id, profile_reference, esim_reference, plan_reference, status, price_idr, last_event_at)
+      select ${ref}, po.id, ${esim.profileReference}, ${esim.esimReference}, ${subscriptionPlanReference},
+             ${esim.subscription?.status ?? "pending"},
+             (select i.selling_unit_price::int from public.customer_order_items i where i.order_id = ${orderId}::uuid limit 1), now()
+        from public.esim_provisioning_orders po where po.order_id = ${orderId}::uuid
+      on conflict (subscription_reference) do nothing`);
+  }
   // The activation code stays out of the stored response; profiles are stored encrypted.
-  return { success: true, obj: { orderNo: firstyOrderNo(esim), status: String(esim.status ?? "released").toUpperCase() } };
+  return {
+    success: true,
+    obj: { orderNo: firstyOrderNo(esim), status: String(esim.status ?? "released").toUpperCase() },
+  };
 }
 
 function providerResult(response: ProviderResponse) {
@@ -251,7 +280,11 @@ async function provisionSettledTravelOrderUnlocked(
   );
   if (isPreorder) await notifyPreorder(orderId, "processing");
   try {
-    const response = (await orderViaFirsty(transactionId, packageInfoList[0]!)) as ProviderResponse;
+    const response = (await orderViaFirsty(
+      orderId,
+      transactionId,
+      packageInfoList[0]!,
+    )) as ProviderResponse;
     // The provider answers with `errorCode: null` on success, so only an explicit non-zero code
     // (or success: false) is a real failure. Reading `null` as an error discarded orders that the
     // provider had already created.

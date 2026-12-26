@@ -47,6 +47,8 @@ export type AdminCatalogRow = {
   affordable: boolean | null;
   /** false when Admin hid the package from the storefront. */
   visible: boolean;
+  /** true when Admin opened the package for the "Langganan" purchase option. */
+  subscribable: boolean;
 };
 
 export type AdminCatalogStatusFilter = "all" | "unaffordable" | "affordable";
@@ -60,6 +62,7 @@ export type BuildRowsOptions = {
   defaults?: PricingDefaults;
   balanceUnits: number | null;
   hiddenCodes?: ReadonlySet<string>;
+  subscribableCodes?: ReadonlySet<string>;
   buffer?: number;
   /** FX rate used for display; never hardcoded here so admin and checkout agree. */
   usdToIdr?: number;
@@ -102,6 +105,7 @@ export function buildAdminCatalogRows(
           ? null
           : options.balanceUnits >= requiredUnits(pkg.providerPriceUnits, buffer),
       visible: !(options.hiddenCodes?.has(pkg.packageCode) ?? false),
+      subscribable: options.subscribableCodes?.has(pkg.packageCode) ?? false,
     } satisfies AdminCatalogRow;
   });
 }
