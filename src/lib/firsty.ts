@@ -170,9 +170,14 @@ export class FirstyApiError extends Error {
 const MAX_ATTEMPTS = 4;
 
 /** Seconds from Retry-After, else exponential backoff with jitter (429, and 423 for the same key). */
-export function firstyRetryDelayMs(attempt: number, retryAfter: string | null, random = Math.random): number {
+export function firstyRetryDelayMs(
+  attempt: number,
+  retryAfter: string | null,
+  random = Math.random,
+): number {
   const seconds = Number(retryAfter);
-  if (retryAfter !== null && Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds, 30) * 1000;
+  if (retryAfter !== null && Number.isFinite(seconds) && seconds >= 0)
+    return Math.min(seconds, 30) * 1000;
   return Math.min(500 * 2 ** attempt, 8000) * (0.5 + random() / 2);
 }
 
@@ -192,9 +197,13 @@ function firstyUnknownOutcome(method: string, path: string, detail: string): Fir
 }
 
 async function firstyRequest<T>(
-  method: "GET" | "POST" | "PATCH",
+  method: "GET" | "POST" | "PATCH" | "DELETE",
   path: string,
-  init: { query?: Record<string, string | number | undefined>; body?: unknown; idempotencyKey?: string },
+  init: {
+    query?: Record<string, string | number | undefined>;
+    body?: unknown;
+    idempotencyKey?: string;
+  },
 ): Promise<T> {
   // An unknown-outcome write is repeated with the same key (errors-and-retries, "Repeating a
   // write"). A non-GET without a key can never be repeated safely, so it is a programming error
@@ -216,7 +225,10 @@ async function firstyRequest<T>(
   let refreshed = false;
   for (let attempt = 0; ; attempt += 1) {
     const token = await firstyAccessToken(baseUrl);
-    const headers: Record<string, string> = { accept: "application/json", authorization: `Bearer ${token}` };
+    const headers: Record<string, string> = {
+      accept: "application/json",
+      authorization: `Bearer ${token}`,
+    };
     if (method !== "GET") {
       headers["content-type"] = "application/json";
       if (init.idempotencyKey) headers["x-idempotency-key"] = init.idempotencyKey;
@@ -315,6 +327,11 @@ export function firstyPost<T>(path: string, body: unknown, idempotencyKey: strin
   return firstyRequest<T>("POST", path, { body, idempotencyKey });
 }
 
+/** DELETE with a mandatory idempotency key (cancelling a scheduled subscription action). */
+export function firstyDelete<T>(path: string, idempotencyKey: string): Promise<T> {
+  return firstyRequest<T>("DELETE", path, { idempotencyKey });
+}
+
 const CATALOG_TTL_MS = 30 * 60 * 1000;
 const PRICE_LIST_TTL_MS = 30 * 60 * 1000;
 
@@ -378,7 +395,9 @@ export async function fetchEurToIdr(options: { now?: number } = {}): Promise<num
     return rate;
   } catch (error) {
     if (fxCache) return fxCache.value;
-    throw new Error(`Kurs EUR/IDR tidak terbaca: ${error instanceof Error ? error.message : "gagal"}`);
+    throw new Error(
+      `Kurs EUR/IDR tidak terbaca: ${error instanceof Error ? error.message : "gagal"}`,
+    );
   }
 }
 

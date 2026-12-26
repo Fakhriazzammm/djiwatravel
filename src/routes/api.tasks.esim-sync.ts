@@ -191,6 +191,14 @@ async function run(request: Request) {
     });
   });
 
+  await import("@/lib/firsty-subscription-billing.server")
+    .then((m) => m.sweepSubscriptionBilling())
+    .catch((error) => {
+      console.error("[travel] subscription billing sweep failed", {
+        reason: error instanceof Error ? error.message.slice(0, 200) : "unknown",
+      });
+    });
+
   const stalledProvisioning = await countStalledProvisioning().catch(() => 0);
   if (stalledProvisioning > 0)
     console.error("[travel] paid orders without an eSIM past the delay threshold", {
