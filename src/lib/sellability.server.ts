@@ -10,6 +10,7 @@ import {
   type SellablePackage,
 } from "./sellability";
 import { classifyOrderFulfillment } from "./esim-preorder";
+import { getAdminHiddenPackages } from "./package-visibility.server";
 import { reportProviderShortage } from "./provider-shortage-alert.server";
 
 /**
@@ -99,6 +100,36 @@ export type SellabilityState = {
 export async function getSellabilityState<T extends SellablePackage>(
   packages: readonly T[],
 ): Promise<SellabilityState> {
+  const [state, adminHidden] = await Promise.all([
+    getBalanceSellabilityState(packages),
+    getAdminHiddenPackages(),
+  ]);
+  if (adminHidden.size === 0) return state;
+  const hidden = new Set(state.hidden);
+  const preorderable = new Set(state.preorderable);
+  for (const pkg of packages) {
+    if (adminHidden.has(pkg.packageCode)) {
+      hidden.add(pkg.packageCode);
+      preorderable.delete(pkg.packageCode);
+    }
+  }
+  return {
+    ...state,
+    hidden,
+    preorderable,
+    hiddenCount: hidden.size,
+    sellableCount: packages.filter((pkg) => !hidden.has(pkg.packageCode)).length,
+  };
+}
+
+async function assertNotAdminHidden(pkg: SellablePackage) {
+  if ((await getAdminHiddenPackages()).has(pkg.packageCode))
+    throw new Error("Paket eSIM ini sedang tidak dijual.");
+}
+
+async function getBalanceSellabilityState<T extends SellablePackage>(
+  packages: readonly T[],
+): Promise<SellabilityState> {
   const mode = sellabilityMode();
   if (mode === "off") {
     return {
@@ -165,6 +196,7 @@ async function alertShortage(pkg: SellablePackage, snapshot: BalanceSnapshot) {
  * package whose provider price we cannot cover.
  */
 export async function assertPackageSellableForOrder(pkg: SellablePackage): Promise<void> {
+  await assertNotAdminHidden(pkg);
   // Catalog reads intentionally degrade safely, but checkout is a payment authority boundary.
   // Never create an order when the provider balance is unknown, regardless of display mode.
   const snapshot = await getBalanceSnapshot();
@@ -189,6 +221,7 @@ export async function resolveOrderFulfillment(
   pkg: SellablePackage,
   _requestedPreorder?: boolean,
 ): Promise<"instant" | "preorder"> {
+  await assertNotAdminHidden(pkg);
   const snapshot = await getBalanceSnapshot();
   const verdict = checkoutSellabilityDecision(pkg, snapshot);
   if (!verdict.ok && verdict.reason !== "provider_cost_invalid") await alertShortage(pkg, snapshot);

@@ -1,0 +1,39 @@
+import { sql } from "drizzle-orm";
+import { db } from "@/db/client.server";
+
+const TTL_MS = 15_000;
+let memo: { at: number; codes: Set<string> } | null = null;
+
+/** Package codes Admin has hidden from the storefront. Cached briefly; fails open (shows) on DB error. */
+export async function getAdminHiddenPackages(): Promise<Set<string>> {
+  if (memo && Date.now() - memo.at < TTL_MS) return memo.codes;
+  try {
+    const result = await db.execute(
+      sql`select package_code from public.esim_package_visibility where hidden`,
+    );
+    const codes = new Set(
+      (result.rows as Array<{ package_code: string }>).map((row) => row.package_code),
+    );
+    memo = { at: Date.now(), codes };
+    return codes;
+  } catch (error) {
+    console.warn("[travel] visibilitas paket tidak terbaca", {
+      reason: error instanceof Error ? error.message.slice(0, 120) : "unknown",
+    });
+    return memo?.codes ?? new Set();
+  }
+}
+
+export async function setAdminPackageHidden(input: {
+  packageCode: string;
+  hidden: boolean;
+  actor: string;
+}): Promise<void> {
+  await db.execute(sql`
+    insert into public.esim_package_visibility (package_code, hidden, updated_by, updated_at)
+    values (${input.packageCode}, ${input.hidden}, ${input.actor}, now())
+    on conflict (package_code) do update
+      set hidden = excluded.hidden, updated_by = excluded.updated_by, updated_at = now()
+  `);
+  memo = null;
+}

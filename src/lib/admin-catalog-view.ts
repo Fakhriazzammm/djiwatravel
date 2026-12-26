@@ -45,6 +45,8 @@ export type AdminCatalogRow = {
   requiredUnitsNeeded: number;
   /** null while the provider balance is unknown: availability is neither claimed nor denied. */
   affordable: boolean | null;
+  /** false when Admin hid the package from the storefront. */
+  visible: boolean;
 };
 
 export type AdminCatalogStatusFilter = "all" | "unaffordable" | "affordable";
@@ -57,6 +59,7 @@ export type BuildRowsOptions = {
   rules: readonly PriceRule[];
   defaults?: PricingDefaults;
   balanceUnits: number | null;
+  hiddenCodes?: ReadonlySet<string>;
   buffer?: number;
   /** FX rate used for display; never hardcoded here so admin and checkout agree. */
   usdToIdr?: number;
@@ -98,6 +101,7 @@ export function buildAdminCatalogRows(
         options.balanceUnits === null
           ? null
           : options.balanceUnits >= requiredUnits(pkg.providerPriceUnits, buffer),
+      visible: !(options.hiddenCodes?.has(pkg.packageCode) ?? false),
     } satisfies AdminCatalogRow;
   });
 }

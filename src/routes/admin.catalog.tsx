@@ -34,6 +34,7 @@ import { useTypingPlaceholder } from "@/hooks/use-typing-placeholder";
 import { formatAdminDateTime } from "@/lib/admin-display";
 import { BYTES_PER_GB, BYTES_PER_MB, isUnlimitedVolume } from "@/lib/data-allowance";
 import { readAdminCatalogPage } from "@/lib/admin-catalog.fn";
+import { setCatalogPackageVisibility } from "@/lib/package-visibility.fn";
 import { readAdminFirstyOps } from "@/lib/admin-preorders.fn";
 import { validatePriceRuleInput } from "@/lib/price-rules";
 import {
@@ -341,6 +342,17 @@ function AdminCatalogPage() {
     setShowPreview(false);
   };
 
+  const [visibilityBusy, setVisibilityBusy] = useState<string | null>(null);
+  const toggleVisible = async (packageCode: string, visible: boolean) => {
+    setVisibilityBusy(packageCode);
+    try {
+      await setCatalogPackageVisibility({ data: { packageCode, hidden: visible } });
+      await router.invalidate();
+    } finally {
+      setVisibilityBusy(null);
+    }
+  };
+
   const toggleRow = (code: string) => {
     setScopeAllFiltered(false);
     setSelected((current) => {
@@ -356,7 +368,7 @@ function AdminCatalogPage() {
 
   return (
     <AdminShell title="Katalog & Pricing" subtitle="Monitor katalog provider, saldo, dan profit">
-      <div className={`space-y-2 ${editorOpen ? "pb-72" : ""}`}>
+      <div className={`space-y-2 ${editorOpen ? "pb-72 xl:pb-0 xl:pr-[392px]" : ""}`}>
         <div className="h-[3px]" aria-hidden={!working}>
           {working ? (
             <div className="admin-progress" role="progressbar" aria-label="Memproses" />
@@ -676,6 +688,7 @@ function AdminCatalogPage() {
                       })
                     }
                   />
+                  <th className="px-2 py-2 text-center">Tampil</th>
                   <th className="px-2 py-2 text-right">Status</th>
                   <th className="px-2 py-2 text-right">Aksi</th>
                 </tr>
@@ -784,6 +797,21 @@ function AdminCatalogPage() {
                     >
                       <p>{idr(row.marginIdr)}</p>
                       <p className="text-[11px]">{percent(row.marginPercent)}</p>
+                    </td>
+                    <td className="px-2 py-1.5 text-center">
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={row.visible}
+                        aria-label={`Tampilkan ${row.packageCode} di toko`}
+                        disabled={visibilityBusy === row.packageCode}
+                        onClick={() => void toggleVisible(row.packageCode, row.visible)}
+                        className={`relative inline-block h-5 w-9 rounded-full transition-colors disabled:opacity-50 ${row.visible ? "bg-emerald-500" : "bg-border"}`}
+                      >
+                        <span
+                          className={`absolute top-0.5 size-4 rounded-full bg-white transition-all ${row.visible ? "left-[18px]" : "left-0.5"}`}
+                        />
+                      </button>
                     </td>
                     <td className="px-2 py-1.5 text-right">
                       <StatusCell affordable={row.affordable} />
@@ -1066,11 +1094,11 @@ function AdminCatalogPage() {
       {/* Editor: a floating card, centred in the content area, never edge-to-edge */}
       {editorOpen && (
         <FixedLayer>
-          <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-2 pb-[max(8px,env(safe-area-inset-bottom))] lg:left-[272px]">
+          <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-2 pb-[max(8px,env(safe-area-inset-bottom))] lg:left-[272px] xl:inset-y-0 xl:left-auto xl:right-4 xl:top-24 xl:items-start xl:justify-end xl:px-0 xl:pb-4">
             <div
               role="region"
               aria-label="Ubah profit"
-              className="pointer-events-auto w-full max-w-xl space-y-2.5 rounded-2xl border border-border bg-surface p-3 shadow-[0_8px_32px_rgba(0,0,0,0.18)]"
+              className="pointer-events-auto w-full max-w-xl space-y-2.5 xl:w-[368px] xl:max-w-none rounded-2xl border border-border bg-surface p-3 shadow-[0_8px_32px_rgba(0,0,0,0.18)]"
             >
               {busy || previewing ? (
                 <div className="admin-progress" role="progressbar" aria-label="Memproses" />
