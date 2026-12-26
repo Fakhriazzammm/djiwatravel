@@ -1,6 +1,12 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { FilterChips } from "@/components/admin-esim-ui";
+import {
+  CLIENT_PERIOD_TABS,
+  FilterChips,
+  PeriodTabs,
+  inClientPeriod,
+  type ClientPeriod,
+} from "@/components/admin-esim-ui";
 import { requireAdmin } from "@/lib/admin-guard";
 import { getAdminVouchers, saveAdminVoucher } from "@/lib/voucher.fn";
 import {
@@ -122,7 +128,11 @@ function AdminVouchers() {
   const [filter, setFilter] = useState<"Semua" | "Aktif" | "Dijadwalkan" | "Berakhir" | "Nonaktif">(
     "Semua",
   );
-  const counts = vouchers.reduce<Record<string, number>>((acc, v) => {
+  const [period, setPeriod] = useState<ClientPeriod>("ALL");
+  const inPeriod = vouchers.filter((v) =>
+    inClientPeriod(period, v.startsAt || null, v.endsAt || null),
+  );
+  const counts = inPeriod.reduce<Record<string, number>>((acc, v) => {
     const label = statusOf(v).label;
     acc[label] = (acc[label] ?? 0) + 1;
     return acc;
@@ -131,7 +141,7 @@ function AdminVouchers() {
   const endingSoon = vouchers.filter(
     (v) => statusOf(v).label === "Aktif" && v.endsAt && Date.parse(v.endsAt) <= weekAhead,
   ).length;
-  const shown = vouchers.filter((v) => filter === "Semua" || statusOf(v).label === filter);
+  const shown = inPeriod.filter((v) => filter === "Semua" || statusOf(v).label === filter);
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((d) => (d ? { ...d, [key]: value } : d));
@@ -210,7 +220,8 @@ function AdminVouchers() {
             Voucher baru
           </button>
         </div>
-        <div className="mt-3">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <PeriodTabs tabs={CLIENT_PERIOD_TABS} value={period} onChange={setPeriod} />
           <FilterChips
             label="Filter status voucher"
             value={filter}
@@ -219,7 +230,7 @@ function AdminVouchers() {
               (f) => ({
                 id: f,
                 label: f,
-                count: f === "Semua" ? vouchers.length : (counts[f] ?? 0),
+                count: f === "Semua" ? inPeriod.length : (counts[f] ?? 0),
               }),
             )}
           />

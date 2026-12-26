@@ -463,3 +463,31 @@ body {
 .admin-flat table td {
   font-variant-numeric: tabular-nums;
 }
+
+/* Admin density: compact controls, no oversized touch targets (admin is used on desktop and tablets). */
+.admin-flat :is(button, a, input, select, textarea, summary)[class*="min-h-9"],
+.admin-flat :is(button, a, input, select, textarea, summary)[class*="min-h-10"],
+.admin-flat :is(button, a, input, select, textarea, summary)[class*="min-h-11"],
+.admin-flat :is(button, a, input, select, textarea)[class*="h-10"],
+.admin-flat :is(button, a, input, select, textarea)[class*="h-11"] {
+  min-height: 28px;
+  height: auto;
+  padding-block: 3px;
+  font-size: 12px;
+}
+.admin-flat :is(button, a)[class*="min-w-11"] {
+  min-width: 32px;
+}
+.admin-flat table td,
+.admin-flat table th {
+  padding-block: 5px;
+}
+.admin-flat table {
+  font-size: 12px;
+}
+.admin-flat [class*="text-[22px]"] {
+  font-size: 18px;
+}
+.admin-flat [class*="text-[44px]"] {
+  font-size: 32px;
+}

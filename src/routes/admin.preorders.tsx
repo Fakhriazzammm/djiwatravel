@@ -1,7 +1,13 @@
 import { AlertTriangle, Check, LoaderCircle, RefreshCw } from "lucide-react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { FilterChips } from "@/components/admin-esim-ui";
+import {
+  CLIENT_PERIOD_TABS,
+  FilterChips,
+  PeriodTabs,
+  inClientPeriod,
+  type ClientPeriod,
+} from "@/components/admin-esim-ui";
 import {
   AdminShell,
   AdminStatStrip,
@@ -38,6 +44,8 @@ function AdminPreorders() {
   const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState<"all" | "waiting" | "processing" | "refund_review">("all");
+  const [period, setPeriod] = useState<ClientPeriod>("ALL");
+  const periodRows = data.rows.filter((row) => inClientPeriod(period, row.paidAt));
   const kindOf = (row: (typeof data.rows)[number]) =>
     row.preorderStatus === "refund_review"
       ? "refund_review"
@@ -45,8 +53,8 @@ function AdminPreorders() {
         ? "processing"
         : "waiting";
   const countOf = (f: typeof filter) =>
-    f === "all" ? data.rows.length : data.rows.filter((row) => kindOf(row) === f).length;
-  const shownRows = data.rows.filter((row) => filter === "all" || kindOf(row) === filter);
+    f === "all" ? periodRows.length : periodRows.filter((row) => kindOf(row) === f).length;
+  const shownRows = periodRows.filter((row) => filter === "all" || kindOf(row) === filter);
 
   const refresh = async () => {
     setRefreshing(true);
@@ -184,6 +192,7 @@ function AdminPreorders() {
             </div>
           ) : (
             <div className="mt-3">
+              <PeriodTabs tabs={CLIENT_PERIOD_TABS} value={period} onChange={setPeriod} />
               <FilterChips
                 label="Filter status pre-order"
                 value={filter}

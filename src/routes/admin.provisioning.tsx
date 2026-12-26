@@ -1,4 +1,10 @@
-import { SectionHeader } from "@/components/admin-esim-ui";
+import {
+  CLIENT_PERIOD_TABS,
+  PeriodTabs,
+  SectionHeader,
+  inClientPeriod,
+  type ClientPeriod,
+} from "@/components/admin-esim-ui";
 import { CircleX, Eye, EyeOff, LoaderCircle, ShieldCheck, X } from "lucide-react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
@@ -28,7 +34,9 @@ export const Route = createFileRoute("/admin/provisioning")({
   component: AdminProvisioning,
 });
 function AdminProvisioning() {
-  const queue = Route.useLoaderData();
+  const allQueue = Route.useLoaderData();
+  const [period, setPeriod] = useState<ClientPeriod>("ALL");
+  const queue = allQueue.filter((x) => inClientPeriod(period, x.orderCreatedAt ?? x.updatedAt));
   const router = useRouter();
   const [privateMode, setPrivateMode] = useState(false);
   const [selectedHref, setSelectedHref] = useState<string | null>(null);
@@ -165,6 +173,7 @@ function AdminProvisioning() {
             lalu coba ulang.
           </div>
         )}
+        <PeriodTabs tabs={CLIENT_PERIOD_TABS} value={period} onChange={setPeriod} />
         {!queue.length ? (
           <AdminSurface className="p-4 text-sm text-muted-foreground">
             Tidak ada provisioning exception dari database Travel.

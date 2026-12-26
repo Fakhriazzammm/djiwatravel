@@ -253,3 +253,63 @@ export function ActivityPanel({ title, items }: { title: string; items: Activity
     </div>
   );
 }
+
+export const CLIENT_PERIOD_TABS = [
+  ["ALL", "Semua"],
+  ["TODAY", "Hari ini"],
+  ["YESTERDAY", "Kemarin"],
+  ["WEEK", "Minggu ini"],
+  ["LAST_WEEK", "Minggu lalu"],
+  ["MONTH", "Bulan ini"],
+  ["LAST_MONTH", "Bulan lalu"],
+  ["3M", "3 bulan"],
+  ["6M", "6 bulan"],
+] as const;
+export type ClientPeriod = (typeof CLIENT_PERIOD_TABS)[number][0];
+
+/** [start, end) in the browser's calendar (Admin works in Jakarta time). null = no bound. */
+export function clientPeriodBounds(
+  key: ClientPeriod,
+  now = new Date(),
+): [number | null, number | null] {
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const weekStart = new Date(day);
+  weekStart.setDate(day.getDate() - ((day.getDay() + 6) % 7));
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const shift = (d: Date, days: number) =>
+    new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
+  switch (key) {
+    case "TODAY":
+      return [day.getTime(), null];
+    case "YESTERDAY":
+      return [shift(day, -1).getTime(), day.getTime()];
+    case "WEEK":
+      return [weekStart.getTime(), null];
+    case "LAST_WEEK":
+      return [shift(weekStart, -7).getTime(), weekStart.getTime()];
+    case "MONTH":
+      return [monthStart.getTime(), null];
+    case "LAST_MONTH":
+      return [new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime(), monthStart.getTime()];
+    case "3M":
+      return [new Date(now.getFullYear(), now.getMonth() - 3, now.getDate()).getTime(), null];
+    case "6M":
+      return [new Date(now.getFullYear(), now.getMonth() - 6, now.getDate()).getTime(), null];
+    default:
+      return [null, null];
+  }
+}
+
+/** true when [from, to] (ISO or null = open) overlaps the period; a row with no dates always matches. */
+export function inClientPeriod(
+  key: ClientPeriod,
+  from: string | null,
+  to: string | null = from,
+): boolean {
+  const [start, end] = clientPeriodBounds(key);
+  if (start === null && end === null) return true;
+  const f = from ? Date.parse(from) : Number.NEGATIVE_INFINITY;
+  const t = to ? Date.parse(to) : Number.POSITIVE_INFINITY;
+  if (from === null && to === null) return true;
+  return (start === null || t >= start) && (end === null || f < end);
+}
