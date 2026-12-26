@@ -618,13 +618,13 @@ function AdminCatalogPage() {
           </span>
         </div>
 
-        {/* Desktop table (one screen: only this body scrolls) */}
-        <AdminSurface className="hidden overflow-hidden p-0 xl:block">
+        {/* One table at every width: on a phone it scrolls sideways, only this body scrolls */}
+        <AdminSurface className="overflow-hidden p-0">
           <div
-            className={`max-h-[calc(100vh-19rem)] overflow-auto transition-opacity duration-200 ${pageLoading ? "opacity-60" : ""}`}
+            className={`max-h-[calc(100dvh-14rem)] overflow-auto transition-opacity xl:max-h-[calc(100vh-19rem)] duration-200 ${pageLoading ? "opacity-60" : ""}`}
             aria-busy={pageLoading}
           >
-            <table className="w-full border-collapse text-[12.5px]">
+            <table className="w-full min-w-[860px] border-collapse text-[12.5px]">
               <thead className="sticky top-0 z-10 bg-secondary text-left text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
                 <tr>
                   <th className="w-8 px-2 py-2" aria-label="Pilih" />
@@ -893,115 +893,6 @@ function AdminCatalogPage() {
           </div>
         </AdminSurface>
 
-        {/* Mobile list: price and profit are editable in place, the rest of the row opens the sheet */}
-        <div className="xl:hidden">
-          <AdminSurface className="max-h-[calc(100dvh-13rem)] divide-y divide-border overflow-auto p-0">
-            {slice.rows.map((row) => (
-              <div
-                key={row.packageCode}
-                className={`flex items-start gap-2 px-3 py-1.5 ${selected.has(row.packageCode) ? "bg-brand-red-soft" : ""}`}
-              >
-                <input
-                  type="checkbox"
-                  checked={selected.has(row.packageCode)}
-                  onChange={() => toggleRow(row.packageCode)}
-                  aria-label={`Pilih ${row.packageCode}`}
-                  className="mt-1 size-4"
-                />
-                <div className="min-w-0 flex-1">
-                  <button
-                    type="button"
-                    onClick={() => openEditor(row)}
-                    className="block w-full text-left"
-                  >
-                    <p className="truncate text-[13px] font-semibold">{row.name}</p>
-                    <p className="truncate text-[11px] text-muted-foreground">
-                      {row.packageCode} · {dataLabel(row.volumeBytes)} ·{" "}
-                      {row.durationDays >= 180
-                        ? `🎁 bonus ${row.durationDays} hari`
-                        : `${row.durationDays} hari`}
-                    </p>
-                  </button>
-                  {inline?.packageCode === row.packageCode ? (
-                    <div className="mt-1 flex items-center gap-1 text-[12px]">
-                      <span className="text-muted-foreground">
-                        {inline.mode === "price" ? "Rp" : "%"}
-                      </span>
-                      <input
-                        autoFocus
-                        value={inline.value}
-                        onChange={(event) => setInline({ ...inline, value: event.target.value })}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") void saveInline();
-                          if (event.key === "Escape") setInline(null);
-                        }}
-                        inputMode="decimal"
-                        aria-label={inline.mode === "price" ? "Harga jual" : "Profit persen"}
-                        className="w-24 rounded-lg border border-brand-red px-1.5 py-0.5 text-[12px] tabular-nums outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => void saveInline()}
-                        disabled={inlineBusy}
-                        className="min-h-7 rounded-lg bg-brand-red px-2 text-[11px] font-semibold text-white disabled:opacity-40"
-                      >
-                        {inlineBusy ? "…" : "Simpan"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setInline(null)}
-                        className="min-h-7 rounded-lg border border-border px-2 text-[11px] font-semibold"
-                      >
-                        Batal
-                      </button>
-                      <span className="text-[11px] text-muted-foreground">Enter simpan</span>
-                    </div>
-                  ) : (
-                    <p className="mt-0.5 text-[12px] tabular-nums">
-                      {idr(row.providerCostIdr)} →{" "}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setInline({
-                            packageCode: row.packageCode,
-                            mode: "price",
-                            value: String(row.sellingPriceIdr),
-                          })
-                        }
-                        className="font-semibold underline decoration-dotted decoration-brand-red underline-offset-2"
-                        aria-label={`Ubah harga jual ${row.packageCode}`}
-                      >
-                        {idr(row.sellingPriceIdr)}
-                      </button>{" "}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setInline({
-                            packageCode: row.packageCode,
-                            mode: "percent",
-                            value: String(row.markupPercent),
-                          })
-                        }
-                        className={`underline decoration-dotted underline-offset-2 ${row.marginIdr < 0 ? "text-destructive" : "text-success"}`}
-                        aria-label={`Ubah profit ${row.packageCode}`}
-                      >
-                        {percent(row.marginPercent)}
-                      </button>
-                    </p>
-                  )}
-                </div>
-                <StatusCell affordable={row.affordable} />
-              </div>
-            ))}
-            {slice.rows.length === 0 && (
-              <p className="px-3 py-8 text-center text-[13px] text-muted-foreground">
-                Tidak ada paket pada filter ini.
-              </p>
-            )}
-          </AdminSurface>
-        </div>
-
-        {/* Pagination */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted-foreground">
           <span>
             {slice.filteredCount === 0 ? "0" : (slice.page - 1) * slice.pageSize + 1}–
