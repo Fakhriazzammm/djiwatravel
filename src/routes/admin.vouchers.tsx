@@ -228,7 +228,7 @@ function AdminVouchers() {
         </div>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="text-xs text-muted-foreground">
+            <thead className="bg-secondary/50 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               <tr className="border-b">
                 <th className="px-3 py-2">Kode</th>
                 <th className="px-3 py-2">Diskon</th>
@@ -249,7 +249,7 @@ function AdminVouchers() {
               {shown.map((v) => {
                 const st = statusOf(v);
                 return (
-                  <tr key={v.id} className="border-b align-top last:border-0">
+                  <tr key={v.id} className="border-b align-top last:border-0 hover:bg-secondary/40">
                     <td className="px-3 py-2.5">
                       <div className="font-semibold">{v.code}</div>
                       <div className="text-xs text-muted-foreground">{v.title}</div>
@@ -279,6 +279,17 @@ function AdminVouchers() {
                     <td className="px-3 py-2.5 text-xs tabular-nums">
                       {v.uses}
                       {v.usageLimit ? ` / ${v.usageLimit}` : ""} pakai
+                      {v.usageLimit ? (
+                        <span
+                          className="mt-1 block h-1.5 w-20 overflow-hidden rounded-full bg-secondary"
+                          aria-hidden="true"
+                        >
+                          <span
+                            className={`block h-full rounded-full ${v.uses >= v.usageLimit ? "bg-destructive" : "bg-[#1d5fc2]"}`}
+                            style={{ width: `${Math.min(100, (v.uses / v.usageLimit) * 100)}%` }}
+                          />
+                        </span>
+                      ) : null}
                       <div className="text-muted-foreground">
                         Potongan {rupiah(v.discountTotalIdr)}
                       </div>

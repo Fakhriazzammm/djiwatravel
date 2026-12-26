@@ -182,8 +182,8 @@ function AdminPreorders() {
               Belum ada preorder yang menunggu.
             </div>
           ) : (
-            <div className="mt-3 space-y-2">
-              <div className="flex flex-wrap gap-1.5">
+            <div className="mt-3">
+              <div className="mb-2 flex flex-wrap gap-1.5">
                 {(
                   [
                     ["all", "Semua"],
@@ -212,6 +212,14 @@ function AdminPreorders() {
                   Tidak ada preorder di filter ini.
                 </p>
               )}
+              <div className="hidden gap-x-4 border-y border-border bg-secondary/50 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground lg:grid lg:grid-cols-[1.3fr_1.4fr_1fr_1fr_1fr_1.4fr]">
+                <span>Order</span>
+                <span>Paket</span>
+                <span>Bayar</span>
+                <span>Biaya provider</span>
+                <span>Status</span>
+                <span className="text-right">Aksi</span>
+              </div>
               {shownRows.map((row) => {
                 const review = row.preorderStatus === "refund_review";
                 const processing = row.preorderStatus === "processing";
@@ -220,63 +228,55 @@ function AdminPreorders() {
                 return (
                   <article
                     key={row.id}
-                    className="rounded-xl border border-border/70 bg-surface p-3"
+                    className="grid items-center gap-x-4 gap-y-2 border-b border-border/60 px-3 py-3 text-xs last:border-0 lg:grid-cols-[1.3fr_1.4fr_1fr_1fr_1fr_1.4fr]"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <Link
-                          to={`/admin/orders/${row.id}` as never}
-                          className="font-semibold text-brand-red"
-                        >
-                          {row.orderCode}
-                        </Link>
-                        <p className="mt-0.5 flex items-center gap-1.5 text-sm font-medium">
-                          <span className="truncate">{row.packageName}</span>
-                          <ProviderPill provider={row.provider} />
-                        </p>
-                        <p className="mt-0.5 break-all font-mono text-[10px] text-muted-foreground">
-                          {row.packageCode}
-                        </p>
-                      </div>
+                    <div className="min-w-0">
+                      <Link
+                        to={`/admin/orders/${row.id}` as never}
+                        className="font-mono font-semibold text-brand-red"
+                      >
+                        {row.orderCode}
+                      </Link>
+                      <p className="truncate text-muted-foreground">
+                        {row.customerEmail ?? "Email tidak tersedia"}
+                        {row.customerWhatsapp ? ` · ${row.customerWhatsapp}` : ""}
+                      </p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-1.5 font-medium">
+                        <span className="truncate">{row.packageName}</span>
+                        <ProviderPill provider={row.provider} />
+                      </p>
+                      <p className="truncate font-mono text-[10px] text-muted-foreground">
+                        {row.packageCode}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-semibold">{idr(row.amountIdr)}</p>
+                      <p className={row.paidInFull ? "text-[#0b7a3b]" : "text-destructive"}>
+                        {row.paidInFull ? "Lunas" : "Belum lunas"} ·{" "}
+                        {formatAdminDateTime(row.paidAt)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-semibold">{rupiah(row.providerCostIdr)}</p>
+                      <p
+                        className={
+                          (row.shortfallIdr ?? 0) > 0 ? "text-destructive" : "text-muted-foreground"
+                        }
+                      >
+                        Kurang {rupiah(row.shortfallIdr)}
+                      </p>
+                    </div>
+                    <div>
                       <StatusPill tone={review ? "danger" : processing ? "warn" : "neutral"}>
-                        {review
-                          ? "Antrean Admin"
-                          : processing
-                            ? "Sedang diproses"
-                            : "Menunggu saldo"}
+                        {review ? "Antrean Admin" : processing ? "Diproses" : "Menunggu saldo"}
                       </StatusPill>
+                      <p className="mt-0.5 text-muted-foreground">
+                        Tenggat {formatAdminDateTime(row.deadlineAt)}
+                      </p>
                     </div>
-                    <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs sm:grid-cols-4">
-                      <div>
-                        <p className="text-muted-foreground">Pembayaran customer</p>
-                        <p className="mt-0.5 font-semibold">
-                          {idr(row.amountIdr)}{" "}
-                          <span className={row.paidInFull ? "text-[#0b7a3b]" : "text-destructive"}>
-                            {row.paidInFull ? "Lunas" : "Belum lunas"}
-                          </span>
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-muted-foreground">Estimasi biaya provider</p>
-                        <p className="mt-0.5 font-semibold">{rupiah(row.providerCostIdr)}</p>
-                      </div>
-                      <div>
-                        <p className="text-muted-foreground">Kekurangan saldo</p>
-                        <p className="mt-0.5 font-semibold">{rupiah(row.shortfallIdr)}</p>
-                      </div>
-                      <div>
-                        <p className="text-muted-foreground">Tenggat preorder</p>
-                        <p className="mt-0.5 font-semibold">
-                          {formatAdminDateTime(row.deadlineAt)}
-                        </p>
-                      </div>
-                    </div>
-                    <p className="mt-2 text-[11px] text-muted-foreground">
-                      Dibayar {formatAdminDateTime(row.paidAt)} ·{" "}
-                      {row.customerEmail ?? "Email tidak tersedia"}
-                      {row.customerWhatsapp ? ` · ${row.customerWhatsapp}` : ""}
-                    </p>
-                    <div className="mt-3 flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-1.5 lg:justify-end">
                       {action === "buy" && (
                         <button
                           type="button"

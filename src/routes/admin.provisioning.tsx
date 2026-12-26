@@ -173,15 +173,15 @@ function AdminProvisioning() {
               <AdminSurface className="hidden min-w-0 flex-1 p-3 lg:block">
                 <div className="overflow-auto">
                   <table className="w-full min-w-[760px] text-left text-xs">
-                    <thead className="border-b border-border text-[11px] text-muted-foreground">
+                    <thead className="border-b border-border bg-secondary/50 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                       <tr>
-                        <th className="px-2.5 py-2 font-medium">Status</th>
-                        <th className="px-2.5 py-2 font-medium">Order</th>
-                        <th className="px-2.5 py-2 font-medium">Customer</th>
-                        <th className="px-2.5 py-2 font-medium">Percobaan</th>
-                        <th className="px-2.5 py-2 font-medium">Update</th>
-                        <th className="px-2.5 py-2 font-medium">Error</th>
-                        <th className="px-2.5 py-2 font-medium">Aksi</th>
+                        <th className="px-2.5 py-2 font-semibold">Status</th>
+                        <th className="px-2.5 py-2 font-semibold">Order</th>
+                        <th className="px-2.5 py-2 font-semibold">Customer</th>
+                        <th className="px-2.5 py-2 font-semibold">Percobaan</th>
+                        <th className="px-2.5 py-2 font-semibold">Update</th>
+                        <th className="px-2.5 py-2 font-semibold">Error</th>
+                        <th className="px-2.5 py-2 font-semibold">Aksi</th>
                       </tr>
                     </thead>
                     <tbody>
