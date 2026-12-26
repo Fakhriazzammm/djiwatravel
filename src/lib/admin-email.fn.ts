@@ -34,3 +34,10 @@ export const sendAdminEmailBroadcast = createServerFn({ method: "POST" })
     const { sendAdminEmailBroadcastHandler } = await import("./admin-email.server");
     return sendAdminEmailBroadcastHandler({ data });
   });
+
+export const sendAdminInstallReminder = createServerFn({ method: "POST" })
+  .validator((data: { orderId: string }) => data)
+  .handler(async ({ data }) => {
+    const { sendAdminInstallReminderHandler } = await import("./admin-email.server");
+    return sendAdminInstallReminderHandler({ data });
+  });

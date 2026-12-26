@@ -11,6 +11,7 @@ import {
   type RenderedEmail,
 } from "./email-automation";
 import {
+  EMAIL_TEMPLATES,
   emailHero,
   parseRecipientEmails,
   renderDraft,
@@ -523,4 +524,38 @@ export async function readEmailAdminOverview() {
       createdAt: iso(r["created_at"]) ?? "",
     })),
   };
+}
+
+export type InstallReminderResult =
+  { ok: true } | { ok: false; reason: "not_eligible" | "no_email" | "not_sent" };
+
+/**
+ * Admin-triggered "pasang eSIM" reminder for one order. Only for a READY eSIM the customer has not
+ * confirmed installing; honours opt-outs and sends at most one per order per day.
+ */
+export async function queueAdminInstallReminder(orderId: string): Promise<InstallReminderResult> {
+  const result = await pool.query(
+    `select ${ORDER_EMAIL} as email
+       from public.customer_orders o
+       join public.esim_provisioning_orders po on po.order_id = o.id ${ORDER_EMAIL_JOINS}
+      where o.id = $1::uuid and o.status = 'READY' and ${READY_TO_INSTALL} and not ${CONFIRMED_INSTALL}
+      limit 1`,
+    [orderId],
+  );
+  const row = result.rows[0] as { email: string | null } | undefined;
+  if (!row) return { ok: false, reason: "not_eligible" };
+  if (!row.email) return { ok: false, reason: "no_email" };
+  const template = EMAIL_TEMPLATES.find((item) => item.id === "pasang-esim");
+  if (!template) return { ok: false, reason: "not_sent" };
+  const day = new Date().toISOString().slice(0, 10);
+  const queued = await queueEmail({
+    kind: "install_reminder_manual",
+    key: `admin-install-reminder:${orderId}:${day}`,
+    email: row.email,
+    subject: template.draft.subject,
+    orderId,
+    optional: true,
+    build: (unsub) => renderDraft(template.draft, APP_ORIGIN, unsub),
+  });
+  return queued ? { ok: true } : { ok: false, reason: "not_sent" };
 }

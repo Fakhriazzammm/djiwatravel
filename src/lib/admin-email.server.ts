@@ -96,3 +96,28 @@ export async function sendAdminEmailBroadcastHandler({ data }: { data: unknown }
   });
   return result;
 }
+
+export async function sendAdminInstallReminderHandler({ data }: { data: unknown }) {
+  const { orderId } = z.object({ orderId: z.string().uuid() }).parse(data);
+  await requireAdmin();
+  const actor = (await getAdminEmailHandler()) ?? "admin";
+  const { queueAdminInstallReminder } = await import("./email-automation.server");
+  const result = await queueAdminInstallReminder(orderId);
+  if (!result.ok) {
+    throw new Error(
+      result.reason === "not_eligible"
+        ? "eSIM ini sudah dipasang atau belum siap, pengingat tidak perlu dikirim."
+        : result.reason === "no_email"
+          ? "Pelanggan tidak punya email."
+          : "Pengingat tidak terkirim (sudah dikirim hari ini, atau pelanggan berhenti langganan).",
+    );
+  }
+  await recordAdminAction({
+    actor,
+    action: "email_install_reminder",
+    entityType: "customer_order",
+    entityId: orderId,
+    reason: "pengingat pasang eSIM",
+  });
+  return { ok: true as const };
+}

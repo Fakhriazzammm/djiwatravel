@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
+import { sendAdminInstallReminder } from "@/lib/admin-email.fn";
 import { requireAdmin } from "@/lib/admin-guard";
 import { getAdminOrders, getAdminOrdersSummary } from "@/lib/admin-read-model.fn";
 import {
@@ -100,6 +101,16 @@ function AdminOrdersList() {
   const openOrder = (detailHref: string) => {
     if (typeof window !== "undefined" && window.innerWidth >= 1280) setSelected(detailHref);
     else void navigate({ to: detailHref as never });
+  };
+  const [reminder, setReminder] = useState<{ id: string; text: string } | null>(null);
+  const sendReminder = async (id: string) => {
+    setReminder({ id, text: "Mengirim…" });
+    try {
+      await sendAdminInstallReminder({ data: { orderId: id } });
+      setReminder({ id, text: "Pengingat dikirim." });
+    } catch (error) {
+      setReminder({ id, text: error instanceof Error ? error.message : "Gagal mengirim." });
+    }
   };
   const current = orders.find((o) => o.detailHref === selected) ?? null;
   const buyer = (order: (typeof orders)[number]) => {
@@ -546,6 +557,23 @@ function AdminOrdersList() {
                 <span className="block text-xs text-muted-foreground">
                   eSIM: {humanizeAdminStatus(current.provisioningStatus)}
                 </span>
+                {current.usage.state === "unused" && current.status === "READY" && (
+                  <span className="mt-1.5 block">
+                    <button
+                      type="button"
+                      onClick={() => void sendReminder(current.detailHref.split("/").pop() ?? "")}
+                      disabled={reminder?.text === "Mengirim…"}
+                      className="min-h-9 rounded-lg border border-border bg-surface px-3 text-xs font-semibold disabled:opacity-50"
+                    >
+                      Kirim pengingat pasang eSIM
+                    </button>
+                    {reminder && reminder.id === current.detailHref.split("/").pop() && (
+                      <span role="status" className="mt-1 block text-[11px] text-muted-foreground">
+                        {reminder.text}
+                      </span>
+                    )}
+                  </span>
+                )}
                 {current.usage.state !== "none" && (
                   <span className="block text-xs">
                     <StatusPill tone={current.usage.tone}>{current.usage.label}</StatusPill>{" "}
