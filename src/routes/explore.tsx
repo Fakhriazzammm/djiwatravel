@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Page } from "@/components/shell";
 import { SkeletonCards } from "@/components/route-loading";
 import { destinations, search } from "@/lib/catalog";
+import { trackSearch } from "@/lib/analytics";
 import {
   ServiceCategoryGrid,
   ServiceSectionHeading,
@@ -186,6 +187,14 @@ function Explore() {
   const searchOptions = (q.trim() ? res : destinations).filter((destination) =>
     available.destinations.some((item) => item.code === destination.code),
   );
+
+  const resultCount = res.length;
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) return;
+    const timer = setTimeout(() => trackSearch("/explore", term, resultCount), 1200);
+    return () => clearTimeout(timer);
+  }, [q, resultCount]);
 
   useEffect(() => {
     if (reduceMotion || searchFocused || q) {

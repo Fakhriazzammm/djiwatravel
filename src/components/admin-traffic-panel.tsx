@@ -2,43 +2,23 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { CountUp, GrowBar, Reveal } from "@/components/admin-motion";
 import {
+  Block,
+  Cap,
+  Heading,
+  MONO,
   TrafficLine,
   TrafficRows,
   TrafficSplit,
   rupiahShort,
 } from "@/components/admin-traffic-parts";
 import type { TrafficDashboard } from "@/lib/traffic-dashboard";
+import { TrafficGrowthSections } from "@/components/admin-traffic-growth";
 import { AdminRangePicker, type RangeValue } from "@/components/admin-range-picker";
 import { channelPercent } from "@/lib/traffic-view";
 import { formatRupiah, percentChange } from "@/lib/admin-dashboard-metrics";
 import { BOT_KIND_LABEL, clickThroughPer100, type BotKind } from "@/lib/traffic-census";
 
 const id = (v: number) => v.toLocaleString("id-ID");
-const MONO = "font-mono text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground";
-
-/** Flat bordered block: data first, no rounded cards or shadows. */
-function Block({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return (
-    <Reveal
-      className={`border border-border bg-card transition-colors hover:border-foreground/25 ${className}`}
-    >
-      {children}
-    </Reveal>
-  );
-}
-function Cap({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <p className={`${MONO} ${className}`}>{children}</p>;
-}
-function Heading({ children, tone }: { children: ReactNode; tone?: "ai" | "sales" }) {
-  const dot =
-    tone === "ai" ? "bg-emerald-600" : tone === "sales" ? "bg-brand-red" : "bg-foreground";
-  return (
-    <h2 className={`${MONO} mb-2 mt-7 flex items-center gap-1.5 text-foreground`}>
-      <span className={`size-1.5 ${dot}`} aria-hidden="true" />
-      {children}
-    </h2>
-  );
-}
 function Stat({
   value,
   label,
@@ -99,7 +79,7 @@ export function TrafficPanel({
   const funnelMax = Math.max(...s.funnel.map((f) => f.value), 1);
   const ctr = clickThroughPer100(data.kinds.aiClicks, data.kinds.aiAnswers);
   const actions = [
-    ...alerts.map((a) => ({
+    ...[...alerts, ...(data.growth?.alerts ?? [])].map((a) => ({
       label: a.text,
       href: a.href,
       n: null as number | null,
@@ -258,6 +238,8 @@ export function TrafficPanel({
           )}
         </Block>
       </div>
+
+      <TrafficGrowthSections data={data} />
 
       <Heading>Total halaman dibaca</Heading>
       {(

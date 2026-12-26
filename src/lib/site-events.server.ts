@@ -8,23 +8,56 @@ import {
   type TrafficPeriod,
 } from "./site-events";
 
-/** Records one anonymous event. Invalid input is rejected; storage failures never surface to users. */
-export async function recordSiteEvent(raw: unknown): Promise<{ ok: true }> {
+/** Postgres "undefined_column" / check violation: migration 105 is not applied yet. */
+const notMigrated = (error: unknown) =>
+  typeof error === "object" &&
+  error !== null &&
+  ["42703", "23514"].includes(String((error as { code?: string }).code));
+
+const countryOf = (value: string | null | undefined) =>
+  value && /^[A-Za-z]{2}$/.test(value) && value.toUpperCase() !== "XX" ? value.toUpperCase() : null;
+
+/**
+ * Records one anonymous event. Invalid input is rejected; storage failures never surface to users.
+ * `country` comes from the CDN header (two letters only, no IP is read or stored).
+ */
+export async function recordSiteEvent(
+  raw: unknown,
+  country?: string | null,
+): Promise<{ ok: true }> {
   const input: SiteEventInput = siteEventInput.parse(raw);
+  const base = [
+    input.name,
+    input.path,
+    input.target ?? null,
+    input.sessionId,
+    input.referrerHost ?? null,
+    input.utmSource ?? null,
+    input.device,
+  ];
   try {
-    await pool.query(
-      `insert into site_events (event_name, path, target, session_id, referrer_host, utm_source, device)
-       values ($1, $2, $3, $4, $5, $6, $7)`,
-      [
-        input.name,
-        input.path,
-        input.target ?? null,
-        input.sessionId,
-        input.referrerHost ?? null,
-        input.utmSource ?? null,
-        input.device,
-      ],
-    );
+    try {
+      await pool.query(
+        `insert into site_events (event_name, path, target, session_id, referrer_host, utm_source, device,
+                                  utm_campaign, utm_medium, visitor_id, country)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+        [
+          ...base,
+          input.utmCampaign ?? null,
+          input.utmMedium ?? null,
+          input.visitorId ?? null,
+          countryOf(country),
+        ],
+      );
+    } catch (error) {
+      if (!notMigrated(error) || input.name === "search" || input.name === "search_empty")
+        throw error;
+      await pool.query(
+        `insert into site_events (event_name, path, target, session_id, referrer_host, utm_source, device)
+         values ($1, $2, $3, $4, $5, $6, $7)`,
+        base,
+      );
+    }
   } catch (error) {
     console.warn("[travel] site event not stored", error instanceof Error ? error.message : "");
   }
@@ -52,20 +85,40 @@ const linkOrderInput = z.object({
 export async function linkOrderToVisitHandler(raw: unknown): Promise<{ ok: true }> {
   const input = linkOrderInput.parse(raw);
   const path = `/${input.path.replace(/[^A-Za-z0-9_/-]+/g, "-").replace(/^\/+/, "")}`.slice(0, 120);
-  try {
-    await pool.query(
-      `insert into site_events (event_name, path, target, session_id, referrer_host, utm_source, device)
-       select 'order_start', $3, $1, $2, f.referrer_host, f.utm_source, coalesce(f.device, 'other')
-         from (select 1) one
-         left join lateral (
-           select referrer_host, utm_source, device from site_events
-            where session_id = $2 and event_name <> 'order_start'
-            order by created_at asc limit 1) f on true
-        where (exists (select 1 from customer_orders where id::text = $1 and created_at > now() - interval '6 hours')
+  const where = `where (exists (select 1 from customer_orders where id::text = $1 and created_at > now() - interval '6 hours')
             or exists (select 1 from shopping_orders where id::text = $1 and created_at > now() - interval '6 hours'))
-          and not exists (select 1 from site_events where event_name = 'order_start' and target = $1)`,
-      [input.orderId, input.sessionId, path],
-    );
+          and not exists (select 1 from site_events where event_name = 'order_start' and target = $1)`;
+  const params = [input.orderId, input.sessionId, path];
+  try {
+    try {
+      await pool.query(
+        `insert into site_events (event_name, path, target, session_id, referrer_host, utm_source, device,
+                                  utm_campaign, utm_medium, visitor_id, country)
+         select 'order_start', $3, $1, $2, f.referrer_host, f.utm_source, coalesce(f.device, 'other'),
+                f.utm_campaign, f.utm_medium, f.visitor_id, f.country
+           from (select 1) one
+           left join lateral (
+             select referrer_host, utm_source, device, utm_campaign, utm_medium, visitor_id, country
+               from site_events
+              where session_id = $2 and event_name <> 'order_start'
+              order by created_at asc limit 1) f on true
+          ${where}`,
+        params,
+      );
+    } catch (error) {
+      if (!notMigrated(error)) throw error;
+      await pool.query(
+        `insert into site_events (event_name, path, target, session_id, referrer_host, utm_source, device)
+         select 'order_start', $3, $1, $2, f.referrer_host, f.utm_source, coalesce(f.device, 'other')
+           from (select 1) one
+           left join lateral (
+             select referrer_host, utm_source, device from site_events
+              where session_id = $2 and event_name <> 'order_start'
+              order by created_at asc limit 1) f on true
+          ${where}`,
+        params,
+      );
+    }
   } catch (error) {
     console.warn("[travel] order visit not linked", error instanceof Error ? error.message : "");
   }

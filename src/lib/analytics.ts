@@ -24,6 +24,7 @@ export type AnalyticsEvent = {
 };
 
 const SESSION_KEY = "djiwa.analytics.session";
+const VISITOR_KEY = "djiwa.analytics.visitor";
 const ATTRIBUTION_KEY = "djiwa.analytics.attribution";
 const PUBLIC_PATHS = [
   /^\/$/,
@@ -68,6 +69,20 @@ function readSessionId() {
   const created = randomSessionId();
   window.sessionStorage.setItem(SESSION_KEY, created);
   return created;
+}
+
+/** Persistent random id for new-vs-returning counts; only exists after the visitor accepted cookies. */
+function readVisitorId(): string | undefined {
+  if (!isBrowser() || !analyticsConsentGranted()) return undefined;
+  try {
+    const existing = window.localStorage.getItem(VISITOR_KEY);
+    if (existing && /^[A-Za-z0-9_-]{8,64}$/.test(existing)) return existing;
+    const created = randomSessionId();
+    window.localStorage.setItem(VISITOR_KEY, created);
+    return created;
+  } catch {
+    return undefined;
+  }
 }
 
 function readAttribution() {
@@ -159,6 +174,7 @@ function sendSiteEvent(name: SiteEventName, path: string, target?: string) {
   if (!isBrowser() || !isPublicPath(path)) return;
   try {
     const attribution = readAttribution();
+    const visitorId = readVisitorId();
     const referrerHost = attribution.referrer ? new URL(attribution.referrer).hostname : undefined;
     void fetch(SITE_EVENT_ENDPOINT, {
       method: "POST",
@@ -170,6 +186,9 @@ function sendSiteEvent(name: SiteEventName, path: string, target?: string) {
         sessionId: readSessionId(),
         ...(referrerHost && referrerHost !== window.location.hostname ? { referrerHost } : {}),
         ...(attribution.source ? { utmSource: attribution.source } : {}),
+        ...(attribution.campaign ? { utmCampaign: attribution.campaign } : {}),
+        ...(attribution.medium ? { utmMedium: attribution.medium } : {}),
+        ...(visitorId ? { visitorId } : {}),
         device: deviceFromWidth(window.innerWidth),
       }),
       keepalive: true,
@@ -192,6 +211,13 @@ export function trackOrderStart(path: string, orderId: string) {
     .catch(() => {
       // Measurement must never affect checkout.
     });
+}
+
+/** Records what a visitor typed into the public search; empty results are tracked separately. */
+export function trackSearch(path: string, rawQuery: string, resultCount: number) {
+  const target = sanitizeClickTarget(rawQuery.toLowerCase());
+  if (target && !target.startsWith("/") && target.length >= 2)
+    sendSiteEvent(resultCount > 0 ? "search" : "search_empty", path, target);
 }
 
 /** Records one click on a public page, labelled by an internal path or a short plain label. */

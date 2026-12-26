@@ -1,6 +1,33 @@
-import { useState } from "react";
-import { GrowBar, useInView, useReducedMotion } from "@/components/admin-motion";
+import { useState, type ReactNode } from "react";
+import { GrowBar, Reveal, useInView, useReducedMotion } from "@/components/admin-motion";
 import type { Named, Point } from "@/lib/traffic-dashboard";
+
+export const MONO =
+  "font-mono text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground";
+
+/** Flat bordered block: data first, no rounded cards or shadows. */
+export function Block({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <Reveal
+      className={`border border-border bg-card transition-colors hover:border-foreground/25 ${className}`}
+    >
+      {children}
+    </Reveal>
+  );
+}
+export function Cap({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <p className={`${MONO} ${className}`}>{children}</p>;
+}
+export function Heading({ children, tone }: { children: ReactNode; tone?: "ai" | "sales" }) {
+  const dot =
+    tone === "ai" ? "bg-emerald-600" : tone === "sales" ? "bg-brand-red" : "bg-foreground";
+  return (
+    <h2 className={`${MONO} mb-2 mt-7 flex items-center gap-1.5 text-foreground`}>
+      <span className={`size-1.5 ${dot}`} aria-hidden="true" />
+      {children}
+    </h2>
+  );
+}
 
 export const rupiahShort = (v: number) =>
   v >= 1_000_000

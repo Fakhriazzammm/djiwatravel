@@ -7,6 +7,8 @@ export const SITE_EVENT_NAMES = [
   "checkout_start",
   "destination_view",
   "order_start",
+  "search",
+  "search_empty",
 ] as const;
 export type SiteEventName = (typeof SITE_EVENT_NAMES)[number];
 
@@ -36,6 +38,24 @@ export const siteEventInput = z.object({
     .trim()
     .max(60)
     .regex(/^[A-Za-z0-9._-]+$/)
+    .optional(),
+  utmCampaign: z
+    .string()
+    .trim()
+    .max(60)
+    .regex(/^[A-Za-z0-9._-]+$/)
+    .optional(),
+  utmMedium: z
+    .string()
+    .trim()
+    .max(60)
+    .regex(/^[A-Za-z0-9._-]+$/)
+    .optional(),
+  /** Random id kept in localStorage only after cookie consent; never derived from a person. */
+  visitorId: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_-]{8,64}$/)
     .optional(),
   device: z.enum(["mobile", "tablet", "desktop", "other"]).default("other"),
 });

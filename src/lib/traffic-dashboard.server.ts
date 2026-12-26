@@ -2,6 +2,7 @@ import { pool } from "../db/client.server";
 import { requireAdmin } from "./admin-guard";
 import { AI_REFERRER_HOSTS, channelFor } from "./traffic-census";
 import type { Named, Point, TrafficDashboard } from "./traffic-dashboard";
+import { getTrafficGrowth } from "./traffic-growth.server";
 import { sqlTs, type ResolvedRange } from "./date-range";
 
 type Row = Record<string, unknown>;
@@ -212,6 +213,7 @@ export async function getTrafficDashboardHandler(
     const k = kinds[0];
     const sk = salesKpi[0];
     const visitors = n(funnel[0]?.["visitors"]);
+    const growth = await getTrafficGrowth(sales, SINCE, UNTIL);
     const orders = n(sk?.["orders"]);
     const revenue = n(sk?.["revenue"]);
     const pts = (rows: Row[]): Point[] =>
@@ -233,6 +235,7 @@ export async function getTrafficDashboardHandler(
         toDay: range.toDay,
       },
       updatedAt: new Date().toISOString(),
+      growth,
       since: since[0] ? String(since[0]["v"]) : null,
       live: { online: n(live[0]?.["v"]), paths: named(livePaths) },
       total24h: kind(totals24[0]),

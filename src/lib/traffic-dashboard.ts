@@ -1,3 +1,4 @@
+import type { TrafficGrowth } from "./traffic-growth";
 export type Named = { label: string; value: number; tag?: string };
 export type Point = { label: string; value: number };
 
@@ -19,6 +20,8 @@ export type TrafficDashboard = {
     toDay: string;
   };
   updatedAt: string;
+  /** Null until migration 105 is applied; the rest of the page does not depend on it. */
+  growth: TrafficGrowth | null;
   since: string | null;
   live: { online: number; paths: Named[] };
   total24h: TrafficKinds;
