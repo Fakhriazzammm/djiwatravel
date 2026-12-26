@@ -9,7 +9,12 @@ import {
 } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
-import { sendAdminInstallReminder } from "@/lib/admin-email.fn";
+import {
+  readAdminEmail,
+  sendAdminEmailBroadcast,
+  sendAdminInstallReminder,
+} from "@/lib/admin-email.fn";
+import { EMAIL_TEMPLATES } from "@/lib/email-templates";
 import { requireAdmin } from "@/lib/admin-guard";
 import { getAdminOrders, getAdminOrdersSummary } from "@/lib/admin-read-model.fn";
 import {
@@ -110,6 +115,53 @@ function AdminOrdersList() {
       setReminder({ id, text: "Pengingat dikirim." });
     } catch (error) {
       setReminder({ id, text: error instanceof Error ? error.message : "Gagal mengirim." });
+    }
+  };
+  const [bulk, setBulk] = useState<{
+    phase: "idle" | "loading" | "confirm" | "sending" | "done";
+    count: number;
+    text: string;
+  }>({ phase: "idle", count: 0, text: "" });
+  const prepareBulk = async () => {
+    setBulk({ phase: "loading", count: 0, text: "" });
+    try {
+      const overview = await readAdminEmail();
+      const count = overview.segments.find((x) => x.segment === "not_installed")?.count ?? 0;
+      setBulk(
+        count > 0
+          ? { phase: "confirm", count, text: "" }
+          : { phase: "done", count: 0, text: "Tidak ada eSIM yang perlu diingatkan." },
+      );
+    } catch (error) {
+      setBulk({ phase: "done", count: 0, text: error instanceof Error ? error.message : "Gagal." });
+    }
+  };
+  const sendBulk = async () => {
+    const template = EMAIL_TEMPLATES.find((item) => item.id === "pasang-esim");
+    if (!template) return;
+    const expected = bulk.count;
+    setBulk({ ...bulk, phase: "sending" });
+    try {
+      const result = await sendAdminEmailBroadcast({
+        data: {
+          name: `Pengingat pasang eSIM ${new Date().toISOString().slice(0, 10)}`,
+          draft: template.draft,
+          segment: "not_installed",
+          emails: [],
+          expectedCount: expected,
+        },
+      });
+      setBulk({
+        phase: "done",
+        count: expected,
+        text: `Pengingat masuk antrean untuk ${result.recipients} pelanggan.`,
+      });
+    } catch (error) {
+      setBulk({
+        phase: "done",
+        count: expected,
+        text: error instanceof Error ? error.message : "Gagal.",
+      });
     }
   };
   const current = orders.find((o) => o.detailHref === selected) ?? null;
@@ -297,6 +349,51 @@ function AdminOrdersList() {
             </div>
           </AdminSurface>
         )}
+        <AdminSurface className="flex flex-wrap items-center justify-between gap-2 p-3">
+          <div className="text-xs">
+            <b className="block text-[13px]">Pengingat pasang eSIM</b>
+            <span className="text-muted-foreground">
+              Kirim email ke semua pelanggan yang eSIM-nya siap tetapi belum dipasang.
+            </span>
+          </div>
+          {bulk.phase === "confirm" || bulk.phase === "sending" ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-semibold">Kirim ke {bulk.count} pelanggan?</span>
+              <button
+                type="button"
+                onClick={() => void sendBulk()}
+                disabled={bulk.phase === "sending"}
+                className="min-h-9 rounded-lg bg-brand-red px-3 font-semibold text-white disabled:opacity-50"
+              >
+                {bulk.phase === "sending" ? "Mengirim…" : "Ya, kirim"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setBulk({ phase: "idle", count: 0, text: "" })}
+                disabled={bulk.phase === "sending"}
+                className="min-h-9 rounded-lg border border-border px-3 font-semibold"
+              >
+                Batal
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 text-xs">
+              {bulk.text && (
+                <span role="status" className="text-muted-foreground">
+                  {bulk.text}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => void prepareBulk()}
+                disabled={bulk.phase === "loading"}
+                className="min-h-9 rounded-lg border border-border bg-surface px-3 font-semibold disabled:opacity-50"
+              >
+                {bulk.phase === "loading" ? "Menghitung…" : "Kirim pengingat massal"}
+              </button>
+            </div>
+          )}
+        </AdminSurface>
         <AdminSurface className="p-2.5">
           <form
             className="flex gap-2"
