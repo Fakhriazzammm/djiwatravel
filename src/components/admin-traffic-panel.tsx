@@ -32,7 +32,7 @@ function Stat({
 }) {
   return (
     <div className="min-w-0 border-r border-border p-3 transition-colors last:border-r-0 hover:bg-muted/40">
-      <p className="truncate text-2xl font-bold leading-none tabular-nums">
+      <p className="truncate text-xl font-medium leading-none tabular-nums">
         {typeof value === "number" ? (
           <CountUp value={value} {...(format ? { format } : {})} />
         ) : (
@@ -249,7 +249,7 @@ export function TrafficPanel({
         ] as const
       ).map(([title, t]) => (
         <Block key={title} className="mb-3 p-3">
-          <p className="text-3xl font-bold leading-none tabular-nums">
+          <p className="text-2xl font-medium leading-none tabular-nums">
             <CountUp value={t.people + t.aiAnswers + t.aiCrawl + t.searchEngine} />{" "}
             <span className={MONO}>{title}</span>
           </p>

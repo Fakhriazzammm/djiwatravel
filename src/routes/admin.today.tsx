@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 import { useRouter } from "@tanstack/react-router";
 import { AdminShell, AdminSurface } from "@/components/admin-shell";
+import { EsimKpis, MONO_LABEL, SectionHeader } from "@/components/admin-esim-ui";
 import { requireAdmin } from "@/lib/admin-guard";
 import { getAdminToday } from "@/lib/admin-today.fn";
 import type { AdminTodayData } from "@/lib/admin-today.server";
@@ -66,7 +67,7 @@ function AdminToday() {
       <div className="mb-3 flex justify-end gap-2">
         <Link
           to="/admin/traffic"
-          className="inline-flex min-h-9 items-center rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-muted-foreground hover:bg-secondary"
+          className="inline-flex min-h-8 items-center border border-border bg-surface px-3 text-xs font-semibold text-muted-foreground hover:bg-secondary"
         >
           Lalu lintas
         </Link>
@@ -78,37 +79,32 @@ function AdminToday() {
           <RefreshCw className="size-3.5" aria-hidden="true" /> Muat ulang
         </button>
       </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {stats.map((s) => (
-          <AdminSurface key={s.label} className="p-4">
-            <p className="text-xs text-muted-foreground">{s.label}</p>
-            <p
-              className={`mt-1 text-2xl font-bold tracking-tight tabular-nums ${s.danger ? "text-destructive" : ""}`}
-            >
-              {s.value}
-            </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">{s.detail}</p>
-          </AdminSurface>
-        ))}
-      </div>
+      <EsimKpis
+        items={stats.map((s) => ({
+          label: s.label,
+          value: s.value,
+          detail: s.detail,
+          tone: s.danger ? "danger" : undefined,
+        }))}
+      />
 
-      <h2 className="mb-2 mt-5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
-        Semua layanan sekilas
-      </h2>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+      <div className="mt-4">
+        <SectionHeader title="Semua layanan sekilas" />
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-px border border-border bg-border md:grid-cols-3 xl:grid-cols-5">
         {data.services.map((v) => (
           <Link
             key={v.key}
             to={v.href as never}
             hash={v.hash ?? ""}
-            className="block rounded-2xl border border-border/70 bg-surface p-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red"
+            className="block bg-surface px-3 py-2.5 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red"
           >
             <div className="flex items-center gap-2">
-              <b className="flex-1 text-[13px]">{v.name}</b>
+              <b className={`flex-1 truncate ${MONO_LABEL}`}>{v.name}</b>
               <span aria-hidden="true" className={`size-2 rounded-full ${DOT[v.tone]}`} />
             </div>
-            <p className="mt-1.5 text-lg font-bold">{v.value}</p>
-            <p className="text-xs text-muted-foreground">{v.detail}</p>
+            <p className="mt-1 text-[16px] font-medium leading-tight tabular-nums">{v.value}</p>
+            <p className="truncate font-mono text-[10.5px] text-muted-foreground">{v.detail}</p>
           </Link>
         ))}
       </div>
@@ -116,7 +112,7 @@ function AdminToday() {
       <div className="mt-4 flex flex-wrap items-start gap-4">
         <AdminSurface className="min-w-0 flex-[2_1_460px] py-1.5">
           <div className="flex items-center px-4 py-3">
-            <h2 className="flex-1 text-sm font-bold">Perlu tindakan sekarang</h2>
+            <h2 className={`flex-1 ${MONO_LABEL}`}>Perlu tindakan sekarang</h2>
             <span className="text-xs text-muted-foreground">urut paling mendesak</span>
           </div>
           {data.tasks.length === 0 ? (
@@ -130,7 +126,7 @@ function AdminToday() {
                 className="flex items-center gap-3 border-t border-border/60 px-4 py-3"
               >
                 <span
-                  className={`min-w-16 rounded-full px-2.5 py-1 text-center text-[11px] font-bold ${TASK_TONE[t.tone]}`}
+                  className={`min-w-16 px-2 py-0.5 text-center font-mono text-[10px] font-semibold uppercase ${TASK_TONE[t.tone]}`}
                 >
                   {t.tag}
                 </span>
@@ -141,7 +137,7 @@ function AdminToday() {
                 <Link
                   to={t.href as never}
                   hash={t.hash ?? ""}
-                  className="inline-flex h-8 items-center rounded-[10px] bg-foreground px-3.5 text-xs font-semibold text-background"
+                  className="inline-flex h-7 items-center bg-foreground px-3 text-xs font-semibold text-background"
                 >
                   {t.action}
                 </Link>
@@ -151,7 +147,7 @@ function AdminToday() {
         </AdminSurface>
         <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-4">
           <AdminSurface className="p-4">
-            <h2 className="text-sm font-bold">Omzet 7 hari</h2>
+            <h2 className={MONO_LABEL}>Omzet 7 hari</h2>
             <div className="mt-3 flex h-24 items-end gap-2">
               {data.revenue.map((r, i) => (
                 <div
@@ -170,7 +166,7 @@ function AdminToday() {
           </AdminSurface>
           <AdminSurface className="p-4">
             <div className="flex items-center">
-              <h2 className="flex-1 text-sm font-bold">Kesehatan integrasi</h2>
+              <h2 className={`flex-1 ${MONO_LABEL}`}>Kesehatan integrasi</h2>
               <Link to="/admin/settings" className="text-xs font-semibold text-brand-red">
                 Detail
               </Link>
