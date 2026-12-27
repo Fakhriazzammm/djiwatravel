@@ -55,6 +55,15 @@ export async function recordSiteEvent(
           input.standalone ?? null,
         ],
       );
+      // One "Setuju" is enough: the first signed-in event also claims this device's earlier
+      // consented visits (same visitor id), so history starts at consent, not at the next login.
+      if (subject && input.visitorId) {
+        await pool.query(
+          `update site_events set customer_auth_subject = $1
+            where visitor_id = $2 and customer_auth_subject is null`,
+          [subject, input.visitorId],
+        );
+      }
     } catch (error) {
       if (!notMigrated(error) || input.name === "search" || input.name === "search_empty")
         throw error;

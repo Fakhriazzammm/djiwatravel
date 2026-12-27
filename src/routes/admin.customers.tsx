@@ -333,12 +333,15 @@ function AdminCustomers() {
                   </p>
                 </div>
                 <div
-                  className="hidden grid-cols-[minmax(0,2.4fr)_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-border px-3 py-1.5 md:grid"
+                  className="hidden grid-cols-[minmax(0,2.4fr)_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-border px-3 py-1.5 md:grid"
                   aria-hidden="true"
                 >
-                  {["Pelanggan", "Kelompok", "Order", "Fitur", "Belanja", "Aktif"].map(
+                  {["Pelanggan", "Kelompok", "Order", "Fitur", "Belanja", "Di Travel", "Aktif"].map(
                     (head, i) => (
-                      <span key={head} className={`${MONO} ${i >= 4 ? "text-right" : ""}`}>
+                      <span
+                        key={head}
+                        className={`${MONO} ${i === 4 || i === 6 ? "text-right" : ""}`}
+                      >
                         {head}
                       </span>
                     ),
@@ -361,7 +364,7 @@ function AdminCustomers() {
                               setSelected(row.id);
                             }
                           }}
-                          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 hover:bg-secondary/50 md:grid-cols-[minmax(0,2.4fr)_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)]"
+                          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 hover:bg-secondary/50 md:grid-cols-[minmax(0,2.4fr)_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]"
                         >
                           <span className="flex min-w-0 items-center gap-2.5">
                             <span
@@ -400,6 +403,18 @@ function AdminCustomers() {
                             <span className="block text-[11px] text-muted-foreground">
                               {row.paidCount} bayar
                             </span>
+                          </span>
+                          <span className="hidden text-[12px] tabular-nums md:block">
+                            {row.visitCount > 0 ? (
+                              <>
+                                {row.visitCount} tampilan
+                                <span className="block text-[11px] text-muted-foreground">
+                                  {formatAdminDateTime(row.lastVisitAt)}
+                                </span>
+                              </>
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
                           </span>
                           <span className="hidden text-right text-[11.5px] text-muted-foreground md:block">
                             {formatAdminDateTime(row.lastActivityAt ?? row.firstSeenAt)}

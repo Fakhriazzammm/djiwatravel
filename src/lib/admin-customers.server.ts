@@ -33,6 +33,9 @@ export type AdminCustomerRow = {
   feedPostCount: number;
   lastActivityAt: string | null;
   firstSeenAt: string | null;
+  /** Consented page views linked to the account, and the latest one. */
+  visitCount: number;
+  lastVisitAt: string | null;
 };
 
 export type AdminCustomersResult = {
@@ -98,11 +101,14 @@ const PEOPLE_CTE = `
            coalesce(tc.n, 0)::int as trip_count, coalesce(sc.n, 0)::int as shopping_count,
            coalesce(fc.n, 0)::int as feed_post_count,
            greatest(cp.updated_at, oc.latest, sc.latest, tc.latest, fc.latest, ve.latest) as last_activity_at,
-           least(cp.created_at, oc.first, sc.first, tc.first, fc.first) as first_seen_at
+           least(cp.created_at, oc.first, sc.first, tc.first, fc.first) as first_seen_at,
+           coalesce(ve.n, 0)::int as visit_count, ve.latest as last_visit_at
       from subjects sub
       left join public.customer_profiles cp on cp.auth_user_id = sub.s
-      left join lateral (select max(created_at) as latest from public.site_events
-                          where customer_auth_subject = sub.s) ve on true
+      left join lateral (select max(created_at) as latest,
+                                 count(*) filter (where event_name = 'page_view') as n
+                            from public.site_events
+                           where customer_auth_subject = sub.s) ve on true
       left join lateral (select a.email, a.whatsapp from public.guest_order_access a
                            join public.customer_orders o on o.id = a.order_id
                           where o.customer_auth_subject = sub.s order by a.created_at desc limit 1) ca on true
@@ -126,7 +132,8 @@ const PEOPLE_CTE = `
            (count(distinct o.id) filter (where ${PAID_ESIM}))::int as paid_count,
            coalesce(sum(o.total_amount) filter (where ${PAID_ESIM} and o.currency_code = 'IDR'), 0)::numeric as spend_idr,
            0 as trip_count, 0 as shopping_count, 0 as feed_post_count,
-           max(o.created_at) as last_activity_at, min(o.created_at) as first_seen_at
+           max(o.created_at) as last_activity_at, min(o.created_at) as first_seen_at,
+           0 as visit_count, null::timestamptz as last_visit_at
       from public.customer_orders o
       join public.guest_order_access a on a.order_id = o.id
      where o.customer_auth_subject is null and a.email is not null
@@ -186,6 +193,8 @@ const toRow = (row: Record<string, unknown>): AdminCustomerRow => ({
   feedPostCount: Number(row["feed_post_count"] ?? 0),
   lastActivityAt: iso(row["last_activity_at"]),
   firstSeenAt: iso(row["first_seen_at"]),
+  visitCount: Number(row["visit_count"] ?? 0),
+  lastVisitAt: iso(row["last_visit_at"]),
 });
 
 export async function getAdminCustomersHandler({
