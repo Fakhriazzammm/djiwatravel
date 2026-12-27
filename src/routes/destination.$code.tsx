@@ -124,8 +124,15 @@ export const Route = createFileRoute("/destination/$code")({
     // our page to find a number it cannot see in the snippet.
     // Range over everything the page actually offers (Ready or same-day pre-order), so the snippet
     // matches the list the visitor sees — never a count that disagrees with the page.
+    const countryCode = (loaderData?.destination.code ?? "").toUpperCase();
     const available = (loaderData?.packages ?? []).filter(
-      (pkg) => pkg.priceIdr > 0 && (pkg.sellable || pkg.preorderAvailable),
+      (pkg) =>
+        pkg.priceIdr > 0 &&
+        (pkg.sellable || pkg.preorderAvailable) &&
+        // Single-country packages only: the page also lists multi-country bundles, and a Rp98 juta
+        // regional bundle in the title would be nonsense for "eSIM Jepang".
+        pkg.locationCodes.length === 1 &&
+        pkg.locationCodes[0]?.toUpperCase() === countryCode,
     );
     const lowPrice = available.length ? Math.min(...available.map((pkg) => pkg.priceIdr)) : null;
     const highPrice = available.length ? Math.max(...available.map((pkg) => pkg.priceIdr)) : null;
