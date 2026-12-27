@@ -46,11 +46,16 @@ export function dailyPlanFundedBytes(volumeBytes: number): number {
   return Math.round(volumeBytes) * DAILY_PLAN_FUNDED_DAYS;
 }
 
-/** "1 GB" style label for the daily allowance (one decimal when it is not a whole number). */
+/** "1 GB" style label for the daily allowance, in the customer's own units (never "0.977 GB"). */
 export function dailyPlanDailyGbLabel(volumeBytes: number): string {
   const gb = volumeBytes / BYTES_PER_GB;
   if (!Number.isFinite(gb) || gb <= 0) return "—";
-  return `${gb >= 1 ? Math.round(gb * 10) / 10 : Math.round(gb * 1000) / 1000} GB`;
+  // The provider stores GiB while the product is sold as GB ("1 GB per hari" = 0.977 GiB), so a
+  // value that is within 5% of a whole number is the whole number the customer bought.
+  const whole = Math.round(gb);
+  const shown =
+    whole > 0 && Math.abs(gb - whole) <= 0.05 * whole ? whole : Math.round(gb * 10) / 10;
+  return `${shown.toLocaleString("id-ID", { maximumFractionDigits: 1 })} GB`;
 }
 
 /** "6,8 GB" style label for the funded total, in the Indonesian decimal comma. */
