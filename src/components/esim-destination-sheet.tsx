@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import type { ViewPackage } from "@/lib/package-view";
+import { isMultiCountry } from "@/lib/multi-country";
 import { EsimPackagePicker } from "@/components/esim-package-picker";
 import {
   Sheet,
@@ -16,6 +18,20 @@ type State =
   | { kind: "loading" }
   | { kind: "error" }
   | { kind: "ready"; data: NonNullable<Awaited<ReturnType<typeof getDestinationPackages>>> };
+
+/** Same list as `/destination/$code`: single-country bundles only (except Regional), buyable ones. */
+function listed(data: {
+  destination: { region: string };
+  packages: ViewPackage[];
+  stockPending: boolean;
+}) {
+  const regional = data.destination.region === "Regional";
+  return data.packages.filter(
+    (pkg) =>
+      (regional || !isMultiCountry(pkg)) &&
+      (pkg.sellable || pkg.preorderAvailable || data.stockPending),
+  );
+}
 
 /** Bottom sheet that lists one destination's packages (same reader as `/destination/$code`). */
 export function EsimDestinationSheet({
@@ -87,14 +103,14 @@ export function EsimDestinationSheet({
             </div>
           )}
           {state.kind === "ready" &&
-            (state.data.packages.length === 0 ? (
+            (listed(state.data).length === 0 ? (
               <p className="rounded-2xl bg-secondary p-4 text-sm text-muted-foreground">
                 Belum ada paket live untuk destinasi ini.
               </p>
             ) : (
               <>
                 <EsimPackagePicker
-                  packages={state.data.packages}
+                  packages={listed(state.data)}
                   stockPending={state.data.stockPending}
                   onNavigate={onClose}
                   footer={
