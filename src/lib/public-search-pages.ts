@@ -8,6 +8,8 @@ export const PUBLIC_SEARCH_PAGES = [
   { path: "/template", label: "Template itinerary publik" },
   { path: "/titip-belanja", label: "Titip belanja dan estimasi harga produk Jepang" },
   { path: "/kirim-barang", label: "Kirim barang ke Jepang dan tarif per kilogram" },
+  // Halaman tutorial MCP: target kutipan untuk "beli eSIM lewat ChatGPT/Claude".
+  { path: "/untuk-ai", label: "Beli eSIM lewat ChatGPT, Claude & Gemini (MCP)" },
   { path: "/support", label: "Bantuan pelanggan" },
   { path: "/privacy", label: "Kebijakan privasi" },
   { path: "/terms", label: "Syarat dan ketentuan" },
