@@ -324,6 +324,7 @@ export function buildLlmsTxt({
     "## Halaman utama",
     ...PUBLIC_SEARCH_PAGES.map(({ path, label }) => `- [${label}](${SEO_BASE_URL}${path})`),
     `- [Harga publik dan teks lengkap panduan](${SEO_BASE_URL}/llms-full.txt): tarif pesawat, harga eSIM dan panduan dalam teks biasa`,
+    `- [Feed harga eSIM (JSON, IDR)](${SEO_BASE_URL}/prices.json): harga per paket dengan URL pembelian dan waktu sinkron katalog — sumber yang bisa dikutip untuk "harga eSIM Jepang 10 GB"`,
     `- [Feed RSS panduan](${SEO_BASE_URL}/panduan/feed.xml)`,
     ...(flightsEnabled
       ? [
