@@ -25,7 +25,7 @@ const rupiah = (value: number) => `Rp${value.toLocaleString("id-ID")}`;
 
 const TAG: Record<QuickPackageTag, { label: string; className: string }> = {
   best_seller: { label: "Terlaris", className: "text-[#A86400]" },
-  best_deal: { label: "Best Deal", className: "text-[#1B7A3D]" },
+  best_deal: { label: "Favorit", className: "text-[#1B7A3D]" },
 };
 
 type State =
@@ -43,7 +43,8 @@ type State =
     };
 
 /**
- * The two packages offered right under the destination chips: Terlaris and Best Deal, chosen by
+ * The two packages offered right under the destination chips: Terlaris (10 GB) and Favorit
+ * (20 GB) — the same curated picks the destination page badges use — with sales/value as fallback. Chosen by
  * the server (Admin pins first, then sales and price per day). Selecting one and tapping "Beli"
  * opens the checkout sheet; the full catalogue stays on the destination page.
  */

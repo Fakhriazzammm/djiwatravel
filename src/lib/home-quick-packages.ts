@@ -8,6 +8,7 @@
  */
 
 import type { PackageHighlight } from "./home-esim-config";
+import { CURATED_TAGS, packageOfSize } from "./package-tags";
 import { bestValuePackage, pricePerDay } from "./package-picker";
 import type { ViewPackage } from "./package-view";
 
@@ -63,14 +64,31 @@ export function pickQuickPackages(
     // A pin always wins; the other slot is filled automatically around it.
     seller = pinnedSeller ?? automaticBestSeller(live, sales, pinnedDeal?.packageCode);
     deal = pinnedDeal ?? bestDealExcluding(seller);
-  } else if (live.some((pkg) => (sales[pkg.packageCode] ?? 0) > 0)) {
-    // Real sales decide Terlaris first; Best Deal is the best value among the rest.
-    seller = automaticBestSeller(live, sales);
-    deal = bestDealExcluding(seller);
   } else {
-    // No sales yet: lead with value, then a mid-range default for Terlaris.
-    deal = bestDealExcluding();
-    seller = automaticBestSeller(live, sales, deal?.packageCode);
+    // The shop's two curated sizes win (10 GB = Terlaris, 20 GB = Favorit) so the Home card names
+    // the same packages as the destination page badges. Sales and value only fill in when this
+    // destination does not sell those sizes.
+    const curatedSeller = packageOfSize(live, CURATED_TAGS.best_seller);
+    deal = packageOfSize(
+      live.filter((pkg) => pkg !== curatedSeller),
+      CURATED_TAGS.best_deal,
+    );
+    seller = curatedSeller;
+    if (!seller || !deal) {
+      if (seller) {
+        deal ??= bestDealExcluding(seller);
+      } else if (deal) {
+        seller = automaticBestSeller(live, sales, deal.packageCode);
+      } else if (live.some((pkg) => (sales[pkg.packageCode] ?? 0) > 0)) {
+        // Real sales decide Terlaris first; the second slot is the best value among the rest.
+        seller = automaticBestSeller(live, sales);
+        deal = bestDealExcluding(seller);
+      } else {
+        // No sales yet: lead with value, then a mid-range default for the first slot.
+        deal = bestDealExcluding();
+        seller = automaticBestSeller(live, sales, deal?.packageCode);
+      }
+    }
   }
 
   const picks: QuickPackagePick[] = [];

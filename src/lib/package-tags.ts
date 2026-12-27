@@ -28,7 +28,7 @@ export const TAG_BADGE: Record<RowTag, { label: string; className: string }> = {
 export const CURATED_TAGS = { best_seller: 10, best_deal: 20 } as const;
 
 /** Cheapest package of exactly `gb` GB, ignoring "per day" plans (their size is one day's quota). */
-function packageOfSize(rows: readonly ViewPackage[], gb: number): ViewPackage | undefined {
+export function packageOfSize(rows: readonly ViewPackage[], gb: number): ViewPackage | undefined {
   return rows
     .filter(
       (pkg) =>

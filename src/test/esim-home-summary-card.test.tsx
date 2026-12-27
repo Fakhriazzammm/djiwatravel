@@ -271,7 +271,7 @@ describe("EsimHomeSummaryCard", () => {
     );
   });
 
-  it("opens Terlaris and Best Deal inside the card when a destination chip is tapped", async () => {
+  it("opens Terlaris and Favorit inside the card when a destination chip is tapped", async () => {
     mockedQuick.mockResolvedValue({
       destination: { code: "JP" },
       picks: [
@@ -291,13 +291,13 @@ describe("EsimHomeSummaryCard", () => {
     expect(mockedQuick).toHaveBeenCalledWith({ data: "JP" });
 
     expect(await screen.findByText("Terlaris")).toBeInTheDocument();
-    expect(screen.getByText("Best Deal")).toBeInTheDocument();
+    expect(screen.getByText("Favorit")).toBeInTheDocument();
     expect(screen.getAllByRole("radio")).toHaveLength(2);
     // Terlaris is preselected.
     expect(screen.getByRole("radio", { name: /Terlaris/ })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("button", { name: /Beli sekarang/ })).toHaveTextContent("Rp89.000");
 
-    fireEvent.click(screen.getByRole("radio", { name: /Best Deal/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Favorit/ }));
     expect(screen.getByRole("button", { name: /Beli sekarang/ })).toHaveTextContent("Rp149.000");
 
     // Tapping the same chip closes the panel again.
