@@ -105,8 +105,15 @@ export const adminNavigationGroups = [
     items: [
       ["Pelanggan", "/admin/customers", UsersRound],
       ["Bantuan", "/admin/support", LifeBuoy],
-      adminNavigation[7],
+    ],
+  },
+  {
+    label: "Marketing",
+    items: [
       adminNavigation[18],
+      adminNavigation[7],
+      ["Tulis email", "/admin/email-editor", Mail],
+      ["Tulis notifikasi", "/admin/notifications-compose", Bell],
     ],
   },
   {
@@ -168,7 +175,7 @@ export const adminSidebar: readonly { label: string; items: readonly AdminSideba
         href: "/admin/customers",
         icon: UsersRound,
         group: "Pelanggan & Layanan",
-        also: ["/admin/customer", "/admin/support", "/admin/notifications", "/admin/email"],
+        also: ["/admin/customer", "/admin/support"],
       },
     ],
   },
@@ -202,6 +209,13 @@ export const adminSidebar: readonly { label: string; items: readonly AdminSideba
         icon: Wallet,
         group: "Keuangan",
         also: ["/admin/finance", "/admin/refunds"],
+      },
+      {
+        label: "Marketing",
+        href: "/admin/email",
+        icon: Mail,
+        group: "Marketing",
+        also: ["/admin/notifications", "/admin/notifications-compose", "/admin/email-editor"],
       },
       { label: "Pemasaran", href: "/admin/affiliates", icon: Handshake, group: "Pemasaran" },
       {
