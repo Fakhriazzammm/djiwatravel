@@ -6,6 +6,7 @@ import { packageDataLabel } from "@/lib/package-copy";
 import { bestValuePackage, defaultPackage, durationBuckets } from "@/lib/package-picker";
 import type { ViewPackage } from "@/lib/package-view";
 import { springSnappy } from "@/lib/motion";
+import { isDailyQuota } from "@/lib/destination-days";
 
 const rupiah = (value: number) => `Rp${value.toLocaleString("id-ID")}`;
 
@@ -40,6 +41,11 @@ export function EsimPackagePicker({
 
   if (!bucket) return null;
   const best = bestValuePackage(bucket.packages)?.packageCode;
+  // One shared validity (365 days) is a bonus to market, not a trip length to choose.
+  const uniformDays =
+    packages.length > 0 && packages.every((pkg) => pkg.durationDays === packages[0]!.durationDays)
+      ? packages[0]!.durationDays
+      : null;
   const chosen = bucket.packages.find(
     (pkg) => pkg.packageCode === selected && (pkg.sellable || pkg.preorderAvailable),
   );
@@ -47,34 +53,40 @@ export function EsimPackagePicker({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div
-          role="tablist"
-          aria-label="Lama perjalanan"
-          className="flex rounded-xl bg-secondary p-1"
-        >
-          {buckets.map((item) => {
-            const active = item.id === bucket.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setBucketId(item.id)}
-                className="tap relative min-h-11 flex-1 rounded-lg text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {active && (
-                  <motion.span
-                    layoutId="esim-picker-thumb"
-                    transition={reduce ? { duration: 0 } : springSnappy}
-                    className="absolute inset-0 rounded-lg bg-surface shadow-sm"
-                  />
-                )}
-                <span className="relative">{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        {uniformDays !== null ? (
+          <p className="rounded-xl bg-brand-red-soft px-3 py-2 text-[12.5px] font-semibold text-brand-red">
+            🎁 Semua paket bonus aktif {uniformDays} hari
+          </p>
+        ) : (
+          <div
+            role="tablist"
+            aria-label="Lama perjalanan"
+            className="flex rounded-xl bg-secondary p-1"
+          >
+            {buckets.map((item) => {
+              const active = item.id === bucket.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setBucketId(item.id)}
+                  className="tap relative min-h-11 flex-1 rounded-lg text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="esim-picker-thumb"
+                      transition={reduce ? { duration: 0 } : springSnappy}
+                      className="absolute inset-0 rounded-lg bg-surface shadow-sm"
+                    />
+                  )}
+                  <span className="relative">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <div role="radiogroup" aria-label="Paket eSIM" className="mt-3 space-y-2">
           {bucket.packages.map((pkg) => {
@@ -101,7 +113,11 @@ export function EsimPackagePicker({
                     )}
                   </span>
                   <span className="block text-[12px] text-muted-foreground">
-                    {validityLabel(pkg.durationDays)}
+                    {uniformDays !== null
+                      ? isDailyQuota(pkg)
+                        ? "Kuota harian"
+                        : "Kuota total"
+                      : validityLabel(pkg.durationDays) + (isDailyQuota(pkg) ? " · tiap hari" : "")}
                     {!pkg.sellable
                       ? pkg.preorderAvailable
                         ? " · Pre-order"
