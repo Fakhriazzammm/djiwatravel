@@ -4,6 +4,7 @@ import { readGeoConfig } from "@/lib/geo-config.server";
 import { isCatalogPriceCurrent } from "@/lib/reseller-catalog-cache";
 import { getPublicEsimCatalog } from "@/lib/seo-indexability.server";
 import { dailyPlanFundedGbLabel, isDailyPlanName } from "@/lib/daily-plan-cap";
+import { packageDisplayedGb } from "@/lib/package-copy";
 
 /**
  * Canonical, machine-readable price feed for answer engines and agents.
@@ -35,7 +36,11 @@ export const Route = createFileRoute("/prices.json")({
         const current = syncedAtMs !== null && isCatalogPriceCurrent(syncedAtMs);
         const plans = (catalog?.plans ?? [])
           .map(({ package: pkg }) => {
-            const gb = pkg.unlimited
+            // The size the product is sold as ("20 GB"), not the raw GiB the provider stores (19.53):
+            // an assistant comparing us against a 20 GB competitor must see 20. `volume_gib` keeps
+            // the exact figure for anyone who needs it.
+            const gb = pkg.unlimited ? null : packageDisplayedGb(pkg.volumeBytes);
+            const volumeGib = pkg.unlimited
               ? null
               : Math.round((pkg.volumeBytes / BYTES_PER_GB) * 100) / 100;
             const daily = isDailyPlanName(pkg.name);
@@ -44,6 +49,7 @@ export const Route = createFileRoute("/prices.json")({
               code: pkg.packageCode,
               countries: pkg.locationCodes,
               gb,
+              volume_gib: volumeGib,
               ...(daily
                 ? {
                     quota: "harian",
