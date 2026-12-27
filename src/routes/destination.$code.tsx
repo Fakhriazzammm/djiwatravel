@@ -122,15 +122,22 @@ export const Route = createFileRoute("/destination/$code")({
     // Title and description carry the Rupiah price ladder: that is the string a search result (and
     // the assistant quoting it) shows for "eSIM <negara> harga", and an answer engine will not run
     // our page to find a number it cannot see in the snippet.
+    // Range over everything the page actually offers (Ready or same-day pre-order), so the snippet
+    // matches the list the visitor sees — never a count that disagrees with the page.
+    const available = (loaderData?.packages ?? []).filter(
+      (pkg) => pkg.priceIdr > 0 && (pkg.sellable || pkg.preorderAvailable),
+    );
+    const lowPrice = available.length ? Math.min(...available.map((pkg) => pkg.priceIdr)) : null;
+    const highPrice = available.length ? Math.max(...available.map((pkg) => pkg.priceIdr)) : null;
     const priceRange =
-      facts && facts.cheapest && facts.priciest
-        ? facts.cheapest.priceIdr === facts.priciest.priceIdr
-          ? rupiah(facts.cheapest.priceIdr)
-          : `${rupiah(facts.cheapest.priceIdr)}–${rupiah(facts.priciest.priceIdr)}`
+      lowPrice !== null && highPrice !== null
+        ? lowPrice === highPrice
+          ? rupiah(lowPrice)
+          : `${rupiah(lowPrice)}–${rupiah(highPrice)}`
         : null;
     const title = loaderData
       ? priceRange
-        ? `eSIM ${name}: Harga ${priceRange}, ${facts?.count ?? 0} Paket | Djiwa Travel`
+        ? `eSIM ${name}: Harga ${priceRange} | Djiwa Travel`
         : `eSIM ${name}: Paket & Harga Rupiah | Djiwa Travel`
       : "Paket eSIM — Djiwa Travel";
     // The sizes shoppers name in a search: quoting 2 GB while every query says "10 GB" wastes the
@@ -173,7 +180,7 @@ export const Route = createFileRoute("/destination/$code")({
           }
         : null;
     const offerSchema =
-      loaderData && facts && facts.cheapest && facts.priciest
+      loaderData && facts && lowPrice !== null && highPrice !== null
         ? {
             "@type": "Product",
             name: `eSIM ${name}`,
@@ -184,9 +191,9 @@ export const Route = createFileRoute("/destination/$code")({
             offers: {
               "@type": "AggregateOffer",
               priceCurrency: "IDR",
-              lowPrice: facts.cheapest.priceIdr,
-              highPrice: facts.priciest.priceIdr,
-              offerCount: facts.count,
+              lowPrice,
+              highPrice,
+              offerCount: available.length,
               availability: "https://schema.org/InStock",
               url: `${BASE_URL}/destination/${code}`,
             },
