@@ -25,6 +25,7 @@ import {
 import {
   firstyPackageCode,
   firstyPlanCostEur,
+  FIRSTY_RECURRING_ASSUMED_DAYS,
   firstyPlanReference,
   firstyPlanDisplayName,
   firstyPlanToProviderPackage,
@@ -165,7 +166,10 @@ describe("Firsty client", () => {
       });
     });
     await expect(fetchFirstyPlans()).resolves.toHaveLength(PLANS.length);
-    await expect(fetchFirstyPriceList()).resolves.toMatchObject({ on: PRICES.on, eurToIdr: PRICES.eurToIdr });
+    await expect(fetchFirstyPriceList()).resolves.toMatchObject({
+      on: PRICES.on,
+      eurToIdr: PRICES.eurToIdr,
+    });
   });
 
   it("reads the EUR rate live, keeps the last good one on failure, and refuses with none", async () => {
@@ -183,7 +187,10 @@ describe("Firsty client", () => {
         ? json({ access_token: "token", expires_in: 86_400 })
         : json({ data: { balance: 425, reserved: 300, updatedAt: "" } }),
     );
-    await expect(fetchFirstyBalance()).resolves.toMatchObject({ availableEur: 1.25, reservedEur: 3 });
+    await expect(fetchFirstyBalance()).resolves.toMatchObject({
+      availableEur: 1.25,
+      reservedEur: 3,
+    });
     stubFetch((url) =>
       url.includes("/auth/token")
         ? json({ access_token: "token", expires_in: 86_400 })
@@ -194,11 +201,30 @@ describe("Firsty client", () => {
   });
 
   it("names a plan by region and quota instead of Firsty's internal code", () => {
-    const named = { ...plan("XTWHUYRTEYWXRN"), name: "ASIA 10GB TS NR", coverage: { regionName: "Asia", countryCodes: ["SG", "JP"] } };
-    expect(firstyPlanDisplayName({ ...named, allowance: { unit: "mb", count: 10_000 } }, "XTWHUYRTEYWXRN")).toBe("Asia 10 GB");
-    const japan = { ...named, name: "JP 1GB TS NR", coverage: { regionName: "Japan", countryCodes: ["JP"] }, allowance: { unit: "mb", count: 1000 } };
+    const named = {
+      ...plan("XTWHUYRTEYWXRN"),
+      name: "ASIA 10GB TS NR",
+      coverage: { regionName: "Asia", countryCodes: ["SG", "JP"] },
+    };
+    expect(
+      firstyPlanDisplayName(
+        { ...named, allowance: { unit: "mb", count: 10_000 } },
+        "XTWHUYRTEYWXRN",
+      ),
+    ).toBe("Asia 10 GB");
+    const japan = {
+      ...named,
+      name: "JP 1GB TS NR",
+      coverage: { regionName: "Japan", countryCodes: ["JP"] },
+      allowance: { unit: "mb", count: 1000 },
+    };
     expect(firstyPlanDisplayName(japan, "X")).toBe("Jepang 1 GB");
-    expect(firstyPlanDisplayName({ ...named, coverage: { regionName: "", countryCodes: [] } }, "XTWHUYRTEYWXRN")).toBe("ASIA 10GB TS NR");
+    expect(
+      firstyPlanDisplayName(
+        { ...named, coverage: { regionName: "", countryCodes: [] } },
+        "XTWHUYRTEYWXRN",
+      ),
+    ).toBe("ASIA 10GB TS NR");
   });
 
   it("reports a missing credential instead of calling the API", async () => {
@@ -572,7 +598,10 @@ describe("Firsty plan pricing", () => {
     expect(cost?.eurPerGb).toBe(0.86);
     expect(cost?.orderFeeEur).toBe(0.75);
     expect(cost?.activeFeeEur).toBe(0.66);
-    expect(cost?.eur).toBeCloseTo((5000 / 1024) * 0.86 + 0.75 + 0.66 * (cost?.activeFeeMonths ?? 0), 6);
+    expect(cost?.eur).toBeCloseTo(
+      (5000 / 1024) * 0.86 + 0.75 + 0.66 * (cost?.activeFeeMonths ?? 0),
+      6,
+    );
   });
 
   it("estimates a regional plan from the mean of its covered countries", () => {
@@ -584,9 +613,18 @@ describe("Firsty plan pricing", () => {
     expect(cost?.eurPerGb).toBeCloseTo((0.63 + 0.71 + 0.49 + 0.86) / 4, 6);
   });
 
-  it("hides subscription plans our checkout cannot manage", () => {
-    expect(firstyPlanCostEur(plan("JDCDM069H6I5VR"), PRICES)).toBeNull();
-    expect(firstyPlanToProviderPackage(plan("JDCDM069H6I5VR"), PRICES)).toBeNull();
+  it("lists a renewing plan, priced on a capped number of days of full use", () => {
+    const renewing = plan("JDCDM069H6I5VR");
+    const cost = firstyPlanCostEur(renewing, PRICES);
+    expect(cost).not.toBeNull();
+    const perPeriodGb = cost!.gb + (renewing.allowance.throttle?.count ?? 0) / 1024;
+    expect(cost!.eur).toBeCloseTo(
+      perPeriodGb * FIRSTY_RECURRING_ASSUMED_DAYS * cost!.eurPerGb +
+        cost!.orderFeeEur +
+        cost!.activeFeeEur * cost!.activeFeeMonths,
+      6,
+    );
+    expect(firstyPlanToProviderPackage(renewing, PRICES)?.name).toMatch(/harian/);
   });
 
   it("maps a plan into the app's catalogue shape", () => {
@@ -598,7 +636,9 @@ describe("Firsty plan pricing", () => {
     expect(pkg?.locationCode).toBe("SG");
     expect(pkg?.duration).toBe(365);
     expect(pkg?.volume).toBe(5000 * 1024 ** 2);
-    expect(pkg?.price).toBe(eurToProviderUnits((5000 / 1024) * 0.86 + 0.75 + 0.66, PRICES.eurToIdr));
+    expect(pkg?.price).toBe(
+      eurToProviderUnits((5000 / 1024) * 0.86 + 0.75 + 0.66, PRICES.eurToIdr),
+    );
     expect(pkg?.unlimited).toBe(false);
     expect(pkg?.firsty.cost.basis).toBe("country");
   });

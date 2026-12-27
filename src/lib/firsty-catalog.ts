@@ -94,6 +94,23 @@ export function firstyActiveFeeEur(priceList: FirstyPriceList): number {
  */
 export const FIRSTY_ACTIVE_FEE_MONTHS = 1;
 
+/**
+ * A renewing plan (`recurring`, e.g. "3GB per day for 365 days") is billed by Firsty on the data
+ * actually used, so it has no fixed cost. Its price assumes this many days of full use (daily
+ * allowance plus throttle volume), which caps the loss if a customer burns it daily. The operator
+ * can still override the selling price per package in Admin.
+ */
+export const FIRSTY_RECURRING_ASSUMED_DAYS = 7;
+
+/** Data one renewal period can consume, in GB: the allowance plus any throttled volume. */
+function firstyPeriodGb(plan: FirstyPlan): number {
+  const throttle = Number(plan.allowance?.throttle?.count);
+  const extra = Number.isFinite(throttle) && throttle > 0 ? throttle : 0;
+  const base = firstyPlanGb(plan);
+  if (base <= 0) return 0;
+  return base + (plan.allowance.unit === "gb" ? extra : extra / MIB_PER_GIB);
+}
+
 function rateForCountry(priceList: FirstyPriceList, countryCode: string): number | null {
   const code = countryCode.trim().toUpperCase();
   if (!code) return null;
@@ -104,16 +121,16 @@ function rateForCountry(priceList: FirstyPriceList, countryCode: string): number
 
 /**
  * A plan Firsty cannot be rated for has no usable cost, and the catalogue hides it rather than
- * showing an invented price. Subscription plans (`recurring`) are sold by Firsty only as an
- * auto-renewing plan; our checkout has no subscription lifecycle, so they are not listed.
+ * showing an invented price. A renewing plan (`recurring`) is priced on
+ * `FIRSTY_RECURRING_ASSUMED_DAYS` days of full use, since Firsty bills it by usage.
  */
 export function firstyPlanCostEur(
   plan: FirstyPlan,
   priceList: FirstyPriceList,
 ): FirstyPlanCost | null {
-  if (plan.recurring) return null;
   const gb = firstyPlanGb(plan);
   if (gb <= 0) return null;
+  const billedGb = plan.recurring ? firstyPeriodGb(plan) * FIRSTY_RECURRING_ASSUMED_DAYS : gb;
   const covered = plan.coverage?.countryCodes ?? [];
   const rates = covered
     .map((code) => rateForCountry(priceList, code))
@@ -125,7 +142,7 @@ export function firstyPlanCostEur(
   const activeFeeEur = firstyActiveFeeEur(priceList);
   const activeFeeMonths = FIRSTY_ACTIVE_FEE_MONTHS;
   return {
-    eur: gb * eurPerGb + orderFeeEur + activeFeeEur * activeFeeMonths,
+    eur: billedGb * eurPerGb + orderFeeEur + activeFeeEur * activeFeeMonths,
     gb,
     eurPerGb,
     basis: single ? "country" : "coverage-mean",
@@ -153,7 +170,9 @@ export function firstyPlanDisplayName(plan: FirstyPlan, fallback: string): strin
     whole > 0 && Math.abs(gb - whole) / whole < 0.03
       ? String(whole)
       : gb.toFixed(1).replace(/\.0$/, "");
-  return `${region} ${quota} GB`;
+  if (plan.recurring !== true) return `${region} ${quota} GB`;
+  // Renewing plan: the quota comes back every day; a throttle keeps it slowly usable after that.
+  return `${region} ${quota} GB harian${plan.allowance?.throttle ? " · lanjut lambat" : ""}`;
 }
 
 export function firstyPlanToProviderPackage(
