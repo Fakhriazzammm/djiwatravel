@@ -186,7 +186,7 @@ async function checkoutLink(args: Record<string, unknown>): Promise<ToolResult> 
             valid_days: pkg.durationDays,
             price_current: current,
             how_to_buy:
-              "Buka tautan, isi nomor WhatsApp, pilih QRIS atau Djiwa Pay, lalu bayar. eSIM dikirim digital setelah pembayaran terkonfirmasi.",
+              "Buka tautan, isi email + nomor WhatsApp (tanpa perlu daftar akun), pilih QRIS, lalu bayar. eSIM dikirim digital setelah pembayaran terkonfirmasi. Akun hanya perlu untuk Djiwa Pay atau menyimpan eSIM di profil.",
           },
           null,
           1,

@@ -93,6 +93,10 @@ function UntukAi() {
           Rupiah, lalu memberi kamu tautan pembayaran. Kamu membayar lewat QRIS atau Djiwa Pay di
           halaman checkout kami — nomor WhatsApp dan pembayaran tidak pernah melewati chat.
         </p>
+        <p className="mt-2 rounded-xl bg-brand-red-soft px-3 py-2 text-[13px] font-semibold leading-snug text-brand-red">
+          Tidak perlu daftar akun: checkout tamu cukup email + nomor WhatsApp, lalu bayar QRIS. Akun
+          hanya diperlukan kalau mau menyimpan eSIM di profil atau membayar dengan saldo Djiwa Pay.
+        </p>
 
         <div className="mt-4">
           <CopyField label="URL MCP server" value={MCP_URL} />
