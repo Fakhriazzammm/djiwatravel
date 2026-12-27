@@ -1,0 +1,10 @@
+{
+  "name": "djiwa-travel",
+  "description": "Katalog dan checkout eSIM internasional Djiwa Travel (harga Rupiah).",
+  "transport": "streamable-http",
+  "url": "https://djiwatravel.com/mcp",
+  "protocolVersion": "2025-06-18",
+  "tools": ["search_packages", "get_price", "create_checkout_link", "order_status"],
+  "documentation": "https://djiwatravel.com/prices.json",
+  "site": "https://djiwatravel.com"
+}

@@ -325,6 +325,7 @@ export function buildLlmsTxt({
     ...PUBLIC_SEARCH_PAGES.map(({ path, label }) => `- [${label}](${SEO_BASE_URL}${path})`),
     `- [Harga publik dan teks lengkap panduan](${SEO_BASE_URL}/llms-full.txt): tarif pesawat, harga eSIM dan panduan dalam teks biasa`,
     `- [Feed harga eSIM (JSON, IDR)](${SEO_BASE_URL}/prices.json): harga per paket dengan URL pembelian dan waktu sinkron katalog — sumber yang bisa dikutip untuk "harga eSIM Jepang 10 GB"`,
+    `- [MCP server untuk agen AI](${SEO_BASE_URL}/mcp): tool search_packages, get_price, create_checkout_link, order_status — dipakai ChatGPT, Claude, dan klien MCP lain untuk mencari paket dan membuat tautan checkout QRIS`,
     `- [Feed RSS panduan](${SEO_BASE_URL}/panduan/feed.xml)`,
     ...(flightsEnabled
       ? [

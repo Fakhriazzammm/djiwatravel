@@ -1,0 +1,362 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+import { isDailyPlanName, dailyPlanFundedGbLabel } from "@/lib/daily-plan-cap";
+import { packageDisplayedGb } from "@/lib/package-copy";
+
+/**
+ * Remote MCP server (Model Context Protocol) so ChatGPT, Claude and Gemini-side agents can search
+ * our catalogue, quote a price, and hand the customer a ready checkout link — the "buy from chat"
+ * path that does not need card rails or a merchant program: the assistant does the shopping, the
+ * payment happens on our own QRIS/Djiwa Pay page in one tap.
+ *
+ * Stateless JSON-RPC over HTTP: `initialize`, `notifications/initialized`, `ping`, `tools/list`,
+ * `tools/call`. No sessions, no auth, nothing personal — the tools only expose public catalogue data
+ * and a checkout URL, so there is nothing an untrusted caller can read or change.
+ */
+const SERVER_INFO = { name: "djiwa-travel", version: "1.0.0" } as const;
+const PROTOCOL_VERSION = "2025-06-18";
+const SITE = "https://djiwatravel.com";
+const BYTES_PER_GB = 1024 ** 3;
+
+type ToolResult = { content: Array<{ type: "text"; text: string }>; isError?: boolean };
+
+const TOOLS = [
+  {
+    name: "search_packages",
+    description:
+      "Cari paket eSIM Djiwa Travel (harga Rupiah, IDR). Filter opsional: country (kode ISO-2 seperti JP/SG/MY), gb (ukuran paket), max_price_idr, days (masa aktif). Mengembalikan paket dengan harga, masa aktif, dan tautan checkout.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        country: { type: "string", description: "Kode negara ISO-2, mis. JP" },
+        gb: { type: "number", description: "Ukuran paket dalam GB, mis. 10" },
+        max_price_idr: { type: "number", description: "Harga maksimum dalam Rupiah" },
+        days: { type: "number", description: "Masa aktif minimum dalam hari" },
+        limit: { type: "number", description: "Jumlah hasil (default 5, maks 20)" },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "get_price",
+    description: "Harga dan detail satu paket eSIM Djiwa Travel berdasarkan package_code.",
+    inputSchema: {
+      type: "object",
+      properties: { package_code: { type: "string" } },
+      required: ["package_code"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "create_checkout_link",
+    description:
+      "Buat tautan checkout siap bayar untuk satu paket (QRIS atau Djiwa Pay). Pelanggan membuka tautan, mengisi WhatsApp, dan membayar. Pakai ini untuk transaksi.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        package_code: { type: "string" },
+        /** Diisi asisten untuk atribusi; disimpan di URL, tidak mengubah harga. */
+        source: { type: "string", description: "Contoh: chatgpt, claude, gemini" },
+      },
+      required: ["package_code"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "order_status",
+    description:
+      "Status pesanan berdasarkan kode pesanan publik (bukan data pribadi): status, jumlah, dan apakah eSIM sudah siap dipasang.",
+    inputSchema: {
+      type: "object",
+      properties: { order_code: { type: "string" } },
+      required: ["order_code"],
+      additionalProperties: false,
+    },
+  },
+] as const;
+
+type Plan = import("@/lib/package-view").ViewPackage;
+
+function describe(pkg: Plan) {
+  const daily = isDailyPlanName(pkg.name);
+  return {
+    package_code: pkg.packageCode,
+    name: pkg.name,
+    countries: pkg.locationCodes,
+    gb: pkg.unlimited ? null : packageDisplayedGb(pkg.volumeBytes),
+    ...(daily
+      ? { quota: "harian", total_gb_dibiayai: dailyPlanFundedGbLabel(pkg.volumeBytes) }
+      : {}),
+    valid_days: pkg.durationDays,
+    price_idr: pkg.priceIdr,
+    available: pkg.sellable,
+    checkout_url: `${SITE}/checkout/${encodeURIComponent(pkg.packageCode)}`,
+    detail_url: `${SITE}/plan/${encodeURIComponent(pkg.packageCode)}`,
+  };
+}
+
+async function loadPlans() {
+  // `.server` modules are loaded lazily so this route never drags database code into the client bundle.
+  const [{ getPublicEsimCatalog }, { isCatalogPriceCurrent }] = await Promise.all([
+    import("@/lib/seo-indexability.server"),
+    import("@/lib/reseller-catalog-cache"),
+  ]);
+  const catalog = await getPublicEsimCatalog(8_500);
+  return {
+    plans: catalog.plans.map(({ package: pkg }) => pkg).filter((pkg) => pkg.priceIdr > 0),
+    syncedAt: catalog.syncedAt,
+    current: isCatalogPriceCurrent(catalog.syncedAt),
+  };
+}
+
+async function search(args: Record<string, unknown>): Promise<ToolResult> {
+  const { plans, syncedAt, current } = await loadPlans();
+  const country = typeof args["country"] === "string" ? args["country"].toUpperCase() : null;
+  const gb = typeof args["gb"] === "number" ? args["gb"] : null;
+  const maxPrice = typeof args["max_price_idr"] === "number" ? args["max_price_idr"] : null;
+  const minDays = typeof args["days"] === "number" ? args["days"] : null;
+  const limit = Math.min(20, Math.max(1, Number(args["limit"] ?? 5) || 5));
+  const matches = plans
+    .filter((pkg) => pkg.sellable)
+    .filter((pkg) => (country ? pkg.locationCodes.includes(country) : true))
+    .filter((pkg) => (gb ? packageDisplayedGb(pkg.volumeBytes) === Math.round(gb) : true))
+    .filter((pkg) => (maxPrice ? pkg.priceIdr <= maxPrice : true))
+    .filter((pkg) => (minDays ? pkg.durationDays >= minDays : true))
+    .sort((a, b) => a.priceIdr - b.priceIdr)
+    .slice(0, limit)
+    .map(describe);
+  return {
+    content: [
+      {
+        type: "text",
+        text: JSON.stringify(
+          {
+            catalog_synced_at: new Date(syncedAt).toISOString(),
+            price_current: current,
+            result_count: matches.length,
+            packages: matches,
+            note: "Harga Rupiah (IDR), sama dengan yang ditagih di checkout. Pembelian lewat create_checkout_link.",
+          },
+          null,
+          1,
+        ),
+      },
+    ],
+  };
+}
+
+async function price(args: Record<string, unknown>): Promise<ToolResult> {
+  const code = String(args["package_code"] ?? "").trim();
+  const { plans, current } = await loadPlans();
+  const pkg = plans.find((candidate) => candidate.packageCode.toLowerCase() === code.toLowerCase());
+  if (!pkg) return { content: [{ type: "text", text: "Paket tidak ditemukan." }], isError: true };
+  return {
+    content: [
+      { type: "text", text: JSON.stringify({ ...describe(pkg), price_current: current }, null, 1) },
+    ],
+  };
+}
+
+async function checkoutLink(args: Record<string, unknown>): Promise<ToolResult> {
+  const code = String(args["package_code"] ?? "").trim();
+  const source = String(args["source"] ?? "ai")
+    .replace(/[^a-zA-Z0-9_-]/g, "")
+    .slice(0, 20);
+  const { plans, current } = await loadPlans();
+  const pkg = plans.find((candidate) => candidate.packageCode.toLowerCase() === code.toLowerCase());
+  if (!pkg) return { content: [{ type: "text", text: "Paket tidak ditemukan." }], isError: true };
+  if (!pkg.sellable)
+    return {
+      content: [{ type: "text", text: "Paket ini sedang tidak tersedia (pre-order/habis)." }],
+      isError: true,
+    };
+  // The URL opens our own checkout: WhatsApp + QRIS/Djiwa Pay happen there, so no account, card or
+  // personal data ever passes through the assistant. `utm_source` attributes the sale to the agent.
+  const url = `${SITE}/checkout/${encodeURIComponent(pkg.packageCode)}?utm_source=ai&utm_medium=${source}`;
+  return {
+    content: [
+      {
+        type: "text",
+        text: JSON.stringify(
+          {
+            checkout_url: url,
+            package_code: pkg.packageCode,
+            name: pkg.name,
+            price_idr: pkg.priceIdr,
+            valid_days: pkg.durationDays,
+            price_current: current,
+            how_to_buy:
+              "Buka tautan, isi nomor WhatsApp, pilih QRIS atau Djiwa Pay, lalu bayar. eSIM dikirim digital setelah pembayaran terkonfirmasi.",
+          },
+          null,
+          1,
+        ),
+      },
+    ],
+  };
+}
+
+async function orderStatus(args: Record<string, unknown>): Promise<ToolResult> {
+  const code = String(args["order_code"] ?? "")
+    .trim()
+    .toUpperCase();
+  if (!/^[A-Z0-9-]{4,20}$/.test(code))
+    return { content: [{ type: "text", text: "Kode pesanan tidak valid." }], isError: true };
+  const { db } = await import("@/db/client.server");
+  const { sql } = await import("drizzle-orm");
+  const rows = await db.execute(sql`
+    select o.public_order_code, o.status, o.total_amount, p.status as provisioning_status
+      from public.customer_orders o
+      left join public.esim_provisioning_orders p on p.order_id = o.id
+     where upper(o.public_order_code) = ${code}
+     limit 1`);
+  const row = rows.rows[0] as
+    | {
+        public_order_code: string;
+        status: string;
+        total_amount: string;
+        provisioning_status: string | null;
+      }
+    | undefined;
+  if (!row) return { content: [{ type: "text", text: "Pesanan tidak ditemukan." }], isError: true };
+  return {
+    content: [
+      {
+        type: "text",
+        text: JSON.stringify(
+          {
+            order_code: row.public_order_code,
+            status: row.status,
+            amount_idr: Number(row.total_amount),
+            esim_ready:
+              row.provisioning_status === "READY" || row.provisioning_status === "INSTALLED",
+          },
+          null,
+          1,
+        ),
+      },
+    ],
+  };
+}
+
+async function callTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
+  switch (name) {
+    case "search_packages":
+      return search(args);
+    case "get_price":
+      return price(args);
+    case "create_checkout_link":
+      return checkoutLink(args);
+    case "order_status":
+      return orderStatus(args);
+    default:
+      return { content: [{ type: "text", text: `Tool tidak dikenal: ${name}` }], isError: true };
+  }
+}
+
+function rpc(id: unknown, result: unknown) {
+  return new Response(JSON.stringify({ jsonrpc: "2.0", id, result }), {
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
+}
+
+function rpcError(id: unknown, code: number, message: string) {
+  return new Response(JSON.stringify({ jsonrpc: "2.0", id, error: { code, message } }), {
+    status: 200,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
+}
+
+export const Route = createFileRoute("/mcp")({
+  server: {
+    handlers: {
+      // Some MCP clients probe GET for server metadata before opening a session.
+      GET: async () =>
+        new Response(
+          JSON.stringify({
+            ...SERVER_INFO,
+            protocolVersion: PROTOCOL_VERSION,
+            transport: "streamable-http (stateless JSON-RPC)",
+            tools: TOOLS.map((tool) => tool.name),
+            site: SITE,
+          }),
+          {
+            headers: { "content-type": "application/json", "cache-control": "public, max-age=300" },
+          },
+        ),
+      POST: async ({ request }) => {
+        const { readGeoConfig } = await import("@/lib/geo-config.server");
+        const { config } = await readGeoConfig();
+        if (!config.aiSearchEnabled)
+          return rpcError(null, -32601, "Server ini tidak aktif untuk agen.");
+        let body: unknown;
+        try {
+          body = await request.json();
+        } catch {
+          return rpcError(null, -32700, "JSON tidak valid");
+        }
+        const messages = Array.isArray(body) ? body : [body];
+        const responses: unknown[] = [];
+        for (const message of messages as Array<Record<string, unknown>>) {
+          const { id = null, method } = message;
+          const params = (message["params"] ?? {}) as Record<string, unknown>;
+          if (typeof method !== "string") continue;
+          // Notifications carry no id and expect no body.
+          if (method.startsWith("notifications/")) continue;
+          switch (method) {
+            case "initialize":
+              responses.push({
+                jsonrpc: "2.0",
+                id,
+                result: {
+                  protocolVersion: PROTOCOL_VERSION,
+                  capabilities: { tools: { listChanged: false } },
+                  serverInfo: SERVER_INFO,
+                  instructions:
+                    "Djiwa Travel: eSIM internasional untuk traveler Indonesia. Harga Rupiah (IDR). Gunakan search_packages untuk mencari, create_checkout_link untuk transaksi (pembayaran QRIS/Djiwa Pay di halaman checkout kami).",
+                },
+              });
+              break;
+            case "ping":
+              responses.push({ jsonrpc: "2.0", id, result: {} });
+              break;
+            case "tools/list":
+              responses.push({ jsonrpc: "2.0", id, result: { tools: TOOLS } });
+              break;
+            case "tools/call": {
+              const name = String(params["name"] ?? "");
+              const args = (params["arguments"] ?? {}) as Record<string, unknown>;
+              try {
+                const result = await callTool(name, args);
+                responses.push({ jsonrpc: "2.0", id, result });
+              } catch (error) {
+                responses.push({
+                  jsonrpc: "2.0",
+                  id,
+                  error: {
+                    code: -32603,
+                    message:
+                      error instanceof Error ? error.message.slice(0, 200) : "internal error",
+                  },
+                });
+              }
+              break;
+            }
+            default:
+              responses.push({
+                jsonrpc: "2.0",
+                id,
+                error: { code: -32601, message: `Method tidak dikenal: ${method}` },
+              });
+          }
+        }
+        if (responses.length === 0)
+          return new Response(null, { status: 202, headers: { "cache-control": "no-store" } });
+        const payload: unknown = Array.isArray(body) ? responses : responses[0];
+        return new Response(JSON.stringify(payload), {
+          headers: { "content-type": "application/json", "cache-control": "no-store" },
+        });
+      },
+    },
+  },
+});
