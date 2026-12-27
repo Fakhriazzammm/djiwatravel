@@ -10,6 +10,7 @@ import {
   FunnelPanel,
   OperationsPanel,
   RevenuePanel,
+  TrafficInsightPanel,
   UsersPanel,
 } from "@/components/admin-analytics-panels";
 import { requireAdmin } from "@/lib/admin-guard";
@@ -100,6 +101,7 @@ function AdminAnalytics() {
       </AdminSurface>
       <AlertsStrip alerts={data.alerts} />
       {tab === "pengguna" && <UsersPanel result={data.users} />}
+      {tab === "traffic" && <TrafficInsightPanel result={data.traffic} />}
       {tab === "funnel" && <FunnelPanel result={data.funnel} />}
       {tab === "pendapatan" && <RevenuePanel result={data.revenue} />}
       {tab === "destinasi" && <DestinationsPanel result={data.destinations} />}

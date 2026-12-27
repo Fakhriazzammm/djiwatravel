@@ -20,6 +20,7 @@ export const INSIGHT_RANGE_LABEL: Record<InsightRange, string> = {
 
 export const INSIGHT_TABS = [
   "pengguna",
+  "traffic",
   "funnel",
   "pendapatan",
   "destinasi",
@@ -29,6 +30,7 @@ export const INSIGHT_TABS = [
 export type InsightTab = (typeof INSIGHT_TABS)[number];
 export const INSIGHT_TAB_LABEL: Record<InsightTab, string> = {
   pengguna: "Pengguna",
+  traffic: "Traffic",
   funnel: "Funnel",
   pendapatan: "Pendapatan",
   destinasi: "Destinasi",
@@ -245,10 +247,6 @@ export type UsersInsight = {
   segments: { segment: RfmSegment; label: string; hint: string; count: number; revenue: number }[];
   cohorts: CohortRow[];
   activation: FunnelStep[];
-  devices: Named[];
-  hours: Point[];
-  weekdays: Point[];
-  sources: Named[];
   topCustomers: {
     subject: string;
     name: string;
@@ -326,6 +324,31 @@ export type DestinationInsight = {
   unlimitedShare: { unlimited: number; limited: number };
 };
 
+export type TrafficInsight = {
+  /** Distinct sessions with a page view in the last 5 minutes. */
+  live: number;
+  views: number;
+  previousViews: number;
+  visitors: number;
+  previousVisitors: number;
+  newVisitors: number;
+  returningVisitors: number;
+  /** Share of page views made from the installed app (PWA), 0-100; null without views. */
+  appSharePct: number | null;
+  appViews: number;
+  pagesPerSession: number | null;
+  bouncePct: number | null;
+  daily: { label: string; views: number; visitors: number; app: number }[];
+  pages: { label: string; views: number; visitors: number }[];
+  sources: Named[];
+  devices: Named[];
+  browsers: Named[];
+  countries: Named[];
+  weekdays: Point[];
+  hours: Point[];
+  recent: { at: string; path: string; device: string; browser: string; app: boolean; visitor: string }[];
+};
+
 export type InsightResult<T> = { data: T | null; error: string | null };
 
 export type AnalyticsInsights = {
@@ -343,6 +366,7 @@ export type AnalyticsInsights = {
   updatedAt: string;
   since: string;
   users?: InsightResult<UsersInsight>;
+  traffic?: InsightResult<TrafficInsight>;
   funnel?: InsightResult<FunnelInsight>;
   revenue?: InsightResult<RevenueInsight>;
   destinations?: InsightResult<DestinationInsight>;

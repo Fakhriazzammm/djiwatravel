@@ -63,24 +63,6 @@ export const siteEventInput = z.object({
 });
 export type SiteEventInput = z.infer<typeof siteEventInput>;
 
-export type TrafficPeriod = "daily" | "weekly" | "monthly";
-
-export type SiteTraffic = {
-  period: TrafficPeriod;
-  visitors: number;
-  pageViews: number;
-  clicks: number;
-  checkoutStarts: number;
-  finderSubmits: number;
-  bounceSessions: number;
-  previous: { visitors: number; pageViews: number; clicks: number };
-  series: { bucket: string; visitors: number; pageViews: number; clicks: number }[];
-  topPages: { path: string; views: number; visitors: number }[];
-  sources: { label: string; visitors: number }[];
-  devices: { device: string; visitors: number }[];
-  topClicks: { target: string; clicks: number }[];
-};
-
 /** Share of sessions that viewed exactly one page; null when there are no sessions. */
 export function bounceRate(bounceSessions: number, visitors: number): number | null {
   if (visitors <= 0) return null;
@@ -109,4 +91,20 @@ export function sanitizeClickTarget(raw: string | null | undefined): string | nu
     return /^\/[A-Za-z0-9_/-]*$/.test(path) ? path : null;
   }
   return /^[\p{L}\p{N} .,&-]+$/u.test(value) && !/@|\d{6,}/.test(value) ? value : null;
+}
+
+export const BROWSERS = ["Chrome", "Safari", "Firefox", "Edge", "Samsung", "Opera", "Lainnya"] as const;
+export type Browser = (typeof BROWSERS)[number];
+
+/** Browser family only; the raw User-Agent is never stored. In-app browsers count as Lainnya. */
+export function browserFromUserAgent(ua: string | null | undefined): Browser {
+  const s = ua ?? "";
+  if (/Edg(?:e|A|iOS)?\//.test(s)) return "Edge";
+  if (/OPR\/|Opera/.test(s)) return "Opera";
+  if (/SamsungBrowser/.test(s)) return "Samsung";
+  if (/FBAN|FBAV|Instagram|Line\/|; wv\)/.test(s)) return "Lainnya";
+  if (/Firefox\/|FxiOS/.test(s)) return "Firefox";
+  if (/Chrome\/|CriOS/.test(s)) return "Chrome";
+  if (/Safari\//.test(s)) return "Safari";
+  return "Lainnya";
 }

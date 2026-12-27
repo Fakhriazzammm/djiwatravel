@@ -119,10 +119,6 @@ async function usersInsight(r: ResolvedRange): Promise<UsersInsight> {
     totals,
     signups,
     buyers,
-    devices,
-    hours,
-    weekdays,
-    sources,
     activation,
     cohortRows,
     openSupport,
@@ -158,21 +154,6 @@ async function usersInsight(r: ResolvedRange): Promise<UsersInsight> {
               (cp.auth_user_id is not null) as is_member
          from buyer b left join customer_profiles cp on cp.auth_user_id = b.subject
         order by b.revenue desc limit 5000`),
-    q(`select coalesce(device,'other') as label, count(distinct session_id)::int as value
-         from site_events where event_name='page_view' and created_at >= ${w.from} and created_at < ${w.to}
-        group by 1 order by value desc`),
-    q(`select lpad(extract(hour from created_at at time zone '${TZ}')::int::text, 2, '0') || ':00' as label,
-              count(distinct session_id)::int as value
-         from site_events where event_name='page_view' and created_at >= ${w.from} and created_at < ${w.to}
-        group by 1 order by 1`),
-    q(`select extract(isodow from created_at at time zone '${TZ}')::int as dow,
-              count(distinct session_id)::int as value
-         from site_events where event_name='page_view' and created_at >= ${w.from} and created_at < ${w.to}
-        group by 1 order by 1`),
-    q(`select coalesce(nullif(utm_source,''), nullif(referrer_host,''), '(langsung)') as label,
-              count(distinct session_id)::int as value
-         from site_events where event_name='page_view' and created_at >= ${w.from} and created_at < ${w.to}
-        group by 1 order by value desc limit 8`),
     q(`with m as (select auth_user_id as s from customer_profiles where created_at >= ${w.from} and created_at < ${w.to})
        select (select count(*) from m)::int as signed,
               (select count(*) from m where exists (select 1 from customer_orders o where o.customer_auth_subject = m.s))::int as ordered,
@@ -257,8 +238,6 @@ async function usersInsight(r: ResolvedRange): Promise<UsersInsight> {
   );
 
   const a = activation[0] ?? {};
-  const weekdayNames = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
-  const weekdayMap = new Map(weekdays.map((r) => [n(r["dow"]), n(r["value"])]));
 
   return {
     totals: {
@@ -289,10 +268,6 @@ async function usersInsight(r: ResolvedRange): Promise<UsersInsight> {
       { key: "paid", label: "Membayar", value: n(a["paid"]) },
       { key: "second", label: "Memakai fitur kedua", value: n(a["second_feature"]) },
     ],
-    devices: hideSmall(devices),
-    hours: hours.map((r) => ({ label: String(r["label"]), value: n(r["value"]) })),
-    weekdays: weekdayNames.map((label, i) => ({ label, value: weekdayMap.get(i + 1) ?? 0 })),
-    sources: hideSmall(sources),
     topCustomers: people.slice(0, 15).map((p) => ({
       subject: p.subject,
       name: p.name,
@@ -962,6 +937,10 @@ export async function getAnalyticsInsightsHandler(
   // Alerts never block a tab: a failing alert query just yields an empty list.
   const alerts = guarded("alerts", async () => evaluateAlerts(await getAlertInput()));
   if (tab === "pengguna") base.users = await guarded("users", () => usersInsight(r));
+  if (tab === "traffic") {
+    const { trafficInsight } = await import("./traffic-insight.server");
+    base.traffic = await guarded("traffic", () => trafficInsight(r));
+  }
   if (tab === "funnel") base.funnel = await guarded("funnel", () => funnelInsight(r));
   if (tab === "pendapatan") base.revenue = await guarded("revenue", () => revenueInsight(r));
   if (tab === "destinasi")

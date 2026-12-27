@@ -30,6 +30,7 @@ export const Route = createFileRoute("/api/site-events")({
               body,
               request.headers.get("cf-ipcountry") ?? request.headers.get("x-vercel-ip-country"),
               member?.id ?? null,
+              request.headers.get("user-agent"),
             ),
             { headers },
           );

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   bounceRate,
+  browserFromUserAgent,
   deviceFromWidth,
   pagesPerSession,
   sanitizeClickTarget,
@@ -40,5 +41,16 @@ describe("site events", () => {
     expect(deviceFromWidth(390)).toBe("mobile");
     expect(deviceFromWidth(900)).toBe("tablet");
     expect(deviceFromWidth(1440)).toBe("desktop");
+  });
+
+  it("derives only the browser family from a User-Agent", () => {
+    const chrome = "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/120.0 Safari/537.36";
+    expect(browserFromUserAgent(chrome)).toBe("Chrome");
+    expect(browserFromUserAgent(`${chrome} Edg/120.0`)).toBe("Edge");
+    expect(browserFromUserAgent("Mozilla/5.0 (iPhone) AppleWebKit Version/17 Mobile Safari/604")).toBe("Safari");
+    expect(browserFromUserAgent("Mozilla/5.0 (iPhone) CriOS/120 Mobile Safari/604")).toBe("Chrome");
+    expect(browserFromUserAgent("Mozilla/5.0 Gecko/20100101 Firefox/121.0")).toBe("Firefox");
+    expect(browserFromUserAgent("Mozilla/5.0 (Linux; Android) Chrome/120 Mobile Safari/537 Instagram 300")).toBe("Lainnya");
+    expect(browserFromUserAgent(null)).toBe("Lainnya");
   });
 });

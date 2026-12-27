@@ -20,6 +20,7 @@ import {
   type OperationsInsight,
   type InsightResult,
   type RevenueInsight,
+  type TrafficInsight,
   type UsersInsight,
 } from "@/lib/analytics-insights";
 
@@ -291,26 +292,9 @@ export function UsersPanel({ result }: { result: InsightResult<UsersInsight> | u
         )}
       </Block>
 
-      <div className="grid gap-3 lg:grid-cols-2">
-        <Block title="Aktivasi member baru" hint="Dari member yang mendaftar pada rentang ini">
-          <FunnelBars steps={d.activation} />
-        </Block>
-        <Block title="Sumber kunjungan" hint="Sesi unik; grup di bawah 3 disembunyikan">
-          <TrafficRows rows={d.sources} empty="Belum ada data." />
-        </Block>
-      </div>
-
-      <div className="grid gap-3 lg:grid-cols-3">
-        <Block title="Perangkat">
-          <TrafficRows rows={d.devices} empty="Belum ada data." />
-        </Block>
-        <Block title="Jam aktif (WIB)">
-          <TrafficLine points={d.hours} color="#0ea5e9" height={100} />
-        </Block>
-        <Block title="Hari aktif">
-          <TrafficRows rows={d.weekdays} empty="Belum ada data." />
-        </Block>
-      </div>
+      <Block title="Aktivasi member baru" hint="Dari member yang mendaftar pada rentang ini">
+        <FunnelBars steps={d.activation} />
+      </Block>
 
       <div className="grid gap-3 lg:grid-cols-2">
         <Block
@@ -1122,5 +1106,169 @@ export function AlertsStrip({ alerts }: { alerts: InsightAlert[] }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+const timeWib = (iso: string) =>
+  new Date(iso.replace(" ", "T").replace(/\+00$/, "Z")).toLocaleString("id-ID", {
+    timeZone: "Asia/Jakarta",
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+export function TrafficInsightPanel({
+  result,
+}: {
+  result: InsightResult<TrafficInsight> | undefined;
+}) {
+  if (!result?.data) return <Unavailable message={result?.error ?? null} />;
+  const d = result.data;
+  const series = (key: "views" | "visitors" | "app") =>
+    d.daily.map((x) => ({ label: x.label, value: x[key] }));
+  const maxViews = Math.max(...d.pages.map((p) => p.views), 1);
+  return (
+    <div className="space-y-3">
+      <KpiGrid>
+        <Kpi label="Sedang aktif" value={num(d.live)} hint="5 menit terakhir" />
+        <Kpi
+          label="Tampilan halaman"
+          value={num(d.views)}
+          delta={deltaPct(d.views, d.previousViews)}
+        />
+        <Kpi
+          label="Pengunjung unik"
+          value={num(d.visitors)}
+          delta={deltaPct(d.visitors, d.previousVisitors)}
+        />
+        <Kpi
+          label="Pengunjung baru"
+          value={num(d.newVisitors)}
+          hint={`${num(d.returningVisitors)} kembali`}
+        />
+        <Kpi
+          label="Dari aplikasi terpasang"
+          value={d.appSharePct === null ? "–" : `${d.appSharePct}%`}
+          hint={`${num(d.appViews)} tampilan`}
+        />
+        <Kpi
+          label="Halaman per kunjungan"
+          value={d.pagesPerSession === null ? "–" : String(d.pagesPerSession)}
+          hint={d.bouncePct === null ? undefined : `${d.bouncePct}% langsung keluar`}
+        />
+      </KpiGrid>
+
+      <Block title="Pengunjung & tampilan" hint="Per hari (jam bila rentang 1 hari)">
+        <div className="space-y-1">
+          <TrafficLine points={series("views")} color="#94a3b8" height={90} />
+          <TrafficLine points={series("visitors")} color="#e11d48" height={70} />
+          <TrafficLine points={series("app")} color="#16a34a" height={50} />
+        </div>
+        <p className="mt-1 flex gap-3 text-[10px] text-muted-foreground">
+          <span>Abu-abu: tampilan</span>
+          <span>Merah: pengunjung</span>
+          <span>Hijau: aplikasi terpasang</span>
+        </p>
+      </Block>
+
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Block
+          title="Halaman terpopuler"
+          hint="Tampilan dan pengunjung unik"
+          action={
+            <ExportButton
+              name="halaman-terpopuler.csv"
+              rows={() => [
+                ["Halaman", "Tampilan", "Pengunjung"],
+                ...d.pages.map((p) => [p.label, p.views, p.visitors]),
+              ]}
+            />
+          }
+        >
+          {d.pages.length === 0 ? (
+            <p className="text-xs text-muted-foreground">Belum ada data.</p>
+          ) : (
+            <ul className="space-y-1.5">
+              {d.pages.map((p) => (
+                <li key={p.label} className="text-xs">
+                  <div className="flex justify-between gap-2">
+                    <span className="min-w-0 truncate font-mono">{p.label}</span>
+                    <span className="shrink-0 tabular-nums font-semibold">{num(p.views)}</span>
+                  </div>
+                  <div className="mt-0.5 h-1 bg-muted">
+                    <div
+                      className="h-full bg-brand-red"
+                      style={{ width: `${Math.max(2, (p.views / maxViews) * 100)}%` }}
+                    />
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">{num(p.visitors)} pengunjung</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Block>
+        <div className="space-y-3">
+          <Block title="Sumber kunjungan" hint="Sesi unik; grup di bawah 3 disembunyikan">
+            <TrafficRows rows={d.sources} empty="Belum ada data." />
+          </Block>
+          <Block title="Negara" hint="Sesi unik">
+            <TrafficRows rows={d.countries} empty="Belum ada data." />
+          </Block>
+        </div>
+      </div>
+
+      <div className="grid gap-3 lg:grid-cols-3">
+        <Block title="Perangkat">
+          <TrafficRows rows={d.devices} empty="Belum ada data." />
+        </Block>
+        <Block title="Peramban">
+          <TrafficRows rows={d.browsers} empty="Belum ada data." />
+        </Block>
+        <Block title="Hari dalam minggu">
+          <TrafficRows rows={d.weekdays} empty="Belum ada data." />
+        </Block>
+      </div>
+
+      <Block title="Jam tersibuk (WIB)" hint="Sesi unik per jam">
+        <TrafficLine points={d.hours} color="#0ea5e9" height={110} />
+      </Block>
+
+      <Block title="Aktivitas terbaru" hint="30 tampilan halaman terakhir, tanpa identitas">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className={MONO}>
+                <th className="py-1 pr-3">Waktu</th>
+                <th className="py-1 pr-3">Halaman</th>
+                <th className="py-1 pr-3">Perangkat</th>
+                <th className="py-1 pr-3">Mode</th>
+                <th className="py-1">Pengunjung</th>
+              </tr>
+            </thead>
+            <tbody>
+              {d.recent.map((r, i) => (
+                <tr key={`${r.at}-${i}`} className="border-t border-border">
+                  <td className="py-1 pr-3 whitespace-nowrap">{timeWib(r.at)}</td>
+                  <td className="py-1 pr-3 font-mono">{r.path}</td>
+                  <td className="py-1 pr-3">
+                    {r.device} · {r.browser}
+                  </td>
+                  <td className="py-1 pr-3">{r.app ? "aplikasi" : "web"}</td>
+                  <td className="py-1 font-mono text-muted-foreground">{r.visitor}</td>
+                </tr>
+              ))}
+              {d.recent.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="py-2 text-muted-foreground">
+                    Belum ada data.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Block>
+    </div>
   );
 }
