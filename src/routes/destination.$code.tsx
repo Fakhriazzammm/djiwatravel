@@ -290,7 +290,7 @@ const TAG_BADGE: Record<RowTag, { label: string; className: string }> = {
 
 function perGbLabel(pkg: ViewPackage): string {
   if (pkg.unlimited || pkg.volumeBytes <= 0) return "";
-  return `≈ ${rupiah(Math.round(pkg.priceIdr / (pkg.volumeBytes / 1024 ** 3)))}/GB`;
+  return `≈ ${rupiah(Math.round(pkg.priceIdr / packageDisplayedGb(pkg.volumeBytes)))}/GB`;
 }
 
 /** Shown while the catalog is stale or stock is pending: refreshes itself a few times, with a manual retry. */

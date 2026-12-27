@@ -78,7 +78,8 @@ export function packageIsUnlimited(
 /** GB quantity used in the catalog label, rounded to the same whole-GB amount customers see. */
 export function packageDisplayedGb(volumeBytes: number): number {
   const gb = volumeBytes / BYTES_PER_GB;
-  return gb >= 1 ? Math.max(1, Math.round(gb)) : gb;
+  // Providers sell "1 GB" as 1,000 MB (0.977 GiB): within 3% of a whole GB it is that GB.
+  return gb >= 0.97 ? Math.max(1, Math.round(gb)) : gb;
 }
 
 export function packageDestinationLabel(
