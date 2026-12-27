@@ -306,9 +306,11 @@ async function myEsims(auth: NonNullable<Auth>): Promise<ToolResult> {
   const { db } = await import("@/db/client.server");
   const { sql } = await import("drizzle-orm");
   const rows = await db.execute(sql`
-    select o.public_order_code, i.package_name_snapshot, p.status, p.activated_at, p.expires_at
+    select o.public_order_code, i.package_name_snapshot, p.status as provisioning_status,
+           k.status as package_status, k.activated_at, k.expires_at, k.allowance_mb
       from public.customer_orders o
       join public.esim_provisioning_orders p on p.order_id = o.id
+      left join public.firsty_packages k on k.provisioning_order_id = p.id
       left join public.customer_order_items i on i.order_id = o.id
      where o.customer_auth_subject = ${auth.subject}
      order by o.created_at desc limit 20`);
@@ -321,7 +323,9 @@ async function myEsims(auth: NonNullable<Auth>): Promise<ToolResult> {
             esims: (rows.rows as Array<Record<string, unknown>>).map((row) => ({
               order_code: row["public_order_code"],
               package: row["package_name_snapshot"],
-              status: row["status"],
+              provisioning_status: row["provisioning_status"],
+              package_status: row["package_status"],
+              allowance_mb: row["allowance_mb"] === null ? null : Number(row["allowance_mb"]),
               activated_at: row["activated_at"],
               expires_at: row["expires_at"],
             })),
