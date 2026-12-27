@@ -28,7 +28,7 @@ const codeNames: Record<string, string> = {
   MY: "Malaysia",
   SA: "Arab Saudi",
 };
-function localizedCountryName(code: string, fallback = "Negara lain") {
+export function localizedCountryName(code: string, fallback = "Negara lain") {
   const trimmed = code.trim();
   const normalized = trimmed.toUpperCase();
   const explicitName = codeNames[trimmed] ?? codeNames[normalized];

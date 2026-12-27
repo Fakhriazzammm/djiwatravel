@@ -1,3 +1,4 @@
+import { localizedCountryName } from "./package-copy";
 import { eurToProviderUnits, type FirstyPlan, type FirstyPriceList } from "./firsty";
 
 /**
@@ -136,15 +137,22 @@ export function firstyPlanCostEur(
   };
 }
 
-/** "Asia 10 GB": the region and quota, not Firsty's internal plan code ("ASIA 10GB TS NR"). */
+/** "Asia 10 GB" or "Jepang 1 GB": the place and quota, not Firsty's internal plan code ("ASIA 10GB TS NR"). */
 export function firstyPlanDisplayName(plan: FirstyPlan, fallback: string): string {
-  const region = plan.coverage?.regionName?.trim();
+  const codes = plan.coverage?.countryCodes ?? [];
+  // A single country is named in Indonesian ("Jepang 1 GB"), never by Firsty's English name or code.
+  const region =
+    codes.length === 1
+      ? localizedCountryName(codes[0]!, plan.coverage?.regionName?.trim() ?? "")
+      : plan.coverage?.regionName?.trim();
   const gb = firstyPlanGb(plan);
   if (!region || !Number.isFinite(gb) || gb <= 0) return plan.name.trim() || fallback;
   // Firsty sells "10 GB" as 10,000 MB (9.77 GiB): name it by the nearest whole GB when within 3%.
   const whole = Math.round(gb);
   const quota =
-    whole > 0 && Math.abs(gb - whole) / whole < 0.03 ? String(whole) : gb.toFixed(1).replace(/\.0$/, "");
+    whole > 0 && Math.abs(gb - whole) / whole < 0.03
+      ? String(whole)
+      : gb.toFixed(1).replace(/\.0$/, "");
   return `${region} ${quota} GB`;
 }
 

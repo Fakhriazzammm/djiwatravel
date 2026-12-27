@@ -194,8 +194,10 @@ describe("Firsty client", () => {
   });
 
   it("names a plan by region and quota instead of Firsty's internal code", () => {
-    const named = { ...plan("XTWHUYRTEYWXRN"), name: "ASIA 10GB TS NR", coverage: { regionName: "Asia", countryCodes: ["SG"] } };
+    const named = { ...plan("XTWHUYRTEYWXRN"), name: "ASIA 10GB TS NR", coverage: { regionName: "Asia", countryCodes: ["SG", "JP"] } };
     expect(firstyPlanDisplayName({ ...named, allowance: { unit: "mb", count: 10_000 } }, "XTWHUYRTEYWXRN")).toBe("Asia 10 GB");
+    const japan = { ...named, name: "JP 1GB TS NR", coverage: { regionName: "Japan", countryCodes: ["JP"] }, allowance: { unit: "mb", count: 1000 } };
+    expect(firstyPlanDisplayName(japan, "X")).toBe("Jepang 1 GB");
     expect(firstyPlanDisplayName({ ...named, coverage: { regionName: "", countryCodes: [] } }, "XTWHUYRTEYWXRN")).toBe("ASIA 10GB TS NR");
   });
 
