@@ -22,6 +22,13 @@ export const hashToken = (value: string) => createHash("sha256").update(value).d
 export const newToken = () => randomBytes(32).toString("base64url");
 export const newClientId = () => `djiwa_${randomBytes(9).toString("hex")}`;
 
+/** Drizzle mengikat array JS sebagai record; text[] harus dibangun eksplisit. */
+const scopeArray = (scopes: string[]) =>
+  sql`array[${sql.join(
+    scopes.map((scope) => sql`${scope}`),
+    sql`, `,
+  )}]::text[]`;
+
 export function parseScopes(raw: string | null | undefined): McpScope[] {
   const wanted = (raw ?? "").split(/[\s,]+/).filter(Boolean);
   return wanted.filter((scope): scope is McpScope => scope in MCP_SCOPES);
@@ -55,7 +62,7 @@ export async function createCode(input: {
   await db.execute(sql`
     insert into public.mcp_oauth_codes
       (code_hash, client_id, subject, scopes, code_challenge, redirect_uri, expires_at)
-    values (${hashToken(code)}, ${input.clientId}, ${input.subject}, ${input.scopes},
+    values (${hashToken(code)}, ${input.clientId}, ${input.subject}, ${scopeArray(input.scopes)},
             ${input.codeChallenge}, ${input.redirectUri},
             now() + interval '${sql.raw(String(CODE_TTL_S))} seconds')`);
   return code;
@@ -108,9 +115,9 @@ export async function issueTokens(input: {
   const refresh = newToken();
   await db.execute(sql`
     insert into public.mcp_oauth_tokens (token_hash, client_id, subject, scopes, kind, expires_at)
-    values (${hashToken(access)}, ${input.clientId}, ${input.subject}, ${input.scopes}, 'access',
+    values (${hashToken(access)}, ${input.clientId}, ${input.subject}, ${scopeArray(input.scopes)}, 'access',
             now() + interval '${sql.raw(String(ACCESS_TTL_S))} seconds'),
-           (${hashToken(refresh)}, ${input.clientId}, ${input.subject}, ${input.scopes}, 'refresh',
+           (${hashToken(refresh)}, ${input.clientId}, ${input.subject}, ${scopeArray(input.scopes)}, 'refresh',
             now() + interval '${sql.raw(String(REFRESH_TTL_S))} seconds')`);
   return {
     access_token: access,
@@ -158,7 +165,7 @@ export async function audit(
     .execute(
       sql`
     insert into public.mcp_oauth_audit (subject, client_id, tool, scopes)
-    values (${subject}, ${clientId}, ${tool}, ${scopes})`,
+    values (${subject}, ${clientId}, ${tool}, ${scopeArray(scopes)})`,
     )
     .catch(() => undefined);
 }
