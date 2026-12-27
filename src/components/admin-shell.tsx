@@ -212,17 +212,17 @@ export function AdminShell({
         <aside
           id="admin-mobile-drawer"
           aria-label="Navigasi admin"
-          className={`fixed inset-y-0 left-0 z-50 flex w-[232px] flex-col overflow-y-auto border-r border-border bg-surface p-3 pb-[max(16px,env(safe-area-inset-bottom))] lg:w-16 lg:items-stretch lg:border-neutral-800 lg:bg-neutral-950 lg:p-2 lg:text-neutral-300 transition-transform duration-200 motion-reduce:transition-none ${collapsed ? "lg:-translate-x-full" : "lg:translate-x-0"} ${open ? "translate-x-0" : "-translate-x-full"}`}
+          className={`fixed inset-y-0 left-0 z-50 flex w-[232px] flex-col overflow-y-auto border-r border-border bg-surface p-3 pb-[max(16px,env(safe-area-inset-bottom))] transition-transform duration-200 motion-reduce:transition-none ${collapsed ? "lg:-translate-x-full" : "lg:translate-x-0"} ${open ? "translate-x-0" : "-translate-x-full"}`}
         >
-          <div className="flex items-center justify-between px-2 pb-3 pt-1 lg:justify-center lg:px-0">
+          <div className="flex items-center justify-between px-2 pb-3 pt-1">
             <div className="flex items-center gap-2.5">
               <span
                 aria-hidden="true"
-                className="flex size-[30px] items-center justify-center bg-brand-red text-sm font-bold text-white lg:size-10 lg:bg-white lg:text-neutral-950"
+                className="flex size-[30px] items-center justify-center rounded-[9px] bg-brand-red text-sm font-bold text-white"
               >
                 D
               </span>
-              <p className="text-[13px] font-bold leading-tight lg:hidden">
+              <p className="text-[13px] font-bold leading-tight">
                 Djiwa Travel
                 <span className="block font-medium text-muted-foreground">Admin</span>
               </p>
@@ -239,7 +239,7 @@ export function AdminShell({
           <nav className="flex-1" aria-label="Menu admin">
             {adminSidebar.map((group) => (
               <div key={group.label} className="mb-1">
-                <p className="px-2.5 pb-1 pt-3 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground/80 lg:mx-2 lg:mt-2 lg:h-px lg:overflow-hidden lg:bg-neutral-800 lg:p-0 lg:text-[0px]">
+                <p className="px-2.5 pb-1 pt-3 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground/80">
                   {group.label}
                 </p>
                 <div className="space-y-0.5">
@@ -252,11 +252,10 @@ export function AdminShell({
                         to={entry.href as never}
                         onClick={closeMenu}
                         aria-current={isActive ? "page" : undefined}
-                        title={entry.label}
-                        className={`flex min-h-10 items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red lg:min-h-11 lg:justify-center lg:px-0 ${isActive ? "bg-brand-red/10 text-brand-red lg:bg-white lg:text-neutral-950" : "text-muted-foreground hover:bg-secondary hover:text-foreground lg:text-neutral-400 lg:hover:bg-neutral-800 lg:hover:text-white"}`}
+                        className={`flex min-h-10 items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red ${isActive ? "bg-brand-red/10 text-brand-red" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}
                       >
                         <Icon className="size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-                        <span className="flex-1 lg:sr-only">{entry.label}</span>
+                        <span className="flex-1">{entry.label}</span>
                         {entry.href === "/admin/shopping" && (
                           <CountBadge n={chatWaiting} label="pesan menunggu" />
                         )}
@@ -267,17 +266,16 @@ export function AdminShell({
               </div>
             ))}
           </nav>
-          <div className="mt-4 rounded-xl bg-secondary px-3 py-2.5 text-[11px] text-muted-foreground lg:bg-transparent lg:px-0 lg:text-center lg:text-neutral-400">
-            <p className="font-semibold text-foreground lg:sr-only">Admin</p>
+          <div className="mt-4 rounded-xl bg-secondary px-3 py-2.5 text-[11px] text-muted-foreground">
+            <p className="font-semibold text-foreground">Admin</p>
             <button
               type="button"
               onClick={() => void handleLogout()}
               disabled={signingOut}
-              title="Keluar"
-              className="mt-1 inline-flex items-center gap-1.5 font-medium hover:text-foreground disabled:opacity-60 lg:min-h-11 lg:w-full lg:justify-center lg:hover:text-white"
+              className="mt-1 inline-flex items-center gap-1.5 font-medium hover:text-foreground disabled:opacity-60"
             >
               <LogOut className="size-3.5" aria-hidden="true" />
-              <span className="lg:sr-only">{signingOut ? "Keluar…" : "Keluar"}</span>
+              {signingOut ? "Keluar…" : "Keluar"}
             </button>
           </div>
         </aside>
@@ -291,7 +289,7 @@ export function AdminShell({
         )}
       </FixedLayer>
       <main
-        className={`transition-[padding] duration-200 motion-reduce:transition-none ${collapsed ? "lg:pl-0" : "lg:pl-16"}`}
+        className={`transition-[padding] duration-200 motion-reduce:transition-none ${collapsed ? "lg:pl-0" : "lg:pl-[232px]"}`}
       >
         <header className="sticky top-0 z-30 border-b border-border/70 bg-background/90 px-3 py-2.5 backdrop-blur-md sm:px-6">
           <div className="mx-auto flex max-w-[1360px] flex-wrap items-center gap-3">
