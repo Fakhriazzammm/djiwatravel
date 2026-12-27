@@ -25,6 +25,7 @@ import {
   sliderMaxDays,
   type QuotaFilter,
 } from "@/lib/destination-days";
+import { QuotaKindGroup } from "@/components/quota-kind-group";
 import { AffiliateShareButton } from "@/components/affiliate-share-button";
 import { getDestinationPage } from "@/lib/destination-packages.fn";
 import { destinationOgImage } from "@/lib/destination-artwork";
@@ -898,24 +899,25 @@ function Destination() {
               <h3 className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 {daySlider ? `Cocok untuk ${days} hari` : "Pilih paket"}
               </h3>
-              {groupByQuotaKind(match.fit).map((group) => (
-                <div key={group.kind} className="mb-3 last:mb-0">
-                  <div className="mb-1.5 px-1">
-                    <p className="text-[13px] font-bold">{QUOTA_KINDS[group.kind].label}</p>
-                    <p className="text-[11.5px] leading-snug text-muted-foreground">
-                      {QUOTA_KINDS[group.kind].hint}
-                    </p>
-                  </div>
+              {groupByQuotaKind(match.fit).map((group, groupIndex) => (
+                <QuotaKindGroup
+                  key={group.kind}
+                  kind={group.kind}
+                  count={group.packages.length}
+                  defaultOpen={
+                    groupIndex === 0 || group.packages.some((p) => p.packageCode === selectedCode)
+                  }
+                >
                   <ul
                     role="radiogroup"
                     aria-label={QUOTA_KINDS[group.kind].label}
-                    className="divide-y divide-border/70 overflow-hidden rounded-2xl bg-surface"
+                    className="divide-y divide-border/70 border-t border-border/70"
                   >
                     {group.packages.map((pkg) =>
                       row(pkg, match.fit.indexOf(pkg), isRegionalDestination),
                     )}
                   </ul>
-                </div>
+                </QuotaKindGroup>
               ))}
             </section>
           )}

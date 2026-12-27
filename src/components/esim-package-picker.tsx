@@ -6,6 +6,7 @@ import { packageDataLabel } from "@/lib/package-copy";
 import { bestValuePackage, defaultPackage, durationBuckets } from "@/lib/package-picker";
 import type { ViewPackage } from "@/lib/package-view";
 import { springSnappy } from "@/lib/motion";
+import { QuotaKindGroup } from "@/components/quota-kind-group";
 import { QUOTA_KINDS, groupByQuotaKind } from "@/lib/destination-days";
 
 const rupiah = (value: number) => `Rp${value.toLocaleString("id-ID")}`;
@@ -88,16 +89,17 @@ export function EsimPackagePicker({
           </div>
         )}
 
-        {groupByQuotaKind(bucket.packages).map((group) => (
-          <div key={group.kind} className="mt-3">
-            <p className="px-1 text-[13px] font-bold">{QUOTA_KINDS[group.kind].label}</p>
-            <p className="px-1 text-[11.5px] leading-snug text-muted-foreground">
-              {QUOTA_KINDS[group.kind].hint}
-            </p>
+        {groupByQuotaKind(bucket.packages).map((group, groupIndex) => (
+          <QuotaKindGroup
+            key={group.kind}
+            kind={group.kind}
+            count={group.packages.length}
+            defaultOpen={groupIndex === 0 || group.packages.some((p) => p.packageCode === selected)}
+          >
             <div
               role="radiogroup"
               aria-label={QUOTA_KINDS[group.kind].label}
-              className="mt-2 space-y-2"
+              className="space-y-2 p-2 pt-0"
             >
               {group.packages.map((pkg) => {
                 const checked = pkg.packageCode === selected;
@@ -142,7 +144,7 @@ export function EsimPackagePicker({
                 );
               })}
             </div>
-          </div>
+          </QuotaKindGroup>
         ))}
       </div>
 
