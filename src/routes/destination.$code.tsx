@@ -34,6 +34,7 @@ import { destinationOgImage } from "@/lib/destination-artwork";
 import type { ViewPackage } from "@/lib/package-view";
 import { pricePerDay } from "@/lib/package-picker";
 import { z } from "zod";
+import { isDailyPlanName } from "@/lib/package-view";
 import { buildDestinationFacts, faqPageJsonLd } from "@/lib/geo";
 import { travelGuides } from "@/lib/travel-guides";
 import {
@@ -132,7 +133,10 @@ export const Route = createFileRoute("/destination/$code")({
         // Single-country packages only: the page also lists multi-country bundles, and a Rp98 juta
         // regional bundle in the title would be nonsense for "eSIM Jepang".
         pkg.locationCodes.length === 1 &&
-        pkg.locationCodes[0]?.toUpperCase() === countryCode,
+        pkg.locationCodes[0]?.toUpperCase() === countryCode &&
+        // "Per hari" plans are a niche product priced for a week of full daily use; quoting them in
+        // the headline range would make "eSIM Jepang" look 40x more expensive than it is.
+        !isDailyPlanName(pkg.name),
     );
     const lowPrice = available.length ? Math.min(...available.map((pkg) => pkg.priceIdr)) : null;
     const highPrice = available.length ? Math.max(...available.map((pkg) => pkg.priceIdr)) : null;
@@ -142,10 +146,17 @@ export const Route = createFileRoute("/destination/$code")({
           ? rupiah(lowPrice)
           : `${rupiah(lowPrice)}–${rupiah(highPrice)}`
         : null;
+    // The headline quotes the 10 GB price (the size people search for, and our curated pick) next to
+    // the entry price, instead of a range that spans a 49 GB package.
+    const tenGb = available
+      .filter((pkg) => Math.round(pkg.volumeBytes / 1_073_741_824) === 10)
+      .sort((a, b) => a.priceIdr - b.priceIdr)[0];
     const title = loaderData
-      ? priceRange
-        ? `eSIM ${name}: Harga ${priceRange} | Djiwa Travel`
-        : `eSIM ${name}: Paket & Harga Rupiah | Djiwa Travel`
+      ? tenGb && lowPrice !== null && tenGb.priceIdr !== lowPrice
+        ? `eSIM ${name}: 10 GB ${rupiah(tenGb.priceIdr)}, mulai ${rupiah(lowPrice)} | Djiwa Travel`
+        : priceRange
+          ? `eSIM ${name}: Harga ${priceRange} | Djiwa Travel`
+          : `eSIM ${name}: Paket & Harga Rupiah | Djiwa Travel`
       : "Paket eSIM — Djiwa Travel";
     // The sizes shoppers name in a search: quoting 2 GB while every query says "10 GB" wastes the
     // snippet. 1/3/5/10/20 GB is what the answer engine and the customer look for.
