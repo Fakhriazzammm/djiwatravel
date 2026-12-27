@@ -61,7 +61,11 @@ export function TrafficPanel({
   range,
   alerts,
   providerLabel,
+  basePath = "/admin/traffic",
+  baseSearch = {},
 }: {
+  basePath?: string;
+  baseSearch?: Record<string, unknown>;
   data: TrafficDashboard | null;
   range: RangeValue;
   alerts: DashboardAlert[];
@@ -91,7 +95,7 @@ export function TrafficPanel({
   return (
     <div key={`${range.range}${range.from ?? ""}${range.to ?? ""}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <AdminRangePicker to="/admin/traffic" search={{}} value={range} />
+        <AdminRangePicker to={basePath} search={baseSearch} value={range} />
         <p className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
           <span className="size-1.5 animate-pulse rounded-full bg-emerald-600" aria-hidden="true" />
           <b className="text-foreground">{data.live.online} online</b> · saldo provider{" "}
