@@ -188,7 +188,7 @@ async function checkoutLink(args: Record<string, unknown>): Promise<ToolResult> 
             how_to_buy:
               "Buka tautan, isi email + nomor WhatsApp, pilih QRIS, lalu bayar. eSIM dikirim digital setelah pembayaran terkonfirmasi.",
             account_note:
-              "Tanpa akun: eSIM dan riwayat tidak tersimpan di profil, pesanan hanya bisa dibuka dari tautan/email, dan tidak bisa dipulihkan bila tautan hilang. Dengan akun (gratis): eSIM & riwayat tersimpan dan bisa dibuka di perangkat lain, QR & panduan pemasangan tidak hilang, notifikasi status, bisa tambah kuota ke eSIM yang sama, saldo Djiwa Pay, struk bisa diunduh. Sampaikan pilihan ini ke pelanggan sebelum ia membayar.",
+              "Tanpa akun: pembelian tetap bisa, tapi eSIM & riwayat tidak tersimpan di akun — tidak bisa cek sisa kuota/pemakaian, tidak bisa membuka pesanan dari perangkat lain, tanpa notifikasi status, dan tidak bisa menambah kuota ke eSIM yang sama. Dengan akun gratis: cek sisa kuota & pemakaian kapan saja, eSIM & riwayat bisa dibuka di perangkat lain (QR & panduan tidak hilang), tambah kuota tanpa pasang ulang, notifikasi status & kuota menipis, saldo Djiwa Pay, dan struk bisa diunduh. Sampaikan pilihan ini ke pelanggan sebelum ia membayar.",
           },
           null,
           1,

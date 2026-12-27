@@ -374,7 +374,7 @@ export function CheckoutForm({
         <p className="mt-2 px-1 text-xs text-muted-foreground">
           {user
             ? "Masuk sebagai member."
-            : "Tanpa perlu daftar akun — tapi eSIM & riwayat tidak tersimpan di profil dan pesanan hanya bisa dibuka dari tautan/email ini."}{" "}
+            : "Tanpa perlu daftar akun — tapi eSIM & riwayat tidak tersimpan di akun: kamu tidak bisa cek sisa kuota & pemakaian, membuka pesanan dari perangkat lain, atau menerima notifikasi status. Daftar gratis kalau mau semua itu."}{" "}
           Boleh ketik 0812… — kami ubah otomatis ke format 62….
         </p>
       </>

@@ -100,10 +100,24 @@ function UntukAi() {
             riwayat <b>tidak tersimpan</b> — pesanan hanya bisa dibuka dari tautan dan email yang
             kamu pakai saat membeli, dan tidak bisa dipulihkan kalau tautannya hilang.
           </p>
+          <p className="mt-1.5 font-bold">Dengan akun gratis, kamu bisa:</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4 font-semibold">
+            <li>
+              Cek sisa kuota &amp; pemakaian eSIM kapan saja, lengkap dengan waktu pembaruan
+              terakhir.
+            </li>
+            <li>
+              Buka eSIM dan riwayat pesanan dari perangkat lain — QR &amp; panduan pemasangan tidak
+              hilang.
+            </li>
+            <li>Tambah kuota ke eSIM yang sama tanpa pasang ulang.</li>
+            <li>Terima notifikasi status pesanan, kuota menipis, dan pengingat masa aktif.</li>
+            <li>Simpan saldo Djiwa Pay dan bayar lebih cepat.</li>
+            <li>Unduh struk kapan pun untuk reimburse atau klaim.</li>
+          </ul>
           <p className="mt-1.5 font-semibold">
-            Dengan akun gratis: eSIM &amp; riwayat tersimpan dan bisa dibuka di perangkat lain, QR
-            dan panduan pemasangan tidak hilang, notifikasi status pesanan, bisa tambah kuota ke
-            eSIM yang sama, saldo Djiwa Pay, dan struk selalu bisa diunduh.
+            Sebagai tamu, semuanya tetap bisa dibeli — hanya tidak tersimpan di akun dan tidak bisa
+            dipantau setelah tautannya ditutup.
           </p>
         </section>
 
