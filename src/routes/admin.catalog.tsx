@@ -1,4 +1,4 @@
-import { SectionHeader } from "@/components/admin-esim-ui";
+import { PeriodTabs, SectionHeader } from "@/components/admin-esim-ui";
 import { MoneyInput } from "@/components/money-input";
 import {
   AlertTriangle,
@@ -34,6 +34,7 @@ import { FixedLayer } from "@/components/motion-primitives";
 import { useTypingPlaceholder } from "@/hooks/use-typing-placeholder";
 import { formatAdminDateTime } from "@/lib/admin-display";
 import { BYTES_PER_GB, BYTES_PER_MB, isUnlimitedVolume } from "@/lib/data-allowance";
+import { ADMIN_ORDER_PERIOD_TABS, ADMIN_ORDER_RANGES } from "@/lib/admin-orders-query";
 import { readAdminCatalogPage } from "@/lib/admin-catalog.fn";
 import {
   setAllCatalogPackagesSubscribable,
@@ -58,9 +59,18 @@ const searchSchema = z.object({
   page: z.number().int().min(1).max(10_000).default(1),
   pageSize: z.union([z.literal(50), z.literal(100), z.literal(200)]).default(50),
   sortKey: z
-    .enum(["name", "providerCost", "sellingPrice", "marginPercent", "durationDays", "volumeBytes"])
+    .enum([
+      "name",
+      "providerCost",
+      "sellingPrice",
+      "marginPercent",
+      "durationDays",
+      "volumeBytes",
+      "sold",
+    ])
     .default("providerCost"),
   sortDir: z.enum(["asc", "desc"]).default("asc"),
+  period: z.enum(ADMIN_ORDER_RANGES).default("ALL"),
 });
 
 export const Route = createFileRoute("/admin/catalog")({
@@ -77,6 +87,7 @@ export const Route = createFileRoute("/admin/catalog")({
           filter: { q: deps.q, status: deps.status },
           sortKey: deps.sortKey,
           sortDir: deps.sortDir,
+          period: deps.period,
         },
       }),
       readAdminFirstyOps(),
@@ -623,6 +634,13 @@ function AdminCatalogPage() {
           title="Katalog paket"
           meta={`${slice.filteredCount} dari ${slice.totalCount} paket`}
         />
+        <div className="mb-2">
+          <PeriodTabs
+            tabs={ADMIN_ORDER_PERIOD_TABS}
+            value={search.period}
+            onChange={(period) => navigate({ period, page: 1 })}
+          />
+        </div>
         {/* One table at every width: on a phone it scrolls sideways, only this body scrolls */}
         <AdminSurface className="overflow-hidden p-0">
           <div
@@ -702,6 +720,19 @@ function AdminCatalogPage() {
                           search.sortKey === "marginPercent" && search.sortDir === "asc"
                             ? "desc"
                             : "asc",
+                      })
+                    }
+                  />
+                  <SortHeader
+                    label="Terjual"
+                    align="right"
+                    active={search.sortKey === "sold"}
+                    dir={search.sortDir}
+                    onClick={() =>
+                      navigate({
+                        sortKey: "sold",
+                        sortDir:
+                          search.sortKey === "sold" && search.sortDir === "desc" ? "asc" : "desc",
                       })
                     }
                   />
@@ -835,6 +866,12 @@ function AdminCatalogPage() {
                       <p>{idr(row.marginIdr)}</p>
                       <p className="text-[11px]">{percent(row.marginPercent)}</p>
                     </td>
+                    <td
+                      className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums"
+                      title={row.sold ? `Omzet ${idr(row.revenueIdr)}` : undefined}
+                    >
+                      {row.sold ? row.sold.toLocaleString("id-ID") : "—"}
+                    </td>
                     <td className="px-2 py-1.5 text-center">
                       <button
                         type="button"
@@ -886,7 +923,7 @@ function AdminCatalogPage() {
                 {slice.rows.length === 0 && (
                   <tr>
                     <td
-                      colSpan={10}
+                      colSpan={11}
                       className="px-3 py-8 text-center text-[13px] text-muted-foreground"
                     >
                       Tidak ada paket pada filter ini.

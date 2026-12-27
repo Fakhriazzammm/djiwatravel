@@ -192,7 +192,7 @@ const PERIOD_BOUNDS: Record<
   "7D": { start: sql`now() - interval '7 days'`, end: null },
   "30D": { start: sql`now() - interval '30 days'`, end: null },
 };
-const periodFilter = (range: string, column = sql`o.created_at`) => {
+export const periodFilter = (range: string, column = sql`o.created_at`) => {
   const b = PERIOD_BOUNDS[range];
   if (!b) return sql``;
   return b.end

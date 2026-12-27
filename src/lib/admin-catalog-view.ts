@@ -49,12 +49,21 @@ export type AdminCatalogRow = {
   visible: boolean;
   /** true when Admin opened the package for the "Langganan" purchase option. */
   subscribable: boolean;
+  /** Paid units and revenue in the selected period (0 when none). */
+  sold: number;
+  revenueIdr: number;
 };
 
 export type AdminCatalogStatusFilter = "all" | "unaffordable" | "affordable";
 export type AdminCatalogFilter = { q: string; status: AdminCatalogStatusFilter };
 export type AdminCatalogSortKey =
-  "name" | "providerCost" | "sellingPrice" | "marginPercent" | "durationDays" | "volumeBytes";
+  | "name"
+  | "providerCost"
+  | "sellingPrice"
+  | "marginPercent"
+  | "durationDays"
+  | "volumeBytes"
+  | "sold";
 export type AdminCatalogSortDir = "asc" | "desc";
 
 export type BuildRowsOptions = {
@@ -63,6 +72,7 @@ export type BuildRowsOptions = {
   balanceUnits: number | null;
   hiddenCodes?: ReadonlySet<string>;
   subscribableCodes?: ReadonlySet<string>;
+  sales?: ReadonlyMap<string, { sold: number; revenueIdr: number }>;
   buffer?: number;
   /** FX rate used for display; never hardcoded here so admin and checkout agree. */
   usdToIdr?: number;
@@ -106,6 +116,8 @@ export function buildAdminCatalogRows(
           : options.balanceUnits >= requiredUnits(pkg.providerPriceUnits, buffer),
       visible: !(options.hiddenCodes?.has(pkg.packageCode) ?? false),
       subscribable: options.subscribableCodes?.has(pkg.packageCode) ?? false,
+      sold: options.sales?.get(pkg.packageCode)?.sold ?? 0,
+      revenueIdr: options.sales?.get(pkg.packageCode)?.revenueIdr ?? 0,
     } satisfies AdminCatalogRow;
   });
 }
@@ -140,6 +152,7 @@ const SORT_FIELDS: Record<AdminCatalogSortKey, keyof AdminCatalogRow> = {
   marginPercent: "marginPercent",
   durationDays: "durationDays",
   volumeBytes: "volumeBytes",
+  sold: "sold",
 };
 
 export function sortAdminCatalogRows(

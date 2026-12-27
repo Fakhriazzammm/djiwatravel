@@ -15,6 +15,10 @@ import {
   type AdminCatalogSortDir,
   type AdminCatalogSortKey,
 } from "@/lib/admin-catalog-view";
+import { sql } from "drizzle-orm";
+import { db } from "@/db/client.server";
+import { ADMIN_ORDER_RANGES } from "@/lib/admin-orders-query";
+import { periodFilter } from "@/lib/admin-read-model.server";
 import { MAX_BATCH_PACKAGES } from "@/lib/price-rules";
 import { getActivePriceRules } from "@/lib/price-rules.server";
 import { RESELLER_CONFIG } from "@/lib/reseller-config";
@@ -96,9 +100,18 @@ const readSchema = z.object({
   pageSize: z.union([z.literal(50), z.literal(100), z.literal(200)]).default(50),
   filter: filterSchema.default({ q: "", status: "all" }),
   sortKey: z
-    .enum(["name", "providerCost", "sellingPrice", "marginPercent", "durationDays", "volumeBytes"])
+    .enum([
+      "name",
+      "providerCost",
+      "sellingPrice",
+      "marginPercent",
+      "durationDays",
+      "volumeBytes",
+      "sold",
+    ])
     .default("providerCost"),
   sortDir: z.enum(["asc", "desc"]).default("asc"),
+  period: z.enum(ADMIN_ORDER_RANGES).default("ALL"),
 });
 
 export type AdminCatalogReadInput = {
@@ -107,6 +120,7 @@ export type AdminCatalogReadInput = {
   filter?: { q?: string; status?: "all" | "unaffordable" | "affordable" };
   sortKey?: AdminCatalogSortKey;
   sortDir?: AdminCatalogSortDir;
+  period?: (typeof ADMIN_ORDER_RANGES)[number];
 };
 
 export const readAdminCatalogPageInput = (data: unknown) => readSchema.parse(data ?? {});
@@ -126,7 +140,22 @@ export const readAdminCatalogPageHandler = async ({
   await resolveCoveredShortageAlerts(snapshot.balanceUnits).catch(() => undefined);
   const shortageAlerts = await listOpenShortageAlerts().catch(() => []);
 
+  const salesResult = await db.execute(sql`
+    select i.provider_package_code as code,
+           coalesce(sum(i.quantity), 0)::int as sold,
+           coalesce(sum(i.line_total), 0)::float8 as revenue
+      from customer_order_items i
+      join customer_orders o on o.id = i.order_id
+     where o.paid_at is not null and o.currency_code = 'IDR'
+       ${periodFilter(data.period, sql`o.paid_at`)}
+     group by 1`);
+  const sales = new Map<string, { sold: number; revenueIdr: number }>();
+  for (const r of salesResult.rows as Array<{ code: string; sold: number; revenue: number }>) {
+    sales.set(r.code, { sold: Number(r.sold), revenueIdr: Number(r.revenue) });
+  }
+
   const rows = buildAdminCatalogRows(catalog.packages, {
+    sales,
     rules,
     balanceUnits: snapshot.balanceUnits,
     hiddenCodes,
