@@ -5,6 +5,17 @@ import type { ViewPackage } from "./package-view";
 export type RowTag = "best_seller" | "best_deal" | "cheapest" | "biggest";
 
 /**
+ * Labels and colours for the badges, shared by every surface that shows them (the destination list
+ * and the package sheet) so the two can never drift into different names.
+ */
+export const TAG_BADGE: Record<RowTag, { label: string; className: string }> = {
+  best_seller: { label: "🔥 Terlaris", className: "bg-brand-red text-white" },
+  best_deal: { label: "⭐ Favorit", className: "bg-emerald-100 text-emerald-700" },
+  cheapest: { label: "💸 Harga termurah", className: "bg-sky-100 text-sky-700" },
+  biggest: { label: "🚀 Kuota terbesar", className: "bg-violet-100 text-violet-700" },
+};
+
+/**
  * The two badges the shop picks on purpose ("Terlaris" and "Favorit"), expressed as data sizes
  * instead of package codes so the pick follows the catalogue: every destination that sells a 10 GB
  * package highlights that one, and its 20 GB package carries the second badge.

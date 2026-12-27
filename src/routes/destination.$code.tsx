@@ -1,4 +1,4 @@
-import { rowTags, type RowTag } from "@/lib/package-tags";
+import { TAG_BADGE, rowTags, type RowTag } from "@/lib/package-tags";
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
 import { ChevronDown, ChevronLeft } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -282,15 +282,6 @@ function StockPill({ pkg }: { pkg: ViewPackage }) {
 }
 
 type PackageTag = RowTag | undefined;
-
-// Terlaris & Favorit are the shop's two curated picks (10 GB / 20 GB, see CURATED_TAGS); the other
-// two are measured from the rows themselves.
-const TAG_BADGE: Record<RowTag, { label: string; className: string }> = {
-  best_seller: { label: "🔥 Terlaris", className: "bg-brand-red text-white" },
-  best_deal: { label: "⭐ Favorit", className: "bg-emerald-100 text-emerald-700" },
-  cheapest: { label: "💸 Harga termurah", className: "bg-sky-100 text-sky-700" },
-  biggest: { label: "🚀 Kuota terbesar", className: "bg-violet-100 text-violet-700" },
-};
 
 function perGbLabel(pkg: ViewPackage): string {
   if (pkg.unlimited || pkg.volumeBytes <= 0) return "";

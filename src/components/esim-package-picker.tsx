@@ -9,6 +9,7 @@ import { springSnappy } from "@/lib/motion";
 import { QuotaKindGroup } from "@/components/quota-kind-group";
 import { QUOTA_KINDS, groupByQuotaKind, isDailyQuota, quotaBehavior } from "@/lib/destination-days";
 import { DAILY_PLAN_FUNDED_DAYS, dailyPlanShortLabel } from "@/lib/daily-plan-cap";
+import { TAG_BADGE, rowTags } from "@/lib/package-tags";
 
 const rupiah = (value: number) => `Rp${value.toLocaleString("id-ID")}`;
 
@@ -43,6 +44,10 @@ export function EsimPackagePicker({
 
   if (!bucket) return null;
   const best = bestValuePackage(bucket.packages)?.packageCode;
+  // Same badges as the destination list (Terlaris = 10 GB, Favorit = 20 GB): the sheet is where the
+  // customer actually chooses, so the picks have to be visible here too, not only on the page behind
+  // the "Lihat semua paket" link.
+  const tags = rowTags(packages, undefined);
   // One shared validity (365 days) is a bonus to market, not a trip length to choose.
   const uniformDays =
     packages.length > 0 && packages.every((pkg) => pkg.durationDays === packages[0]!.durationDays)
@@ -110,6 +115,7 @@ export function EsimPackagePicker({
             >
               {group.packages.map((pkg) => {
                 const checked = pkg.packageCode === selected;
+                const tag = tags.get(pkg.packageCode);
                 return (
                   <button
                     key={pkg.packageCode}
@@ -125,11 +131,17 @@ export function EsimPackagePicker({
                     <span className="min-w-0 flex-1">
                       <span className="block text-[16px] font-bold">
                         {packageDataLabel(pkg)}
-                        {pkg.packageCode === best && (
+                        {tag ? (
+                          <span
+                            className={`ml-2 whitespace-nowrap rounded-md px-1.5 py-0.5 align-[2px] text-[10px] font-bold ${TAG_BADGE[tag].className}`}
+                          >
+                            {TAG_BADGE[tag].label}
+                          </span>
+                        ) : pkg.packageCode === best ? (
                           <span className="ml-2 rounded-md bg-brand-red-soft px-1.5 py-0.5 align-[2px] text-[10px] font-bold text-brand-red">
                             Hemat
                           </span>
-                        )}
+                        ) : null}
                       </span>
                       <span className="block text-[12px] text-muted-foreground">
                         {isDailyQuota(pkg)
