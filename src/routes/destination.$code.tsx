@@ -16,6 +16,9 @@ import {
   clampDays,
   initialDays,
   isDailyQuota,
+  QUOTA_KINDS,
+  groupByQuotaKind,
+  quotaKindOf,
   matchPackagesForDays,
   pricePerChosenDay,
   sliderMarks,
@@ -397,7 +400,7 @@ function PlanRow({
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13.5px] font-semibold leading-snug">
             <span>
-              {showCoverage ? packageCoverageLabel(pkg) : isDailyQuota(pkg) ? "Harian" : "Total"}
+              {showCoverage ? packageCoverageLabel(pkg) : QUOTA_KINDS[quotaKindOf(pkg)].short}
             </span>
             <StockPill pkg={pkg} />
             {tag && (
@@ -410,7 +413,6 @@ function PlanRow({
           </span>
           <span className="mt-0.5 block truncate text-[11.5px] text-muted-foreground">
             {bonusDays ? `🎁 Bonus aktif ${bonusDays} hari` : `${pkg.durationDays} hari`}
-            {isDailyQuota(pkg) ? " · tiap hari" : ""}
             {note ? ` · ${note}` : ""}
           </span>
         </span>
@@ -896,13 +898,25 @@ function Destination() {
               <h3 className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 {daySlider ? `Cocok untuk ${days} hari` : "Pilih paket"}
               </h3>
-              <ul
-                role="radiogroup"
-                aria-label="Paket eSIM"
-                className="divide-y divide-border/70 overflow-hidden rounded-2xl bg-surface"
-              >
-                {match.fit.map((pkg, index) => row(pkg, index, isRegionalDestination))}
-              </ul>
+              {groupByQuotaKind(match.fit).map((group) => (
+                <div key={group.kind} className="mb-3 last:mb-0">
+                  <div className="mb-1.5 px-1">
+                    <p className="text-[13px] font-bold">{QUOTA_KINDS[group.kind].label}</p>
+                    <p className="text-[11.5px] leading-snug text-muted-foreground">
+                      {QUOTA_KINDS[group.kind].hint}
+                    </p>
+                  </div>
+                  <ul
+                    role="radiogroup"
+                    aria-label={QUOTA_KINDS[group.kind].label}
+                    className="divide-y divide-border/70 overflow-hidden rounded-2xl bg-surface"
+                  >
+                    {group.packages.map((pkg) =>
+                      row(pkg, match.fit.indexOf(pkg), isRegionalDestination),
+                    )}
+                  </ul>
+                </div>
+              ))}
             </section>
           )}
           {nothing && (
@@ -1019,9 +1033,7 @@ function Destination() {
                   {shortData(selected)}
                   {packageIsUnlimited(selected)
                     ? ""
-                    : isDailyQuota(selected)
-                      ? " · harian"
-                      : " · total"}{" "}
+                    : ` · ${QUOTA_KINDS[quotaKindOf(selected)].short.toLowerCase()}`}{" "}
                   · {selected.durationDays} hari
                 </span>
               </p>

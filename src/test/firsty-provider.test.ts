@@ -624,7 +624,7 @@ describe("Firsty plan pricing", () => {
         cost!.activeFeeEur * cost!.activeFeeMonths,
       6,
     );
-    expect(firstyPlanToProviderPackage(renewing, PRICES)?.name).toMatch(/harian/);
+    expect(firstyPlanToProviderPackage(renewing, PRICES)?.name).toMatch(/per hari/);
   });
 
   it("maps a plan into the app's catalogue shape", () => {

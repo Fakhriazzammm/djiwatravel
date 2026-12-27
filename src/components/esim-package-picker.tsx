@@ -6,7 +6,7 @@ import { packageDataLabel } from "@/lib/package-copy";
 import { bestValuePackage, defaultPackage, durationBuckets } from "@/lib/package-picker";
 import type { ViewPackage } from "@/lib/package-view";
 import { springSnappy } from "@/lib/motion";
-import { isDailyQuota } from "@/lib/destination-days";
+import { QUOTA_KINDS, groupByQuotaKind } from "@/lib/destination-days";
 
 const rupiah = (value: number) => `Rp${value.toLocaleString("id-ID")}`;
 
@@ -88,50 +88,62 @@ export function EsimPackagePicker({
           </div>
         )}
 
-        <div role="radiogroup" aria-label="Paket eSIM" className="mt-3 space-y-2">
-          {bucket.packages.map((pkg) => {
-            const checked = pkg.packageCode === selected;
-            return (
-              <button
-                key={pkg.packageCode}
-                type="button"
-                role="radio"
-                aria-checked={checked}
-                disabled={!pkg.sellable && !pkg.preorderAvailable}
-                onClick={() => setSelected(pkg.packageCode)}
-                className={`tap flex min-h-12 w-full items-center gap-3 rounded-2xl border-2 px-4 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${
-                  checked ? "border-brand-red bg-surface" : "border-transparent bg-secondary"
-                }`}
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[16px] font-bold">
-                    {packageDataLabel(pkg)}
-                    {pkg.packageCode === best && (
-                      <span className="ml-2 rounded-md bg-brand-red-soft px-1.5 py-0.5 align-[2px] text-[10px] font-bold text-brand-red">
-                        Hemat
+        {groupByQuotaKind(bucket.packages).map((group) => (
+          <div key={group.kind} className="mt-3">
+            <p className="px-1 text-[13px] font-bold">{QUOTA_KINDS[group.kind].label}</p>
+            <p className="px-1 text-[11.5px] leading-snug text-muted-foreground">
+              {QUOTA_KINDS[group.kind].hint}
+            </p>
+            <div
+              role="radiogroup"
+              aria-label={QUOTA_KINDS[group.kind].label}
+              className="mt-2 space-y-2"
+            >
+              {group.packages.map((pkg) => {
+                const checked = pkg.packageCode === selected;
+                return (
+                  <button
+                    key={pkg.packageCode}
+                    type="button"
+                    role="radio"
+                    aria-checked={checked}
+                    disabled={!pkg.sellable && !pkg.preorderAvailable}
+                    onClick={() => setSelected(pkg.packageCode)}
+                    className={`tap flex min-h-12 w-full items-center gap-3 rounded-2xl border-2 px-4 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${
+                      checked ? "border-brand-red bg-surface" : "border-transparent bg-secondary"
+                    }`}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[16px] font-bold">
+                        {packageDataLabel(pkg)}
+                        {pkg.packageCode === best && (
+                          <span className="ml-2 rounded-md bg-brand-red-soft px-1.5 py-0.5 align-[2px] text-[10px] font-bold text-brand-red">
+                            Hemat
+                          </span>
+                        )}
                       </span>
-                    )}
-                  </span>
-                  <span className="block text-[12px] text-muted-foreground">
-                    {uniformDays !== null
-                      ? isDailyQuota(pkg)
-                        ? "Kuota harian"
-                        : "Kuota total"
-                      : validityLabel(pkg.durationDays) + (isDailyQuota(pkg) ? " · tiap hari" : "")}
-                    {!pkg.sellable
-                      ? pkg.preorderAvailable
-                        ? " · Pre-order"
-                        : stockPending
-                          ? " · Memeriksa stok"
-                          : " · Habis"
-                      : ""}
-                  </span>
-                </span>
-                <span className="text-[15px] font-bold tabular-nums">{rupiah(pkg.priceIdr)}</span>
-              </button>
-            );
-          })}
-        </div>
+                      <span className="block text-[12px] text-muted-foreground">
+                        {uniformDays !== null
+                          ? `Aktif ${uniformDays} hari`
+                          : validityLabel(pkg.durationDays)}
+                        {!pkg.sellable
+                          ? pkg.preorderAvailable
+                            ? " · Pre-order"
+                            : stockPending
+                              ? " · Memeriksa stok"
+                              : " · Habis"
+                          : ""}
+                      </span>
+                    </span>
+                    <span className="text-[15px] font-bold tabular-nums">
+                      {rupiah(pkg.priceIdr)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </div>
 
       <div className="shrink-0 bg-background pt-3">

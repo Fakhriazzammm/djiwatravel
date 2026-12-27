@@ -14,7 +14,7 @@ export type QuotaFilter = "all" | "total" | "daily";
 
 /** "Harian" = a per-day allowance (name carries /Day) rather than one total quota. */
 export function isDailyQuota(pkg: Pick<ViewPackage, "name">): boolean {
-  return /\/\s*day|per\s*day|harian|daily/i.test(pkg.name);
+  return /\/\s*day|per\s*day|per\s*hari|harian|daily/i.test(pkg.name);
 }
 
 export function matchesQuota(pkg: Pick<ViewPackage, "name">, quota: QuotaFilter): boolean {
@@ -72,4 +72,32 @@ export function pricePerChosenDay(pkg: Pick<ViewPackage, "priceIdr">, days: numb
 /** Starting point: the Terlaris package's validity when known, otherwise a week; always in range. */
 export function initialDays(sellerDays: number | undefined, max: number): number {
   return clampDays(sellerDays ?? 7, max);
+}
+
+/** The two ways a data allowance works, named for the customer (never "total" / "harian"). */
+export const QUOTA_KINDS = {
+  once: {
+    label: "Kuota sekali habis",
+    short: "Sekali habis",
+    hint: "Satu kuota untuk seluruh masa pakai. Kalau habis, internet berhenti sampai kamu beli paket lagi.",
+  },
+  renewing: {
+    label: "Kuota isi ulang tiap hari",
+    short: "Isi ulang tiap hari",
+    hint: "Kuota kembali penuh setiap hari. Habis hari ini, besok bisa dipakai lagi tanpa beli ulang.",
+  },
+} as const;
+
+export type QuotaKind = keyof typeof QUOTA_KINDS;
+
+export const quotaKindOf = (pkg: Pick<ViewPackage, "name">): QuotaKind =>
+  isDailyQuota(pkg) ? "renewing" : "once";
+
+/** Splits packages into one group per quota kind (empty groups dropped), keeping their order. */
+export function groupByQuotaKind<T extends Pick<ViewPackage, "name">>(
+  packages: readonly T[],
+): Array<{ kind: QuotaKind; packages: T[] }> {
+  return (["once", "renewing"] as const)
+    .map((kind) => ({ kind, packages: packages.filter((pkg) => quotaKindOf(pkg) === kind) }))
+    .filter((group) => group.packages.length > 0);
 }

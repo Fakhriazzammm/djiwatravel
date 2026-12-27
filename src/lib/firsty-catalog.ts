@@ -172,7 +172,7 @@ export function firstyPlanDisplayName(plan: FirstyPlan, fallback: string): strin
       : gb.toFixed(1).replace(/\.0$/, "");
   if (plan.recurring !== true) return `${region} ${quota} GB`;
   // Renewing plan: the quota comes back every day; a throttle keeps it slowly usable after that.
-  return `${region} ${quota} GB harian${plan.allowance?.throttle ? " · lanjut lambat" : ""}`;
+  return `${region} ${quota} GB per hari${plan.allowance?.throttle ? " · lanjut lambat" : ""}`;
 }
 
 export function firstyPlanToProviderPackage(
