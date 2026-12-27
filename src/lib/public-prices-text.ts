@@ -1,7 +1,7 @@
 import { buildJapanServicesText, type JapanParcelRate } from "./japan-services-seo";
 import { formatFlightPrice } from "./flights";
 import { packageCoverageLabel, packageDataLabel, packageDestinationLabel } from "./package-copy";
-import type { ViewPackage } from "./package-view";
+import { isDailyPlanName, type ViewPackage } from "./package-view";
 import { FLIGHT_PRICE_NOTE, flightRouteUrl, type PublicFlightFares } from "./public-flight-fares";
 import { SEO_BASE_URL } from "./seo";
 
@@ -32,7 +32,7 @@ export function buildPublicPricesText(
           `Katalog dibaca dari pembaruan ${new Date(esim.syncedAt).toISOString()}.`,
           ...esim.packages.map(
             (plan) =>
-              `- eSIM ${packageDestinationLabel(plan) ?? plan.name} (cakupan ${packageCoverageLabel(plan)}), ${packageDataLabel(plan)}, ${plan.durationDays} hari${plan.durationDays >= 180 ? " (bonus masa aktif)" : ""}: ${formatFlightPrice(plan.priceIdr)} IDR — ${SEO_BASE_URL}/plan/${encodeURIComponent(plan.packageCode)}`,
+              `- eSIM ${packageDestinationLabel(plan) ?? plan.name} (cakupan ${packageCoverageLabel(plan)}), ${packageDataLabel(plan)}, ${plan.durationDays} hari${isDailyPlanName(plan.name) ? " (kuota harian diisi ulang tiap hari; tanggal berakhir = batas kedaluwarsa, bukan jatah harian selama itu)" : plan.durationDays >= 180 ? " (bonus masa aktif)" : ""}: ${formatFlightPrice(plan.priceIdr)} IDR — ${SEO_BASE_URL}/plan/${encodeURIComponent(plan.packageCode)}`,
           ),
         ]
       : ["Harga paket belum tersedia."]),

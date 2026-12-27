@@ -28,9 +28,18 @@ export const Route = createFileRoute("/plan/$id")({
     const id = encodeURIComponent(plan.packageCode);
     const url = `${SEO_BASE_URL}/plan/${id}`;
     const planName = packageDestinationLabel(plan) ?? plan.name;
-    const title = `eSIM ${planName} ${packageDataLabel(plan)}, ${plan.durationDays >= 180 ? `Aktif ${plan.durationDays} Hari` : `${plan.durationDays} Hari`} | Djiwa Travel`;
+    // A "per day" plan must not be titled "Aktif 365 Hari": that is what search results and share
+    // previews promise, and it reads as a year of daily data.
+    const validityTitle = isDailyPlanName(plan.name)
+      ? `Kuota Harian · Berlaku ${plan.durationDays} Hari`
+      : plan.durationDays >= 180
+        ? `Aktif ${plan.durationDays} Hari`
+        : `${plan.durationDays} Hari`;
+    const title = `eSIM ${planName} ${packageDataLabel(plan)}, ${validityTitle} | Djiwa Travel`;
     const coverage = packageCoverageLabel(plan);
-    const description = `eSIM ${planName}: ${packageDataLabel(plan)} selama ${plan.durationDays} hari${plan.durationDays >= 180 ? " (bonus masa aktif panjang, kuota tidak cepat hangus)" : ""}${coverage !== planName ? `, cakupan ${coverage}` : ""}.${plan.sellable && priceCurrent ? ` Harga ${rupiah(plan.priceIdr)}.` : ""} Tanpa SIM fisik, pasang lewat checkout Djiwa Travel.`;
+    const description = isDailyPlanName(plan.name)
+      ? `eSIM ${planName}: ${packageDataLabel(plan)} yang kuotanya diisi ulang tiap hari, masa berlaku ${plan.durationDays} hari (batas kedaluwarsa, bukan jatah harian selama itu — paket harian dirancang untuk perjalanan sampai ±7 hari)${coverage !== planName ? `, cakupan ${coverage}` : ""}.${plan.sellable && priceCurrent ? ` Harga ${rupiah(plan.priceIdr)}.` : ""} Tanpa SIM fisik, pasang lewat checkout Djiwa Travel.`
+      : `eSIM ${planName}: ${packageDataLabel(plan)} selama ${plan.durationDays} hari${plan.durationDays >= 180 ? " (bonus masa aktif panjang, kuota tidak cepat hangus)" : ""}${coverage !== planName ? `, cakupan ${coverage}` : ""}.${plan.sellable && priceCurrent ? ` Harga ${rupiah(plan.priceIdr)}.` : ""} Tanpa SIM fisik, pasang lewat checkout Djiwa Travel.`;
     return {
       meta: [
         { title },
