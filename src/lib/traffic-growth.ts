@@ -76,21 +76,21 @@ export function trafficAlerts(i: AlertInput): TrafficAlert[] {
       key: "views-drop",
       text: `Pembaca turun ${Math.round((1 - i.views24h / i.viewsPrev24h) * 100)}% dibanding 24 jam sebelumnya (${i.views24h} vs ${i.viewsPrev24h} tampilan)`,
       danger: true,
-      href: "/admin/today?range=24j&view=detail",
+      href: "/admin/today?range=24j",
     });
   if (i.unknownBots24h >= 300 && i.unknownBots24h > Math.max(i.unknownBotsPrev24h, 1) * 3)
     out.push({
       key: "bot-spike",
       text: `Lonjakan permintaan otomatis tanpa identitas: ${i.unknownBots24h} dalam 24 jam (sebelumnya ${i.unknownBotsPrev24h})`,
       danger: false,
-      href: "/admin/today?range=24j&view=detail",
+      href: "/admin/today?range=24j",
     });
   if (i.orders24h >= 3 && i.trackedOrders24h < i.orders24h * 0.8)
     out.push({
       key: "tracking-low",
       text: `Hanya ${i.trackedOrders24h} dari ${i.orders24h} pesanan 24 jam terakhir yang terlacak asalnya`,
       danger: false,
-      href: "/admin/today?range=24j&view=detail",
+      href: "/admin/today?range=24j",
     });
   if (i.checkoutStarts24h >= 3 && i.orders24h === 0)
     out.push({

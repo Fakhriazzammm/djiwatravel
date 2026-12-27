@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 import { z } from "zod";
 import { AdminShell } from "@/components/admin-shell";
@@ -27,7 +27,6 @@ export const Route = createFileRoute("/admin/today")({
     range: z.enum(RANGE_KEYS).catch("24j").default("24j"),
     from: z.string().optional().catch(undefined),
     to: z.string().optional().catch(undefined),
-    view: z.enum(["ringkas", "detail"]).catch("ringkas").default("ringkas"),
   }),
   loaderDeps: ({ search }) => ({
     range: search.range,
@@ -62,9 +61,8 @@ const DOT = { good: "bg-success", warn: "bg-[#e5a000]", danger: "bg-destructive"
 
 function AdminToday() {
   const { today: data, provider, census, insightAlerts } = Route.useLoaderData();
-  const { range, from, to, view } = Route.useSearch();
+  const { range, from, to } = Route.useSearch();
   const router = useRouter();
-  const navigate = useNavigate({ from: "/admin/today" });
   const { kpis } = data;
   const delta =
     kpis.revenueYesterday > 0
@@ -95,9 +93,14 @@ function AdminToday() {
       detail: "pembaca 5 menit terakhir",
     },
     {
-      label: `Pengunjung · ${census?.window.label ?? ""}`,
-      value: String(sales?.visitors ?? 0),
-      detail: `${sales?.orders ?? 0} order · ${sales?.conversionPct ?? 0}% bayar`,
+      label: `Pendapatan · ${census?.window.label ?? ""}`,
+      value: idr(sales?.revenue ?? 0),
+      detail: `${sales?.orders ?? 0} order · ${sales?.aov ? idr(sales.aov) : "Rp 0"}/order`,
+    },
+    {
+      label: "Konversi ke bayar",
+      value: sales?.conversionPct == null ? "—" : `${sales.conversionPct}%`,
+      detail: `${sales?.visitors ?? 0} pengunjung`,
     },
     {
       label: "Integrasi",
@@ -128,22 +131,21 @@ function AdminToday() {
       href: "/admin/analytics",
       danger: critical > 0,
     });
+  for (const a of census?.growth?.alerts ?? [])
+    alerts.push({ key: `g-${a.text}`, text: a.text, href: a.href, danger: a.danger });
+  for (const a of census?.sales.actions ?? [])
+    if (a.value > 0)
+      alerts.push({
+        key: `a-${a.label}`,
+        text: `${a.label}: ${a.value}`,
+        href: a.href,
+        danger: true,
+      });
   const providerLabel =
     provider.state === "ok" && provider.usd !== null
       ? `${provider.providerLabel} US$${provider.usd.toFixed(2)}`
       : "tidak terbaca";
   const rangeValue = { range, from, to };
-
-  const tab = (v: "ringkas" | "detail", label: string) => (
-    <button
-      type="button"
-      onClick={() => void navigate({ search: (prev) => ({ ...prev, view: v }) })}
-      aria-pressed={view === v}
-      className={`h-7 px-3 font-mono text-[10.5px] font-semibold uppercase tracking-wider ${view === v ? "bg-foreground text-background" : "text-muted-foreground hover:bg-secondary"}`}
-    >
-      {label}
-    </button>
-  );
 
   return (
     <AdminShell
@@ -151,13 +153,7 @@ function AdminToday() {
       subtitle="Antrean tindakan, kesehatan layanan, dan lalu lintas dalam satu layar."
     >
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <div className="inline-flex border border-border bg-surface">
-          {tab("ringkas", "Ringkas")}
-          {tab("detail", "Detail lalu lintas")}
-        </div>
-        {view === "ringkas" && (
-          <AdminRangePicker to="/admin/today" search={{ view }} value={rangeValue} />
-        )}
+        <AdminRangePicker to="/admin/today" search={{}} value={rangeValue} />
         <p className="ml-auto flex items-center gap-1.5 font-mono text-[10.5px] text-muted-foreground">
           saldo {providerLabel}
           {alerts.map((a) => (
@@ -180,132 +176,119 @@ function AdminToday() {
         </button>
       </div>
 
-      {view === "detail" ? (
-        <TrafficPanel
-          data={census}
-          range={rangeValue}
-          alerts={alerts}
-          providerLabel={providerLabel}
-          basePath="/admin/today"
-          baseSearch={{ view }}
+      <div className="space-y-2">
+        <EsimKpis
+          items={stats.map((s) => ({
+            label: s.label,
+            value: s.value,
+            detail: s.detail,
+            ...(s.danger ? { tone: "danger" as const } : {}),
+          }))}
         />
-      ) : (
-        <>
-          <EsimKpis
-            items={stats.map((s) => ({
-              label: s.label,
-              value: s.value,
-              detail: s.detail,
-              ...(s.danger ? { tone: "danger" as const } : {}),
-            }))}
-          />
 
-          <div className="mt-2 grid grid-cols-2 gap-px border border-border bg-border md:grid-cols-3 xl:grid-cols-5">
-            {data.services.map((v) => (
-              <Link
-                key={v.key}
-                to={v.href as never}
-                hash={v.hash ?? ""}
-                className="flex items-center gap-2 bg-surface px-2.5 py-1.5 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red"
-              >
-                <span
-                  aria-hidden="true"
-                  className={`size-2 shrink-0 rounded-full ${DOT[v.tone]}`}
-                />
-                <span className="min-w-0 flex-1">
-                  <b className={`block truncate ${MONO_LABEL}`}>{v.name}</b>
-                  <span className="block truncate text-[12px] tabular-nums">
-                    <b className="font-medium">{v.value}</b>{" "}
-                    <span className="text-muted-foreground">· {v.detail}</span>
-                  </span>
+        <div className="mt-2 grid grid-cols-2 gap-px border border-border bg-border md:grid-cols-3 xl:grid-cols-5">
+          {data.services.map((v) => (
+            <Link
+              key={v.key}
+              to={v.href as never}
+              hash={v.hash ?? ""}
+              className="flex items-center gap-2 bg-surface px-2.5 py-1.5 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red"
+            >
+              <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${DOT[v.tone]}`} />
+              <span className="min-w-0 flex-1">
+                <b className={`block truncate ${MONO_LABEL}`}>{v.name}</b>
+                <span className="block truncate text-[12px] tabular-nums">
+                  <b className="font-medium">{v.value}</b>{" "}
+                  <span className="text-muted-foreground">· {v.detail}</span>
                 </span>
-              </Link>
-            ))}
-          </div>
+              </span>
+            </Link>
+          ))}
+        </div>
 
-          <div className="mt-2 grid gap-2 lg:grid-cols-3 lg:[&>*]:max-h-[calc(100vh-330px)] lg:[&>*]:min-h-[220px] lg:[&>*]:overflow-auto">
-            <Block>
-              <div className="sticky top-0 flex items-center bg-surface px-3 py-2">
-                <h2 className={`flex-1 ${MONO_LABEL}`}>Perlu tindakan sekarang</h2>
-                <span className="text-[10.5px] text-muted-foreground">paling mendesak dulu</span>
-              </div>
-              {data.tasks.length === 0 ? (
-                <p className="border-t border-border/60 px-3 py-6 text-center text-xs text-muted-foreground">
-                  Tidak ada yang perlu ditangani. Semua layanan normal.
-                </p>
-              ) : (
-                data.tasks.map((t) => (
-                  <div
-                    key={`${t.tag}-${t.title}`}
-                    className="flex items-center gap-2 border-t border-border/60 px-3 py-1.5"
+        <div className="mt-2 grid gap-2 lg:grid-cols-3 lg:[&>*]:max-h-[calc(100vh-330px)] lg:[&>*]:min-h-[220px] lg:[&>*]:overflow-auto">
+          <Block>
+            <div className="sticky top-0 flex items-center bg-surface px-3 py-2">
+              <h2 className={`flex-1 ${MONO_LABEL}`}>Perlu tindakan sekarang</h2>
+              <span className="text-[10.5px] text-muted-foreground">paling mendesak dulu</span>
+            </div>
+            {data.tasks.length === 0 ? (
+              <p className="border-t border-border/60 px-3 py-6 text-center text-xs text-muted-foreground">
+                Tidak ada yang perlu ditangani. Semua layanan normal.
+              </p>
+            ) : (
+              data.tasks.map((t) => (
+                <div
+                  key={`${t.tag}-${t.title}`}
+                  className="flex items-center gap-2 border-t border-border/60 px-3 py-1.5"
+                >
+                  <span
+                    className={`w-14 shrink-0 px-1 py-0.5 text-center font-mono text-[9.5px] font-semibold uppercase ${TASK_TONE[t.tone]}`}
                   >
-                    <span
-                      className={`w-14 shrink-0 px-1 py-0.5 text-center font-mono text-[9.5px] font-semibold uppercase ${TASK_TONE[t.tone]}`}
-                    >
-                      {t.tag}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[12px] font-semibold">{t.title}</p>
-                      <p className="truncate text-[11px] text-muted-foreground">{t.meta}</p>
-                    </div>
-                    <Link
-                      to={t.href as never}
-                      hash={t.hash ?? ""}
-                      className="inline-flex h-6 shrink-0 items-center bg-foreground px-2 text-[11px] font-semibold text-background"
-                    >
-                      {t.action}
-                    </Link>
+                    {t.tag}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[12px] font-semibold">{t.title}</p>
+                    <p className="truncate text-[11px] text-muted-foreground">{t.meta}</p>
                   </div>
-                ))
-              )}
-            </Block>
+                  <Link
+                    to={t.href as never}
+                    hash={t.hash ?? ""}
+                    className="inline-flex h-6 shrink-0 items-center bg-foreground px-2 text-[11px] font-semibold text-background"
+                  >
+                    {t.action}
+                  </Link>
+                </div>
+              ))
+            )}
+          </Block>
 
-            <Block className="p-3">
-              <Cap>Pendapatan · {census?.window.label}</Cap>
-              {census && (
-                <TrafficLine
-                  points={census.series.revenue}
-                  color="#d92b2b"
-                  format={rupiahShort}
-                  height={110}
-                />
-              )}
-              <Cap className="mt-2">Per produk</Cap>
-              <TrafficRows rows={sales?.byProduct ?? []} money empty="Belum ada penjualan." />
-              <Cap className="mt-2">Per asal pengunjung</Cap>
-              <TrafficRows rows={sales?.bySource ?? []} money empty="Belum ada penjualan." />
-            </Block>
-
-            <Block className="p-3">
-              <Cap>Yang sedang dibuka</Cap>
-              <TrafficRows
-                rows={census?.live.paths ?? []}
-                empty="Tidak ada pembaca dalam 5 menit terakhir."
+          <Block className="p-3">
+            <Cap>Pendapatan · {census?.window.label}</Cap>
+            {census && (
+              <TrafficLine
+                points={census.series.revenue}
+                color="#d92b2b"
+                format={rupiahShort}
+                height={110}
               />
-              <Cap className="mt-2">Halaman paling banyak dibaca</Cap>
-              <TrafficRows rows={census?.pages.slice(0, 5) ?? []} empty="Belum ada data." />
-              <div className="mt-2 flex items-center">
-                <Cap className="flex-1">Kesehatan integrasi</Cap>
-                <Link to="/admin/settings" className="text-[11px] font-semibold text-brand-red">
-                  Detail
-                </Link>
-              </div>
-              <ul className="mt-1 grid grid-cols-2 gap-x-3">
-                {data.health.map((h) => (
-                  <li key={h.name} className="flex items-center gap-1.5 py-0.5 text-[11px]">
-                    <span
-                      aria-hidden="true"
-                      className={`size-1.5 shrink-0 rounded-full ${h.ok ? "bg-success" : "bg-destructive"}`}
-                    />
-                    <span className="min-w-0 flex-1 truncate">{h.name}</span>
-                    {!h.ok && <span className="text-destructive">cek</span>}
-                  </li>
-                ))}
-              </ul>
-            </Block>
-          </div>
-        </>
-      )}
+            )}
+            <Cap className="mt-2">Per produk</Cap>
+            <TrafficRows rows={sales?.byProduct ?? []} money empty="Belum ada penjualan." />
+            <Cap className="mt-2">Per asal pengunjung</Cap>
+            <TrafficRows rows={sales?.bySource ?? []} money empty="Belum ada penjualan." />
+          </Block>
+
+          <Block className="p-3">
+            <Cap>Yang sedang dibuka</Cap>
+            <TrafficRows
+              rows={census?.live.paths ?? []}
+              empty="Tidak ada pembaca dalam 5 menit terakhir."
+            />
+            <Cap className="mt-2">Halaman paling banyak dibaca</Cap>
+            <TrafficRows rows={census?.pages.slice(0, 5) ?? []} empty="Belum ada data." />
+            <div className="mt-2 flex items-center">
+              <Cap className="flex-1">Kesehatan integrasi</Cap>
+              <Link to="/admin/settings" className="text-[11px] font-semibold text-brand-red">
+                Detail
+              </Link>
+            </div>
+            <ul className="mt-1 grid grid-cols-2 gap-x-3">
+              {data.health.map((h) => (
+                <li key={h.name} className="flex items-center gap-1.5 py-0.5 text-[11px]">
+                  <span
+                    aria-hidden="true"
+                    className={`size-1.5 shrink-0 rounded-full ${h.ok ? "bg-success" : "bg-destructive"}`}
+                  />
+                  <span className="min-w-0 flex-1 truncate">{h.name}</span>
+                  {!h.ok && <span className="text-destructive">cek</span>}
+                </li>
+              ))}
+            </ul>
+          </Block>
+        </div>
+        <TrafficPanel data={census} range={rangeValue} />
+      </div>
     </AdminShell>
   );
 }

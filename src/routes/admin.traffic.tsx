@@ -7,7 +7,7 @@ import { RANGE_KEYS } from "@/lib/date-range";
 export const Route = createFileRoute("/admin/traffic")({
   beforeLoad: async ({ search }) => {
     await requireAdmin();
-    throw redirect({ to: "/admin/today", search: { ...search, view: "detail" } });
+    throw redirect({ to: "/admin/today", search });
   },
   validateSearch: z.object({
     range: z.enum(RANGE_KEYS).catch("24j").default("24j"),

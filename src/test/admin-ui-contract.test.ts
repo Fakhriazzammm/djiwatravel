@@ -38,7 +38,7 @@ describe("admin UI contracts", () => {
       "data.services",
       "data.tasks",
       "data.health",
-      "data.revenue",
+      "getTrafficDashboard",
     ])
       expect(source).toContain(marker);
     expect(read("routes/admin.dashboard.tsx")).toContain('to: "/admin/today"');

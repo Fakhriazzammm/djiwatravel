@@ -75,13 +75,14 @@ describe("simplified admin P0 scope", () => {
   });
 
   it("describes successful dashboard data as realtime database data", () => {
-    const source = read("routes/admin.traffic.tsx");
-    expect(source).toContain("Pengunjung, AI, dan penjualan, dihitung terpisah");
+    const source = read("routes/admin.today.tsx");
+    expect(source).toContain("lalu lintas dalam satu layar");
     expect(source).not.toContain("Read model operasional belum tersedia");
   });
 
   it("requires live customer and analytics workspaces next to the traffic dashboard", () => {
-    expect(read("routes/admin.traffic.tsx")).toContain("getTrafficDashboard");
+    expect(read("routes/admin.today.tsx")).toContain("getTrafficDashboard");
+    expect(read("routes/admin.traffic.tsx")).toContain("/admin/today");
     const analytics = read("routes/admin.analytics.tsx");
     expect(analytics).toContain("requireAdmin");
     expect(analytics).toContain("getAnalyticsInsights");
