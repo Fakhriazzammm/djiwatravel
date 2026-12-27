@@ -35,7 +35,6 @@ export const catalogQuerySchema = z
   })
   .default({});
 
-
 /** Provider balance in 1/10,000 USD units (193000 = US$19.30). */
 export type ProviderBalance = {
   balanceUnits: number;
@@ -88,6 +87,13 @@ export const queryProviderPackages = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const owner = data.packageCode !== undefined ? providerForPackageCode(data.packageCode) : null;
     if (owner !== null && owner !== "firsty") return { obj: { packageList: [] } };
+    // Every price this module feeds out is normalised (synchronously) against the in-process price
+    // rule snapshot. Load it here — this is the single choke point both the live package lookup and
+    // the catalogue refresh go through — so no process can price a package at the reseller default
+    // markup while the storefront shows the operator's rule. A failure throws: the caller then uses
+    // the already-priced cached catalogue rather than a silently lower price.
+    const { ensurePriceRulesLoaded } = await import("./price-rules.server");
+    await ensurePriceRulesLoaded();
     return { obj: { packageList: await loadFirstyPackageList(data) } };
   });
 

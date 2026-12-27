@@ -26,6 +26,7 @@ import {
   sliderMaxDays,
   type QuotaFilter,
 } from "@/lib/destination-days";
+import { DAILY_PLAN_FUNDED_DAYS, dailyPlanFundedGbLabel } from "@/lib/daily-plan-cap";
 import { QuotaKindGroup } from "@/components/quota-kind-group";
 import { AffiliateShareButton } from "@/components/affiliate-share-button";
 import { getDestinationPage } from "@/lib/destination-packages.fn";
@@ -415,7 +416,7 @@ function PlanRow({
           </span>
           <span className="mt-0.5 block truncate text-[11.5px] text-muted-foreground">
             {isDailyQuota(pkg)
-              ? `Kuota harian · berlaku hingga ${pkg.durationDays} hari`
+              ? `Kuota harian · ${DAILY_PLAN_FUNDED_DAYS} hari · total ${dailyPlanFundedGbLabel(pkg.volumeBytes)}`
               : bonusDays
                 ? `🎁 Bonus aktif ${bonusDays} hari`
                 : `${pkg.durationDays} hari`}
@@ -1045,7 +1046,7 @@ function Destination() {
                     ? ""
                     : ` · ${QUOTA_KINDS[quotaKindOf(selected)].short.toLowerCase()}`}{" "}
                   {isDailyQuota(selected)
-                    ? `· berlaku hingga ${selected.durationDays} hari`
+                    ? `· ${DAILY_PLAN_FUNDED_DAYS} hari`
                     : `· ${selected.durationDays} hari`}
                 </span>
               </p>

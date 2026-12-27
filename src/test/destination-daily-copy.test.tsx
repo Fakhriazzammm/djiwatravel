@@ -69,16 +69,20 @@ function setup() {
  * of full use, and the customer has to be told that where the price is shown.
  */
 describe("destination page: daily-quota copy", () => {
-  it("describes a per-day plan by its quota and expiry, never as bonus days", () => {
+  it("describes a per-day plan by the days we fund, never as bonus days", () => {
     setup();
     const body = document.body.textContent ?? "";
+    // A plain one-off plan keeps its bonus wording…
     expect(body).toContain("Bonus aktif 365 hari");
-    expect(body).toContain("Kuota harian · berlaku hingga 365 hari");
+    // …the per-day plans state the funded days and the total we pay for, not the provider expiry.
+    expect(body).toContain("Kuota harian · 7 hari · total 7 GB");
     expect(body).not.toContain("Bonus aktif 365 hari · lanjut lambat");
   });
 
-  it("says the long date is an expiry, not a paid daily quota", () => {
+  it("tell the customer the service stops after the funded days", () => {
     setup();
-    expect(document.body.textContent ?? "").toContain("batas kedaluwarsa");
+    const body = document.body.textContent ?? "";
+    expect(body).toMatch(/dihentikan otomatis/i);
+    expect(body).toMatch(/setahun/i);
   });
 });

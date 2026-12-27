@@ -68,10 +68,13 @@ describe("destination day slider rules", () => {
   });
 
   // The customer-facing explanation names this number; if pricing changes it, the copy must change.
-  it("states the same priced-days assumption the cost model uses", () => {
+  it("states the same funded-days assumption the cost model uses", () => {
+    // The price is built from the same number of days we promise and enforce: that equality is
+    // what makes "we never sell below cost" true instead of aspirational.
     expect(DAILY_PLAN_PRICED_DAYS).toBe(FIRSTY_RECURRING_ASSUMED_DAYS);
-    expect(DAILY_PLAN_NOTE).toMatch(/kedaluwarsa/i);
+    expect(DAILY_PLAN_NOTE).toMatch(/dihentikan otomatis/i);
     expect(DAILY_PLAN_NOTE).toContain(`${DAILY_PLAN_PRICED_DAYS} hari`);
+    expect(DAILY_PLAN_NOTE).toMatch(/bukan setahun/i);
   });
 
   it("reads a per-day plan by its quota, never as a long paid validity", () => {

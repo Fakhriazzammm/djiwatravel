@@ -22,6 +22,7 @@ import { purgeAssistantHistory } from "@/lib/trip-assistant.server";
 import { sweepAssistantReminders } from "@/lib/trip-assistant-reminders.server";
 import { sweepShoppingPayments, sweepShopperCatalog } from "@/lib/personal-shopper.server";
 import { TRAVEL_TASK_WORKER, recordFailure, recordSuccess } from "@/lib/worker-heartbeat.server";
+import { dailyPlanCapEnforced } from "@/lib/daily-plan-cap";
 
 /**
  * Scheduled travel recovery task.
@@ -199,6 +200,20 @@ async function run(request: Request) {
       });
     });
 
+  // "Per day" plans are funded for a fixed number of service days; past them the provider keeps
+  // billing data we never charged for, so the eSIM is suspended here. Skipped entirely when the
+  // switch is off (and then sellability hides the daily packages instead of promising a cap).
+  const dailyCap = dailyPlanCapEnforced(process.env)
+    ? await import("@/lib/firsty-daily-cap.server")
+        .then((m) => m.sweepDailyPlanServiceEnds())
+        .catch((error) => {
+          console.error("[travel] daily cap sweep failed", {
+            reason: error instanceof Error ? error.message.slice(0, 200) : "unknown",
+          });
+          return { checked: 0, stopped: 0, failed: 1 };
+        })
+    : { checked: 0, stopped: 0, failed: 0, disabled: true };
+
   const stalledProvisioning = await countStalledProvisioning().catch(() => 0);
   if (stalledProvisioning > 0)
     console.error("[travel] paid orders without an eSIM past the delay threshold", {
@@ -223,6 +238,7 @@ async function run(request: Request) {
 
   return json({
     ok: true,
+    dailyCap,
     settlement,
     preorderExpiry,
     preorders,

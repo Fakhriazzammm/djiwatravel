@@ -627,12 +627,14 @@ function AdminCatalogPage() {
             Paket bertanda “kuota harian” jangan dibaca seperti paket biasa
           </p>
           <p className="mt-0.5">
-            Penyedia menagih paket harian per GB yang benar-benar terpakai. HPP dan margin di tabel
-            ini dihitung dari {DAILY_PLAN_PRICED_DAYS} hari pemakaian penuh — itu kasus terbaik.
-            Setiap hari tambahan memotong margin: pada profit 50% marginnya habis di sekitar 11 hari
-            pemakaian penuh, sedangkan tanggal berakhir 365 hari hanya batas kedaluwarsa, bukan
-            jatah yang sudah dibayar. Untuk pemakaian panjang arahkan pelanggan ke paket kuota
-            total.
+            Penyedia menagih paket harian per GB yang benar-benar terpakai, dan paketnya mengisi
+            ulang kuota tiap hari sampai tanggal berakhir profilnya (bisa setahun). Karena itu paket
+            harian hanya dibiayai {DAILY_PLAN_PRICED_DAYS} hari masa pakai: HPP di tabel adalah
+            biaya {DAILY_PLAN_PRICED_DAYS} hari pemakaian penuh, dan sweep <b>firsty-daily-cap</b>{" "}
+            menghentikan eSIM setelah paket itu terpakai {DAILY_PLAN_PRICED_DAYS} hari — jadi margin
+            di sini berlaku, bukan cuma kasus terbaik. Kalau switch <b>DJIWA_DAILY_CAP_ENFORCE</b>{" "}
+            dimatikan, toko otomatis berhenti menjual paket harian (karena batasnya tidak lagi
+            ditegakkan) dan barisnya hilang dari storefront.
           </p>
         </div>
         <div className="mb-2">
@@ -772,7 +774,7 @@ function AdminCatalogPage() {
                     <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">
                       {dataLabel(row.volumeBytes)} ·{" "}
                       {row.dailyQuota
-                        ? `berlaku ${row.durationDays} hr`
+                        ? `dibiayai ${DAILY_PLAN_PRICED_DAYS} hr`
                         : row.durationDays >= 180
                           ? `🎁 ${row.durationDays} hr`
                           : `${row.durationDays} hr`}

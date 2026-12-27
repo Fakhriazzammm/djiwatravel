@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { RefreshCw } from "lucide-react";
 import { formatData, type UsageView } from "@/lib/travel-journey";
 import { snapshotAgeLabel } from "@/lib/offline-travel-snapshot";
+import { DAILY_PLAN_FUNDED_DAYS } from "@/lib/daily-plan-cap";
 import { springIos } from "@/lib/motion";
 
 type Mode = "left" | "used";
@@ -77,8 +78,8 @@ export function EsimUsageInsight({
 
   const facts: Array<[string, string]> = dailyQuota
     ? [
-        ["Kuota harian", "Diisi ulang tiap hari"],
-        ["Berlaku hingga", expiresLabel ?? `Batas ${durationDays} hari`],
+        ["Kuota harian", `Diisi ulang tiap hari · ${DAILY_PLAN_FUNDED_DAYS} hari masa pakai`],
+        ["Berhenti otomatis", expiresLabel ?? `Setelah ${DAILY_PLAN_FUNDED_DAYS} hari`],
       ]
     : [
         ["Masa aktif", durationDays >= 180 ? `${durationDays} hari 🎁` : `${durationDays} hari`],

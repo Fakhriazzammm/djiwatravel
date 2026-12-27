@@ -1,5 +1,9 @@
 import { isDailyPlanName, validityLabelFor } from "@/lib/package-view";
-import { DAILY_PLAN_NOTE } from "@/lib/destination-days";
+import {
+  DAILY_PLAN_FUNDED_DAYS,
+  dailyPlanOfferNote,
+  dailyPlanShortLabel,
+} from "@/lib/daily-plan-cap";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { Page, BackBar } from "@/components/shell";
 import { getDest } from "@/lib/catalog";
@@ -31,14 +35,14 @@ export const Route = createFileRoute("/plan/$id")({
     // A "per day" plan must not be titled "Aktif 365 Hari": that is what search results and share
     // previews promise, and it reads as a year of daily data.
     const validityTitle = isDailyPlanName(plan.name)
-      ? `Kuota Harian · Berlaku ${plan.durationDays} Hari`
+      ? `Kuota Harian · ${DAILY_PLAN_FUNDED_DAYS} Hari`
       : plan.durationDays >= 180
         ? `Aktif ${plan.durationDays} Hari`
         : `${plan.durationDays} Hari`;
     const title = `eSIM ${planName} ${packageDataLabel(plan)}, ${validityTitle} | Djiwa Travel`;
     const coverage = packageCoverageLabel(plan);
     const description = isDailyPlanName(plan.name)
-      ? `eSIM ${planName}: ${packageDataLabel(plan)} yang kuotanya diisi ulang tiap hari, masa berlaku ${plan.durationDays} hari (batas kedaluwarsa, bukan jatah harian selama itu — paket harian dirancang untuk perjalanan sampai ±7 hari)${coverage !== planName ? `, cakupan ${coverage}` : ""}.${plan.sellable && priceCurrent ? ` Harga ${rupiah(plan.priceIdr)}.` : ""} Tanpa SIM fisik, pasang lewat checkout Djiwa Travel.`
+      ? `eSIM ${planName}: ${dailyPlanShortLabel(plan.volumeBytes)}, dibiayai untuk ${DAILY_PLAN_FUNDED_DAYS} hari masa pakai saja. Kuota diisi ulang tiap hari, koneksi dihentikan otomatis setelah ${DAILY_PLAN_FUNDED_DAYS} hari — bukan paket setahun${coverage !== planName ? `, cakupan ${coverage}` : ""}.${plan.sellable && priceCurrent ? ` Harga ${rupiah(plan.priceIdr)}.` : ""} Tanpa SIM fisik, pasang lewat checkout Djiwa Travel.`
       : `eSIM ${planName}: ${packageDataLabel(plan)} selama ${plan.durationDays} hari${plan.durationDays >= 180 ? " (bonus masa aktif panjang, kuota tidak cepat hangus)" : ""}${coverage !== planName ? `, cakupan ${coverage}` : ""}.${plan.sellable && priceCurrent ? ` Harga ${rupiah(plan.priceIdr)}.` : ""} Tanpa SIM fisik, pasang lewat checkout Djiwa Travel.`;
     return {
       meta: [
@@ -108,14 +112,14 @@ function Plan() {
         </h1>
         <p className="mt-3 text-[15px] leading-7 text-muted-foreground">
           {isDailyPlanName(plan.name)
-            ? `Paket eSIM untuk ${packageCoverageLabel(plan)} dengan kuota yang diisi ulang tiap hari. Tanggal berakhirnya ${plan.durationDays} hari — itu batas kedaluwarsa, bukan jatah harian selama itu.`
+            ? `Paket eSIM untuk ${packageCoverageLabel(plan)} dengan ${dailyPlanShortLabel(plan.volumeBytes)}.`
             : `Paket eSIM untuk ${packageCoverageLabel(plan)} dengan masa aktif ${plan.durationDays} hari${
                 plan.durationDays >= 180 ? " (bonus dari Djiwa)" : ""
               }.`}
         </p>
         {isDailyPlanName(plan.name) && (
           <p className="mt-2 rounded-xl bg-brand-red-soft px-3 py-2 text-[12.5px] font-semibold leading-snug text-brand-red">
-            {DAILY_PLAN_NOTE}
+            {dailyPlanOfferNote(plan.volumeBytes)}
           </p>
         )}
         <dl className="mt-4 divide-y divide-border/70 overflow-hidden rounded-2xl bg-surface px-4">
@@ -125,7 +129,7 @@ function Plan() {
           </div>
           <div className="flex min-h-12 items-center justify-between gap-3 py-3">
             <dt className="text-xs text-muted-foreground">
-              {isDailyPlanName(plan.name) ? "Berlaku hingga" : "Masa aktif"}
+              {isDailyPlanName(plan.name) ? "Masa pakai yang dibiayai" : "Masa aktif"}
             </dt>
             <dd className="text-right text-sm font-semibold">{validityLabelFor(plan)}</dd>
           </div>

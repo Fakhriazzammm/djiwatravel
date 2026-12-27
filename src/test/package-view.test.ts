@@ -75,10 +75,20 @@ describe("toViewPackage", () => {
 // "Bonus aktif 365 hari" on a per-day plan reads as a year of daily data; the label must say what
 // the customer actually gets instead (a renewing daily quota with an expiry date).
 describe("validityLabelFor", () => {
-  it("describes a per-day plan by its quota and expiry, not as bonus days", () => {
+  it("describes a per-day plan by the days we fund, not as bonus days or a year of quota", () => {
     const label = validityLabelFor({ name: "Jepang 1 GB per hari", durationDays: 365 });
-    expect(label).toBe("Kuota harian · berlaku hingga 365 hari");
+    expect(label).toBe("Kuota harian · 7 hari");
     expect(label).not.toContain("Bonus");
+    expect(label).not.toContain("365");
+  });
+
+  it("names the funded total when the allowance is known", () => {
+    const label = validityLabelFor({
+      name: "Jepang 1 GB per hari",
+      durationDays: 365,
+      volumeBytes: 1024 ** 3,
+    });
+    expect(label).toBe("Kuota harian · 7 hari · total 7 GB");
   });
 
   it("keeps the bonus wording for a one-off plan with long validity", () => {

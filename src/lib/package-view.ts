@@ -1,4 +1,7 @@
 import type { ResellerCatalogPackage } from "@/lib/esim-access-catalog";
+import { DAILY_PLAN_FUNDED_DAYS, dailyPlanFundedGbLabel, isDailyPlanName } from "./daily-plan-cap";
+
+export { isDailyPlanName };
 
 /**
  * The package shape allowed to cross into the browser.
@@ -67,20 +70,16 @@ export function validityLabel(days: number): string {
 }
 
 /**
- * A "per day" plan (Firsty's renewing plans: "Jepang 1 GB per hari") refills its allowance every
- * day, and its duration is the plan's *expiry window* — not a quota that lasts that long. The
- * storefront must never render it as "🎁 Bonus aktif 365 hari": that reads as a year of daily data
- * and is exactly the misunderstanding a customer complains about after paying.
+ * Validity text for a whole package. A "per day" plan is described by what it actually is — a daily
+ * quota we fund for a fixed number of service days — never by the provider's expiry window, which is
+ * what a customer reads as "a year of daily data".
  */
-export function isDailyPlanName(name: string): boolean {
-  return /\/\s*day|per\s*day|per\s*hari|harian|daily/i.test(name);
-}
-
-/**
- * Validity text for a whole package. A "per day" plan is described by what it actually is (a daily
- * quota with an expiry date), never by a day count that sounds like paid usage.
- */
-export function validityLabelFor(pkg: { name: string; durationDays: number }): string {
-  if (isDailyPlanName(pkg.name)) return `Kuota harian · berlaku hingga ${pkg.durationDays} hari`;
-  return validityLabel(pkg.durationDays);
+export function validityLabelFor(pkg: {
+  name: string;
+  durationDays: number;
+  volumeBytes?: number | undefined;
+}): string {
+  if (!isDailyPlanName(pkg.name)) return validityLabel(pkg.durationDays);
+  const funded = pkg.volumeBytes ? ` · total ${dailyPlanFundedGbLabel(pkg.volumeBytes)}` : "";
+  return `Kuota harian · ${DAILY_PLAN_FUNDED_DAYS} hari${funded}`;
 }

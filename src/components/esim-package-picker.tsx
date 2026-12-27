@@ -8,6 +8,7 @@ import type { ViewPackage } from "@/lib/package-view";
 import { springSnappy } from "@/lib/motion";
 import { QuotaKindGroup } from "@/components/quota-kind-group";
 import { QUOTA_KINDS, groupByQuotaKind, isDailyQuota, quotaBehavior } from "@/lib/destination-days";
+import { DAILY_PLAN_FUNDED_DAYS, dailyPlanShortLabel } from "@/lib/daily-plan-cap";
 
 const rupiah = (value: number) => `Rp${value.toLocaleString("id-ID")}`;
 
@@ -56,12 +57,13 @@ export function EsimPackagePicker({
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {uniformDays !== null ? (
           <p className="rounded-xl bg-brand-red-soft px-3 py-2 text-[12.5px] font-semibold text-brand-red">
-            🗓️ Semua paket berlaku hingga {uniformDays} hari ·{" "}
             {packages.every((pkg) => isDailyQuota(pkg))
-              ? "kuota harian diisi ulang tiap hari"
-              : packages.some((pkg) => isDailyQuota(pkg))
-                ? "sebagian kuota harian, sebagian sekali pakai"
-                : "kuota sekali pakai"}
+              ? `🗓️ Kuota diisi ulang tiap hari · ${DAILY_PLAN_FUNDED_DAYS} hari masa pakai`
+              : `🗓️ Semua paket berlaku hingga ${uniformDays} hari · ${
+                  packages.some((pkg) => isDailyQuota(pkg))
+                    ? "sebagian kuota harian, sebagian sekali pakai"
+                    : "kuota sekali pakai"
+                }`}
           </p>
         ) : (
           <div
@@ -131,7 +133,7 @@ export function EsimPackagePicker({
                       </span>
                       <span className="block text-[12px] text-muted-foreground">
                         {isDailyQuota(pkg)
-                          ? `Kuota harian · berlaku hingga ${pkg.durationDays} hari`
+                          ? dailyPlanShortLabel(pkg.volumeBytes)
                           : uniformDays !== null
                             ? `Aktif ${uniformDays} hari`
                             : validityLabel(pkg.durationDays)}

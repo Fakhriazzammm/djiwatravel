@@ -12,6 +12,7 @@ import {
 import { classifyOrderFulfillment } from "./esim-preorder";
 import { getAdminHiddenPackages } from "./package-visibility.server";
 import { reportProviderShortage } from "./provider-shortage-alert.server";
+import { dailyPlanCapEnforced, isDailyPlanName } from "./daily-plan-cap";
 
 /**
  * Server side of balance-aware sellability: one cached balance read shared by every catalogue page,
@@ -97,18 +98,26 @@ export type SellabilityState = {
  * Sellability for one catalogue page. In `shadow` the answer is logged but the caller still shows
  * everything, so the rule can be validated against real traffic before it is enforced.
  */
-export async function getSellabilityState<T extends SellablePackage>(
+export async function getSellabilityState<T extends SellablePackage & { name?: string }>(
   packages: readonly T[],
 ): Promise<SellabilityState> {
   const [state, adminHidden] = await Promise.all([
     getBalanceSellabilityState(packages),
     getAdminHiddenPackages(),
   ]);
-  if (adminHidden.size === 0) return state;
   const hidden = new Set(state.hidden);
   const preorderable = new Set(state.preorderable);
   for (const pkg of packages) {
     if (adminHidden.has(pkg.packageCode)) {
+      hidden.add(pkg.packageCode);
+      preorderable.delete(pkg.packageCode);
+      continue;
+    }
+    // Fail closed on an uncapped "per day" plan: we charge for a fixed number of service days and
+    // the enforcement sweep is what stops the provider billing after them. With that switch off,
+    // selling one means paying for whatever the customer uses for up to a year — so it is hidden
+    // instead of promised.
+    if (pkg.name !== undefined && isDailyPlanName(pkg.name) && !dailyPlanCapEnforced(process.env)) {
       hidden.add(pkg.packageCode);
       preorderable.delete(pkg.packageCode);
     }

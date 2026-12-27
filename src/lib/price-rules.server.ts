@@ -92,9 +92,29 @@ export async function refreshPriceRuleSnapshot(): Promise<PriceRule[]> {
   return rules;
 }
 
+/** How long an in-process rule snapshot is trusted before a database read replaces it. */
+export const PRICE_RULE_SNAPSHOT_TTL_MS = 30_000;
+
+/**
+ * Money path only: make sure the in-process snapshot is loaded before anything prices a package.
+ *
+ * Catalogue normalisation is synchronous and falls back to the reseller DEFAULTS (markup
+ * `RESELLER_CONFIG.markupPercent` = 25%) when no rule is loaded, while the storefront's cached
+ * catalogue carries the operator's rule (50% country rules). In a process whose snapshot was never
+ * filled, the live checkout/plan path therefore quietly priced at 25% while the list page showed
+ * 50%: the customer saw one price and paid another, and the margin silently halved.
+ *
+ * This throws when the rules cannot be read, so the caller can fall back to the already-priced
+ * cached catalogue instead of inventing a cheaper price.
+ */
+export async function ensurePriceRulesLoaded(): Promise<void> {
+  if (isPriceRuleSnapshotLoaded() && priceRuleSnapshotAgeMs() < PRICE_RULE_SNAPSHOT_TTL_MS) return;
+  await refreshPriceRuleSnapshot();
+}
+
 /** Rules for catalogue normalisation: the snapshot while it is fresh, a database read otherwise. */
 export async function getActivePriceRules(): Promise<PriceRule[]> {
-  if (isPriceRuleSnapshotLoaded() && priceRuleSnapshotAgeMs() < 30_000)
+  if (isPriceRuleSnapshotLoaded() && priceRuleSnapshotAgeMs() < PRICE_RULE_SNAPSHOT_TTL_MS)
     return [...getPriceRuleSnapshot()];
   return refreshPriceRuleSnapshot();
 }

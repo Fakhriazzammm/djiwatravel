@@ -205,6 +205,7 @@ export function ClaimPreviewCard({
                 ? validityLabelFor({
                     name: preview.packageName,
                     durationDays: preview.durationDays,
+                    volumeBytes: preview.quotaBytes ?? undefined,
                   })
                 : "Mengikuti paket"
             }
@@ -361,7 +362,11 @@ export function OpenEsimCard({
             label="Durasi"
             value={
               view.durationDays > 0
-                ? validityLabelFor({ name: view.packageName, durationDays: view.durationDays })
+                ? validityLabelFor({
+                    name: view.packageName,
+                    durationDays: view.durationDays,
+                    volumeBytes: view.quotaBytes ?? undefined,
+                  })
                 : "Paket"
             }
           />
