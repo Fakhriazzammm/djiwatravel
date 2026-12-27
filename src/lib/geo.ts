@@ -306,6 +306,7 @@ export function buildLlmsTxt({
     "- Djiwa Travel adalah layanan eSIM internasional untuk traveler Indonesia.",
     "- Pembayaran dilakukan dalam Rupiah (IDR) melalui QRIS atau saldo Djiwa Pay (untuk member yang sudah masuk).",
     "- eSIM dikirim digital setelah pembayaran dikonfirmasi, tanpa kartu fisik.",
+    "- Pembelian bisa tanpa akun (checkout tamu: email + WhatsApp + QRIS), tetapi eSIM dan riwayat tidak tersimpan dan hanya bisa dibuka dari tautan/email pembelian. Akun gratis menyimpan eSIM dan riwayat, mengirim notifikasi status, memungkinkan tambah kuota ke eSIM yang sama, dan menyediakan saldo Djiwa Pay.",
     "- Tersedia eSIM untuk puluhan negara serta paket regional Asia, Eropa, dan Global.",
     "- Bahasa layanan adalah Bahasa Indonesia dan mata uang transaksi adalah IDR (Rupiah).",
     "- Bantuan dan dukungan pelanggan tersedia di /support.",

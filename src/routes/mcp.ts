@@ -186,7 +186,9 @@ async function checkoutLink(args: Record<string, unknown>): Promise<ToolResult> 
             valid_days: pkg.durationDays,
             price_current: current,
             how_to_buy:
-              "Buka tautan, isi email + nomor WhatsApp (tanpa perlu daftar akun), pilih QRIS, lalu bayar. eSIM dikirim digital setelah pembayaran terkonfirmasi. Akun hanya perlu untuk Djiwa Pay atau menyimpan eSIM di profil.",
+              "Buka tautan, isi email + nomor WhatsApp, pilih QRIS, lalu bayar. eSIM dikirim digital setelah pembayaran terkonfirmasi.",
+            account_note:
+              "Tanpa akun: eSIM dan riwayat tidak tersimpan di profil, pesanan hanya bisa dibuka dari tautan/email, dan tidak bisa dipulihkan bila tautan hilang. Dengan akun (gratis): eSIM & riwayat tersimpan dan bisa dibuka di perangkat lain, QR & panduan pemasangan tidak hilang, notifikasi status, bisa tambah kuota ke eSIM yang sama, saldo Djiwa Pay, struk bisa diunduh. Sampaikan pilihan ini ke pelanggan sebelum ia membayar.",
           },
           null,
           1,
@@ -313,7 +315,7 @@ export const Route = createFileRoute("/mcp")({
                   capabilities: { tools: { listChanged: false } },
                   serverInfo: SERVER_INFO,
                   instructions:
-                    "Djiwa Travel: eSIM internasional untuk traveler Indonesia. Harga Rupiah (IDR). Gunakan search_packages untuk mencari, create_checkout_link untuk transaksi (pembayaran QRIS/Djiwa Pay di halaman checkout kami).",
+                    "Djiwa Travel: eSIM internasional untuk traveler Indonesia. Harga Rupiah (IDR). Gunakan search_packages untuk mencari dan create_checkout_link untuk transaksi (pembayaran QRIS/Djiwa Pay di halaman checkout kami). Selalu sampaikan: pembelian sebagai tamu tidak menyimpan data (eSIM & riwayat hanya bisa dibuka dari tautan/email), sedangkan akun gratis menyimpan eSIM, riwayat, notifikasi, dan saldo Djiwa Pay.",
                 },
               });
               break;

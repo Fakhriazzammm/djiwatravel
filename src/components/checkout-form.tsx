@@ -372,8 +372,10 @@ export function CheckoutForm({
           </p>
         )}
         <p className="mt-2 px-1 text-xs text-muted-foreground">
-          {user ? "Masuk sebagai member." : "Tanpa perlu daftar akun."} Boleh ketik 0812… — kami
-          ubah otomatis ke format 62….
+          {user
+            ? "Masuk sebagai member."
+            : "Tanpa perlu daftar akun — tapi eSIM & riwayat tidak tersimpan di profil dan pesanan hanya bisa dibuka dari tautan/email ini."}{" "}
+          Boleh ketik 0812… — kami ubah otomatis ke format 62….
         </p>
       </>
       <DeviceCompatibility />
