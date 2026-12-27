@@ -36,11 +36,7 @@ import { formatAdminDateTime } from "@/lib/admin-display";
 import { BYTES_PER_GB, BYTES_PER_MB, isUnlimitedVolume } from "@/lib/data-allowance";
 import { ADMIN_ORDER_PERIOD_TABS, ADMIN_ORDER_RANGES } from "@/lib/admin-orders-query";
 import { readAdminCatalogPage } from "@/lib/admin-catalog.fn";
-import {
-  setAllCatalogPackagesSubscribable,
-  setCatalogPackageSubscribable,
-  setCatalogPackageVisibility,
-} from "@/lib/package-visibility.fn";
+import { setCatalogPackageVisibility } from "@/lib/package-visibility.fn";
 import { readAdminFirstyOps } from "@/lib/admin-preorders.fn";
 import { validatePriceRuleInput } from "@/lib/price-rules";
 import {
@@ -363,16 +359,6 @@ function AdminCatalogPage() {
     setVisibilityBusy(packageCode);
     try {
       await setCatalogPackageVisibility({ data: { packageCode, hidden: visible } });
-      await router.invalidate();
-    } finally {
-      setVisibilityBusy(null);
-    }
-  };
-
-  const toggleSubscribable = async (packageCode: string, subscribable: boolean) => {
-    setVisibilityBusy(packageCode);
-    try {
-      await setCatalogPackageSubscribable({ data: { packageCode, subscribable: !subscribable } });
       await router.invalidate();
     } finally {
       setVisibilityBusy(null);
@@ -737,26 +723,6 @@ function AdminCatalogPage() {
                     }
                   />
                   <th className="px-2 py-2 text-center">Tampil</th>
-                  <th className="px-2 py-2 text-center">
-                    <button
-                      type="button"
-                      className="underline"
-                      title="Nyalakan Langganan untuk semua paket Firsty"
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            "Nyalakan opsi Langganan untuk SEMUA paket Firsty? Paket yang tidak memenuhi syarat Firsty tetap tidak menampilkan opsinya.",
-                          )
-                        ) {
-                          void setAllCatalogPackagesSubscribable({
-                            data: { subscribable: true },
-                          }).then(() => router.invalidate());
-                        }
-                      }}
-                    >
-                      Langganan
-                    </button>
-                  </th>
                   <th className="px-2 py-2 text-right">Status</th>
                   <th className="px-2 py-2 text-right">Aksi</th>
                 </tr>
@@ -887,25 +853,6 @@ function AdminCatalogPage() {
                         />
                       </button>
                     </td>
-                    <td className="px-2 py-1.5 text-center">
-                      {row.packageCode.startsWith("firsty:") ? (
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={row.subscribable}
-                          aria-label={`Buka opsi langganan untuk ${row.packageCode}`}
-                          disabled={visibilityBusy === row.packageCode}
-                          onClick={() => void toggleSubscribable(row.packageCode, row.subscribable)}
-                          className={`relative inline-block h-5 w-9 rounded-full transition-colors disabled:opacity-50 ${row.subscribable ? "bg-emerald-500" : "bg-border"}`}
-                        >
-                          <span
-                            className={`absolute top-0.5 size-4 rounded-full bg-white transition-all ${row.subscribable ? "left-[18px]" : "left-0.5"}`}
-                          />
-                        </button>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </td>
                     <td className="px-2 py-1.5 text-right">
                       <StatusCell affordable={row.affordable} />
                     </td>
@@ -923,7 +870,7 @@ function AdminCatalogPage() {
                 {slice.rows.length === 0 && (
                   <tr>
                     <td
-                      colSpan={11}
+                      colSpan={10}
                       className="px-3 py-8 text-center text-[13px] text-muted-foreground"
                     >
                       Tidak ada paket pada filter ini.

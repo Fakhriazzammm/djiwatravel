@@ -5,8 +5,13 @@ import { firstyPlanReference, isFirstyPackageCode } from "./firsty-catalog";
 import { subscriptionCadence, type FirstyRenewal } from "./firsty-subscriptions";
 import { getSubscribablePackages } from "./package-visibility.server";
 
+/** Off by default: no new subscription offers. Existing subscriptions keep renewing. */
+const SUBSCRIPTION_OFFERS_ENABLED = false;
+
 /** Cadence for a package Admin opened for "Langganan", or null when it cannot be sold that way. */
 export async function subscriptionOfferFor(packageCode: string): Promise<FirstyRenewal | null> {
+  // Switched off: only Firsty's own catalogue plans are sold, not subscription bundles we create.
+  if (!SUBSCRIPTION_OFFERS_ENABLED) return null;
   if (!isFirstyPackageCode(packageCode)) return null;
   if (!(await getSubscribablePackages()).has(packageCode)) return null;
   const plan = await fetchFirstyPlan(firstyPlanReference(packageCode)).catch(() => null);
