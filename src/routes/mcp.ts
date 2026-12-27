@@ -63,6 +63,28 @@ const TOOLS = [
     },
   },
   {
+    name: "my_orders",
+    description:
+      "Butuh akun tersambung (scope orders:read). Daftar pesanan eSIM milik pemilik token: status, nominal, tanggal.",
+    inputSchema: {
+      type: "object",
+      properties: { limit: { type: "number" } },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "my_esims",
+    description:
+      "Butuh akun tersambung (scope esim:read). eSIM milik pemilik token beserta status pemasangan dan masa aktifnya.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "my_quota",
+    description:
+      "Butuh akun tersambung (scope esim:read). Sisa kuota & pemakaian tiap eSIM milik pemilik token, dengan waktu pembacaan terakhir.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
     name: "order_status",
     description:
       "Status pesanan berdasarkan kode pesanan publik (bukan data pribadi): status, jumlah, dan apakah eSIM sudah siap dipasang.",
@@ -241,7 +263,132 @@ async function orderStatus(args: Record<string, unknown>): Promise<ToolResult> {
   };
 }
 
-async function callTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
+const SCOPE_BY_TOOL: Record<string, string> = {
+  my_orders: "orders:read",
+  my_esims: "esim:read",
+  my_quota: "esim:read",
+};
+
+type Auth = { subject: string; clientId: string; scopes: string[] } | null;
+
+async function myOrders(auth: NonNullable<Auth>, limit: number): Promise<ToolResult> {
+  const { db } = await import("@/db/client.server");
+  const { sql } = await import("drizzle-orm");
+  const rows = await db.execute(sql`
+    select o.public_order_code, o.status, o.total_amount, o.created_at, i.package_name_snapshot
+      from public.customer_orders o
+      left join public.customer_order_items i on i.order_id = o.id
+     where o.customer_auth_subject = ${auth.subject}
+     order by o.created_at desc limit ${Math.min(20, Math.max(1, limit || 5))}`);
+  return {
+    content: [
+      {
+        type: "text",
+        text: JSON.stringify(
+          {
+            orders: (rows.rows as Array<Record<string, unknown>>).map((row) => ({
+              order_code: row["public_order_code"],
+              status: row["status"],
+              amount_idr: Number(row["total_amount"]),
+              created_at: row["created_at"],
+              package: row["package_name_snapshot"],
+            })),
+          },
+          null,
+          1,
+        ),
+      },
+    ],
+  };
+}
+
+async function myEsims(auth: NonNullable<Auth>): Promise<ToolResult> {
+  const { db } = await import("@/db/client.server");
+  const { sql } = await import("drizzle-orm");
+  const rows = await db.execute(sql`
+    select o.public_order_code, i.package_name_snapshot, p.status, p.activated_at, p.expires_at
+      from public.customer_orders o
+      join public.esim_provisioning_orders p on p.order_id = o.id
+      left join public.customer_order_items i on i.order_id = o.id
+     where o.customer_auth_subject = ${auth.subject}
+     order by o.created_at desc limit 20`);
+  return {
+    content: [
+      {
+        type: "text",
+        text: JSON.stringify(
+          {
+            esims: (rows.rows as Array<Record<string, unknown>>).map((row) => ({
+              order_code: row["public_order_code"],
+              package: row["package_name_snapshot"],
+              status: row["status"],
+              activated_at: row["activated_at"],
+              expires_at: row["expires_at"],
+            })),
+          },
+          null,
+          1,
+        ),
+      },
+    ],
+  };
+}
+
+async function myQuota(auth: NonNullable<Auth>): Promise<ToolResult> {
+  const { db } = await import("@/db/client.server");
+  const { sql } = await import("drizzle-orm");
+  const rows = await db.execute(sql`
+    select o.public_order_code, k.package_reference, k.status, u.used_mb, u.remaining_mb, u.reading_at
+      from public.customer_orders o
+      join public.esim_provisioning_orders p on p.order_id = o.id
+      join public.firsty_packages k on k.provisioning_order_id = p.id
+      left join public.firsty_package_usage u on u.package_id = k.id
+     where o.customer_auth_subject = ${auth.subject}
+     order by u.reading_at desc nulls last limit 20`);
+  return {
+    content: [
+      {
+        type: "text",
+        text: JSON.stringify(
+          {
+            quota: (rows.rows as Array<Record<string, unknown>>).map((row) => ({
+              order_code: row["public_order_code"],
+              package_reference: row["package_reference"],
+              status: row["status"],
+              used_mb: row["used_mb"] === null ? null : Number(row["used_mb"]),
+              remaining_mb: row["remaining_mb"] === null ? null : Number(row["remaining_mb"]),
+              reading_at: row["reading_at"],
+            })),
+            note: "Angka dari pembacaan penyedia terakhir; null berarti belum ada pembacaan untuk paket itu.",
+          },
+          null,
+          1,
+        ),
+      },
+    ],
+  };
+}
+
+async function callTool(
+  name: string,
+  args: Record<string, unknown>,
+  auth: Auth,
+): Promise<ToolResult> {
+  const required = SCOPE_BY_TOOL[name];
+  if (required) {
+    if (!auth)
+      return { content: [{ type: "text", text: "Butuh akun tersambung (OAuth)." }], isError: true };
+    if (!auth.scopes.includes(required))
+      return {
+        content: [{ type: "text", text: `Token tidak punya scope ${required}.` }],
+        isError: true,
+      };
+    const { audit } = await import("@/lib/mcp-oauth.server");
+    await audit(auth.subject, auth.clientId, name, auth.scopes);
+    if (name === "my_orders") return myOrders(auth, Number(args["limit"] ?? 5) || 5);
+    if (name === "my_esims") return myEsims(auth);
+    if (name === "my_quota") return myQuota(auth);
+  }
   switch (name) {
     case "search_packages":
       return search(args);
@@ -280,6 +427,11 @@ export const Route = createFileRoute("/mcp")({
             protocolVersion: PROTOCOL_VERSION,
             transport: "streamable-http (stateless JSON-RPC)",
             tools: TOOLS.map((tool) => tool.name),
+            auth: {
+              type: "oauth2",
+              authorization_server: `${SITE}/.well-known/oauth-authorization-server`,
+              scopes: ["orders:read", "esim:read"],
+            },
             site: SITE,
           }),
           {
@@ -291,6 +443,8 @@ export const Route = createFileRoute("/mcp")({
         const { config } = await readGeoConfig();
         if (!config.aiSearchEnabled)
           return rpcError(null, -32601, "Server ini tidak aktif untuk agen.");
+        const { readBearer } = await import("@/lib/mcp-oauth.server");
+        const auth = await readBearer(request.headers.get("authorization")).catch(() => null);
         let body: unknown;
         try {
           body = await request.json();
@@ -315,7 +469,7 @@ export const Route = createFileRoute("/mcp")({
                   capabilities: { tools: { listChanged: false } },
                   serverInfo: SERVER_INFO,
                   instructions:
-                    "Djiwa Travel: eSIM internasional untuk traveler Indonesia. Harga Rupiah (IDR). Gunakan search_packages untuk mencari dan create_checkout_link untuk transaksi (pembayaran QRIS/Djiwa Pay di halaman checkout kami). Selalu sampaikan: pembelian sebagai tamu tidak menyimpan data (eSIM & riwayat hanya bisa dibuka dari tautan/email), sedangkan akun gratis menyimpan eSIM, riwayat, notifikasi, dan saldo Djiwa Pay.",
+                    "Djiwa Travel: eSIM internasional untuk traveler Indonesia. Harga Rupiah (IDR). Gunakan search_packages untuk mencari dan create_checkout_link untuk transaksi (pembayaran QRIS/Djiwa Pay di halaman checkout kami). Tool my_orders, my_esims, my_quota hanya bekerja setelah pengguna menyambungkan akun lewat OAuth (Google) — tanpa token, panggilan itu dijawab 401 dan klien harus mengarahkan pengguna ke https://djiwatravel.com/oauth/authorize. Selalu sampaikan: pembelian sebagai tamu tidak menyimpan data, sedangkan akun gratis menyimpan eSIM, riwayat, notifikasi, dan saldo Djiwa Pay.",
                 },
               });
               break;
@@ -328,8 +482,27 @@ export const Route = createFileRoute("/mcp")({
             case "tools/call": {
               const name = String(params["name"] ?? "");
               const args = (params["arguments"] ?? {}) as Record<string, unknown>;
+              // Tool akun tanpa token → 401 + metadata resource, supaya klien MCP tahu harus
+              // menyambungkan akun (bukan sekadar "error").
+              if (!auth && name in SCOPE_BY_TOOL)
+                return new Response(
+                  JSON.stringify({
+                    jsonrpc: "2.0",
+                    id,
+                    error: { code: -32001, message: "Butuh akun tersambung untuk tool ini." },
+                  }),
+                  {
+                    status: 401,
+                    headers: {
+                      "content-type": "application/json",
+                      "www-authenticate":
+                        'Bearer resource_metadata="https://djiwatravel.com/.well-known/oauth-protected-resource"',
+                      "cache-control": "no-store",
+                    },
+                  },
+                );
               try {
-                const result = await callTool(name, args);
+                const result = await callTool(name, args, auth);
                 responses.push({ jsonrpc: "2.0", id, result });
               } catch (error) {
                 responses.push({
