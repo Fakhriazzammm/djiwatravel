@@ -26,6 +26,7 @@ import {
   firstyPackageCode,
   firstyPlanCostEur,
   FIRSTY_RECURRING_ASSUMED_DAYS,
+  FIRSTY_THROTTLE_WEIGHT,
   firstyPlanReference,
   firstyPlanDisplayName,
   firstyPlanToProviderPackage,
@@ -617,7 +618,8 @@ describe("Firsty plan pricing", () => {
     const renewing = plan("JDCDM069H6I5VR");
     const cost = firstyPlanCostEur(renewing, PRICES);
     expect(cost).not.toBeNull();
-    const perPeriodGb = cost!.gb + (renewing.allowance.throttle?.count ?? 0) / 1024;
+    const perPeriodGb =
+      cost!.gb + FIRSTY_THROTTLE_WEIGHT * ((renewing.allowance.throttle?.count ?? 0) / 1024);
     expect(cost!.eur).toBeCloseTo(
       perPeriodGb * FIRSTY_RECURRING_ASSUMED_DAYS * cost!.eurPerGb +
         cost!.orderFeeEur +

@@ -84,7 +84,7 @@ export const QUOTA_KINDS = {
   renewing: {
     label: "Langganan kuota harian",
     short: "Langganan harian",
-    hint: "Kuota diperbarui otomatis tiap hari selama masa aktif. Habis hari ini, besok terisi lagi tanpa beli ulang.",
+    hint: 'Kuota diperbarui otomatis tiap hari selama masa aktif. Habis hari ini, besok terisi lagi tanpa beli ulang. Varian "lanjut lambat" tetap bisa dipakai pelan setelah kuota harian habis, jadi chat dan peta tetap jalan.',
   },
 } as const;
 
@@ -105,7 +105,5 @@ export function groupByQuotaKind<T extends Pick<ViewPackage, "name">>(
 /** What happens once a renewing plan's daily allowance is used up; null for one-off plans. */
 export function quotaBehavior(pkg: Pick<ViewPackage, "name">): string | null {
   if (!isDailyQuota(pkg)) return null;
-  return /lanjut lambat/i.test(pkg.name)
-    ? "Habis: lanjut lambat"
-    : "Habis: berhenti s.d. besok";
+  return /lanjut lambat/i.test(pkg.name) ? "Habis: lanjut lambat" : "Habis: berhenti s.d. besok";
 }

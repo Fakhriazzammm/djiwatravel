@@ -102,13 +102,21 @@ export const FIRSTY_ACTIVE_FEE_MONTHS = 1;
  */
 export const FIRSTY_RECURRING_ASSUMED_DAYS = 7;
 
-/** Data one renewal period can consume, in GB: the allowance plus any throttled volume. */
+/**
+ * Throttled data runs at ~0.5 Mbps, so it costs far less to carry than full-speed data: it is
+ * priced at this share of the normal per-GB rate.
+ */
+export const FIRSTY_THROTTLE_WEIGHT = 0.15;
+
+/** Data one renewal period can consume, in GB-equivalents: the allowance plus weighted throttled volume. */
 function firstyPeriodGb(plan: FirstyPlan): number {
   const throttle = Number(plan.allowance?.throttle?.count);
   const extra = Number.isFinite(throttle) && throttle > 0 ? throttle : 0;
   const base = firstyPlanGb(plan);
   if (base <= 0) return 0;
-  return base + (plan.allowance.unit === "gb" ? extra : extra / MIB_PER_GIB);
+  return (
+    base + FIRSTY_THROTTLE_WEIGHT * (plan.allowance.unit === "gb" ? extra : extra / MIB_PER_GIB)
+  );
 }
 
 function rateForCountry(priceList: FirstyPriceList, countryCode: string): number | null {
