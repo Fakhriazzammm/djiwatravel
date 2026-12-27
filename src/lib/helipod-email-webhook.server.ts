@@ -60,7 +60,7 @@ export async function handleHelipodEmailWebhook(request: Request): Promise<Respo
       );
       if (!inserted.rows[0]) continue;
       recorded += 1;
-      if (!status || !recipient) continue;
+      if (!recipient) continue;
       const match = await client.query(
         `select id from public.travel_email_outbox
           where status = 'sent'
@@ -73,14 +73,17 @@ export async function handleHelipodEmailWebhook(request: Request): Promise<Respo
       );
       const outboxId = match.rows[0]?.["id"] as string | undefined;
       if (!outboxId) continue;
-      const updated = await client.query(
-        `update public.travel_email_outbox
+      // Opened/clicked events only link to the message (campaign stats); they never change delivery.
+      const updated = !status
+        ? { rows: [] }
+        : await client.query(
+            `update public.travel_email_outbox
             set delivery_status = $2, delivery_at = coalesce($3::timestamptz, now()),
                 delivery_detail = $4, updated_at = now()
           where id = $1 and ($5::boolean or delivery_status is null or delivery_status = 'delivered')
           returning id`,
-        [outboxId, status, event.occurredAt, event.detail, overridesDelivered(status)],
-      );
+            [outboxId, status, event.occurredAt, event.detail, overridesDelivered(status)],
+          );
       if (updated.rows[0]) applied += 1;
       await client.query(
         "update public.travel_email_events set outbox_id = $2 where event_key = $1",

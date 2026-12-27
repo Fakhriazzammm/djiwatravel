@@ -21,6 +21,12 @@ import {
 export const Route = createFileRoute("/admin/email-editor")({
   beforeLoad: () => requireAdmin(),
   head: () => ({ meta: [{ name: "robots", content: "noindex" }] }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    ...(typeof search["salin"] === "string" ? { salin: search["salin"].slice(0, 60) } : {}),
+    ...(typeof search["template"] === "string"
+      ? { template: search["template"].slice(0, 60) }
+      : {}),
+  }),
   loader: () => readAdminEmail(),
   component: EmailEditor,
 });
@@ -32,10 +38,14 @@ const field =
 function EmailEditor() {
   const data = Route.useLoaderData();
   const router = useRouter();
-  const [draft, setDraft] = useState<EmailDraft>(BLANK_DRAFT);
-  const [templateId, setTemplateId] = useState("kosong");
+  const { salin, template: startTemplate } = Route.useSearch();
+  // "Salin" copies a past campaign's content; "template" starts from a chosen template.
+  const copied = salin ? data.broadcasts.find((b) => b.id === salin) : undefined;
+  const started = startTemplate ? EMAIL_TEMPLATES.find((t) => t.id === startTemplate) : undefined;
+  const [draft, setDraft] = useState<EmailDraft>(copied?.draft ?? started?.draft ?? BLANK_DRAFT);
+  const [templateId, setTemplateId] = useState(started?.id ?? "kosong");
   const [category, setCategory] = useState<(typeof EMAIL_CATEGORIES)[number] | "Semua">("Semua");
-  const [name, setName] = useState("");
+  const [name, setName] = useState(copied ? `${copied.name} (salinan)` : (started?.name ?? ""));
   const [mode, setMode] = useState<"custom" | BroadcastSegment>("custom");
   const [rawEmails, setRawEmails] = useState("");
   const [width, setWidth] = useState<"mobile" | "desktop">("mobile");

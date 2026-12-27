@@ -462,7 +462,7 @@ export async function addOptOut(email: string) {
 }
 
 export async function readEmailAdminOverview() {
-  const [settings, stats, recent, broadcasts, optouts] = await Promise.all([
+  const [settings, stats, recent, broadcasts, optouts, blocked, memberCount] = await Promise.all([
     readAutomationSettings(),
     pool.query(
       `select kind, status, count(*)::int as n from public.travel_email_outbox
@@ -473,12 +473,31 @@ export async function readEmailAdminOverview() {
          from public.travel_email_outbox order by created_at desc limit 25`,
     ),
     pool.query(
-      `select id, name, subject, segment, recipient_count, created_by, created_at,
+      `select id, name, subject, segment, recipient_count, created_by, created_at, draft,
               (select count(*)::int from public.travel_email_outbox o where o.broadcast_id = b.id and o.status = 'sent') as sent,
-              (select count(*)::int from public.travel_email_outbox o where o.broadcast_id = b.id and o.status = 'failed') as failed
-         from public.email_broadcasts b order by created_at desc limit 10`,
+              (select count(*)::int from public.travel_email_outbox o where o.broadcast_id = b.id and o.status = 'failed') as failed,
+              (select count(distinct e.outbox_id)::int from public.travel_email_events e
+                 join public.travel_email_outbox o on o.id = e.outbox_id
+                where o.broadcast_id = b.id and e.event_type = 'email.opened') as opened,
+              (select count(distinct e.outbox_id)::int from public.travel_email_events e
+                 join public.travel_email_outbox o on o.id = e.outbox_id
+                where o.broadcast_id = b.id and e.event_type = 'email.clicked') as clicked
+         from public.email_broadcasts b order by created_at desc limit 100`,
     ),
     pool.query("select count(*)::int as n from public.email_optouts"),
+    pool.query(
+      `select email, reason, at from (
+         select email, 'Berhenti langganan' as reason, created_at as at from public.email_optouts
+         union all
+         select lower(recipient), case event_type when 'email.complained' then 'Dilaporkan spam'
+                                                  when 'email.bounced' then 'Pantulan'
+                                                  else 'Ditolak' end, max(occurred_at)
+           from public.travel_email_events
+          where event_type in ('email.bounced', 'email.complained', 'email.rejected') and recipient is not null
+          group by 1, 2
+       ) b order by at desc nulls last limit 300`,
+    ),
+    pool.query("select count(*)::int as n from public.customer_profiles"),
   ]);
   const segments = await Promise.all(
     (["not_installed", "all_buyers", "members"] as const).map(async (segment) => ({
@@ -496,6 +515,12 @@ export async function readEmailAdminOverview() {
     settings,
     segments,
     optOutCount: Number(optouts.rows[0]?.["n"] ?? 0),
+    memberCount: Number(memberCount.rows[0]?.["n"] ?? 0),
+    blocked: (blocked.rows as Array<Record<string, unknown>>).map((r) => ({
+      email: String(r["email"]),
+      reason: String(r["reason"]),
+      at: iso(r["at"]),
+    })),
     stats: (stats.rows as Array<{ kind: string; status: string; n: number }>).map((r) => ({
       kind: r.kind,
       status: r.status,
@@ -520,6 +545,9 @@ export async function readEmailAdminOverview() {
       recipients: Number(r["recipient_count"]),
       sent: Number(r["sent"]),
       failed: Number(r["failed"]),
+      opened: Number(r["opened"] ?? 0),
+      clicked: Number(r["clicked"] ?? 0),
+      draft: (r["draft"] ?? null) as import("./email-templates").EmailDraft | null,
       createdBy: String(r["created_by"]),
       createdAt: iso(r["created_at"]) ?? "",
     })),
