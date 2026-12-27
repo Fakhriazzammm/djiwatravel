@@ -115,15 +115,31 @@ export const Route = createFileRoute("/destination/$code")({
     return result;
   },
   head: ({ loaderData }) => {
-    const title = loaderData
-      ? `eSIM ${loaderData.destination.nameId} — Djiwa Travel`
-      : "Paket eSIM — Djiwa Travel";
     const facts = loaderData?.priceCurrent
       ? buildDestinationFacts(loaderData.destination.nameId, loaderData.packages)
       : null;
+    const name = loaderData?.destination.nameId ?? "";
+    // Title and description carry the Rupiah price ladder: that is the string a search result (and
+    // the assistant quoting it) shows for "eSIM <negara> harga", and an answer engine will not run
+    // our page to find a number it cannot see in the snippet.
+    const priceRange =
+      facts && facts.cheapest && facts.priciest
+        ? facts.cheapest.priceIdr === facts.priciest.priceIdr
+          ? rupiah(facts.cheapest.priceIdr)
+          : `${rupiah(facts.cheapest.priceIdr)}–${rupiah(facts.priciest.priceIdr)}`
+        : null;
+    const title = loaderData
+      ? priceRange
+        ? `eSIM ${name}: Harga ${priceRange}, ${facts?.count ?? 0} Paket | Djiwa Travel`
+        : `eSIM ${name}: Paket & Harga Rupiah | Djiwa Travel`
+      : "Paket eSIM — Djiwa Travel";
+    const ladderText = (facts?.priceLadder ?? [])
+      .slice(0, 4)
+      .map((step) => `${step.label} ${rupiah(step.priceIdr)}`)
+      .join(", ");
     const description =
       facts && facts.count > 0
-        ? (facts.answer.split(/(?<=\.) /)[0] ?? facts.answer)
+        ? `Harga eSIM ${name} di Djiwa Travel: ${ladderText || priceRange}. Bayar QRIS atau Djiwa Pay, eSIM aktif otomatis saat tiba, tanpa SIM fisik.`
         : "Bandingkan kuota, masa aktif, dan ketersediaan paket eSIM untuk perjalananmu.";
     const code = loaderData?.destination.code.toLowerCase() ?? "";
     const image = destinationOgImage(code, BASE_URL);
@@ -151,6 +167,26 @@ export const Route = createFileRoute("/destination/$code")({
               ? { dateModified: new Date(loaderData.syncedAt).toISOString() }
               : {}),
             isPartOf: { "@type": "WebSite", name: "Djiwa Travel", url: BASE_URL },
+          }
+        : null;
+    const offerSchema =
+      loaderData && facts && facts.cheapest && facts.priciest
+        ? {
+            "@type": "Product",
+            name: `eSIM ${name}`,
+            description: facts.answer,
+            category: "eSIM",
+            brand: { "@type": "Brand", name: "Djiwa Travel" },
+            url: `${BASE_URL}/destination/${code}`,
+            offers: {
+              "@type": "AggregateOffer",
+              priceCurrency: "IDR",
+              lowPrice: facts.cheapest.priceIdr,
+              highPrice: facts.priciest.priceIdr,
+              offerCount: facts.count,
+              availability: "https://schema.org/InStock",
+              url: `${BASE_URL}/destination/${code}`,
+            },
           }
         : null;
     const breadcrumbSchema = {
@@ -191,6 +227,7 @@ export const Route = createFileRoute("/destination/$code")({
                   breadcrumbSchema,
                   packageListSchema,
                   ...(webPageSchema ? [webPageSchema] : []),
+                  ...(offerSchema ? [offerSchema] : []),
                   ...(facts && facts.count > 0 ? [faqPageJsonLd(facts.faqs)] : []),
                 ],
               }),

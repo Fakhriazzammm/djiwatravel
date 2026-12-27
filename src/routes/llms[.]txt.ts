@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { buildLlmsTxt } from "@/lib/geo";
+import { buildLlmsTxt, buildPriceHighlights } from "@/lib/geo";
 import { readGeoConfig } from "@/lib/geo-config.server";
 import { publicFlightFaresEnabled } from "@/lib/public-flight-fares.server";
 import { travelGuides } from "@/lib/travel-guides";
@@ -14,8 +14,24 @@ export const Route = createFileRoute("/llms.txt")({
         const destinations = await import("@/lib/destination-availability.server")
           .then((m) => m.getListableDestinations(5_000))
           .catch(() => []);
+        const catalog = await import("@/lib/reseller-catalog-cache")
+          .then((m) => m.getResellerCatalog())
+          .catch(() => null);
+        const nameById = Object.fromEntries(
+          destinations.map((d) => [d.code.toUpperCase(), d.nameId]),
+        );
         const body = buildLlmsTxt({
           destinations: destinations.map((d) => ({ code: d.code, nameId: d.nameId })),
+          priceHighlights: catalog
+            ? buildPriceHighlights(
+                catalog.packages.map((pkg) => ({
+                  locationCodes: pkg.locationCodes,
+                  priceIdr: pkg.sellingPrice.sellingPriceIdr,
+                  sellable: pkg.available !== false,
+                })),
+                nameById,
+              )
+            : [],
           flightsEnabled: await publicFlightFaresEnabled().catch(() => false),
           guides: travelGuides.map((g) => ({
             slug: g.slug,

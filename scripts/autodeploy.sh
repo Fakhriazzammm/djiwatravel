@@ -190,3 +190,10 @@ fi
 echo "${TARGET}" > "${STATE_FILE}"
 ls -1dt .output.bak-* 2>/dev/null | tail -n +$((KEEP_BACKUPS + 1)) | xargs -r rm -rf || true
 echo "=== OK ${TARGET} ==="
+
+# Beri tahu mesin pencari (IndexNow → Bing, yang dipakai ChatGPT/Copilot/Perplexity) bahwa isi situs
+# berubah. Tidak fatal: kegagalan ping tidak boleh menggagalkan deploy yang sudah sehat.
+echo "--- indexnow ---"
+if ! node scripts/submit-indexnow.mjs; then
+  echo "PERINGATAN: IndexNow tidak menerima kiriman; halaman tetap tayang, tunggu siklus crawl." >&2
+fi

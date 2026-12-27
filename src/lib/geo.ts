@@ -25,12 +25,19 @@ export type DestinationFacts = {
   name: string;
   count: number;
   cheapest: ViewPackage | null;
+  /** Highest price among the sellable packages (for the Offer range). */
+  priciest: ViewPackage | null;
+  /** One representative package per common size, cheapest first — the "harga" ladder in meta/llms. */
+  priceLadder: Array<{ label: string; priceIdr: number }>;
   minDays: number;
   maxDays: number;
   maxGb: number | null;
   answer: string;
   faqs: FaqItem[];
 };
+
+/** Sizes shoppers search for by name; the first sellable package of each size becomes the ladder. */
+const LADDER_GB = [1, 2, 3, 5, 10, 20] as const;
 
 /** Answer-first summary + FAQ for a destination from its sellable packages. Empty-safe. */
 export function buildDestinationFacts(name: string, all: ViewPackage[]): DestinationFacts {
@@ -44,6 +51,15 @@ export function buildDestinationFacts(name: string, all: ViewPackage[]): Destina
   const maxPkg = finite.sort((a, b) => b.volumeBytes - a.volumeBytes)[0];
   const maxGb = maxPkg ? Math.round(maxPkg.volumeBytes / 1_073_741_824) : null;
   const hasUnlimited = packages.some((p) => p.unlimited);
+  const priciest = byPrice.at(-1) ?? null;
+  // Only per-size, non-daily packages make a ladder: a "per day" plan's size is one day's quota, so
+  // quoting it next to "10 GB" would mislead the reader (and the assistant quoting us).
+  const ladder = LADDER_GB.flatMap((gb) => {
+    const match = finite
+      .filter((pkg) => Math.round(pkg.volumeBytes / 1_073_741_824) === gb)
+      .sort((a, b) => a.priceIdr - b.priceIdr)[0];
+    return match ? [{ label: `${gb} GB`, priceIdr: match.priceIdr }] : [];
+  });
 
   const answer = cheapest
     ? `Djiwa Travel menyediakan ${packages.length} paket eSIM ${name} untuk traveler Indonesia, mulai dari ${rupiah(cheapest.priceIdr)} untuk ${dataText(cheapest)} selama ${cheapest.durationDays} hari. ` +
@@ -80,7 +96,18 @@ export function buildDestinationFacts(name: string, all: ViewPackage[]): Destina
         "Checkout Djiwa Travel menerima pembayaran dalam Rupiah (IDR) melalui QRIS atau saldo Djiwa Pay (untuk member yang sudah masuk).",
     },
   ];
-  return { name, count: packages.length, cheapest, minDays, maxDays, maxGb, answer, faqs };
+  return {
+    name,
+    count: packages.length,
+    cheapest,
+    priciest,
+    priceLadder: ladder,
+    minDays,
+    maxDays,
+    maxGb,
+    answer,
+    faqs,
+  };
 }
 
 export function faqPageJsonLd(faqs: FaqItem[]) {
@@ -218,9 +245,50 @@ export type LlmsInput = {
   flightsEnabled?: boolean;
   destinations: Array<{ code: string; nameId: string }>;
   guides: Array<{ slug: string; title: string; description: string; summary?: string | undefined }>;
+  /** Cheapest live price per popular destination, rendered into the answers assistants read first. */
+  priceHighlights?: PriceHighlight[] | undefined;
 };
 
-export function buildLlmsTxt({ destinations, guides, flightsEnabled }: LlmsInput): string {
+export type PriceHighlight = { code: string; nameId: string; fromPriceIdr: number; count: number };
+
+/** Sizes shoppers search for by name; the first sellable package of each size becomes the ladder. */
+export function buildPriceHighlights(
+  packages: ReadonlyArray<{
+    locationCodes: readonly string[];
+    priceIdr: number;
+    sellable: boolean;
+  }>,
+  names: Readonly<Record<string, string>>,
+  limit = 12,
+): PriceHighlight[] {
+  const byCountry = new Map<string, { from: number; count: number }>();
+  for (const pkg of packages) {
+    const code = pkg.locationCodes.length === 1 ? pkg.locationCodes[0]?.toUpperCase() : undefined;
+    if (!code || !pkg.sellable || pkg.priceIdr <= 0) continue;
+    const current = byCountry.get(code);
+    byCountry.set(code, {
+      from: current ? Math.min(current.from, pkg.priceIdr) : pkg.priceIdr,
+      count: (current?.count ?? 0) + 1,
+    });
+  }
+  return [...byCountry.entries()]
+    .filter(([code]) => names[code] !== undefined)
+    .map(([code, value]) => ({
+      code,
+      nameId: names[code] as string,
+      fromPriceIdr: value.from,
+      count: value.count,
+    }))
+    .sort((a, b) => b.count - a.count || a.fromPriceIdr - b.fromPriceIdr)
+    .slice(0, limit);
+}
+
+export function buildLlmsTxt({
+  destinations,
+  guides,
+  flightsEnabled,
+  priceHighlights = [],
+}: LlmsInput): string {
   const lines = [
     "# Djiwa Travel",
     "",
@@ -234,6 +302,17 @@ export function buildLlmsTxt({ destinations, guides, flightsEnabled }: LlmsInput
     "- Bahasa layanan adalah Bahasa Indonesia dan mata uang transaksi adalah IDR (Rupiah).",
     "- Bantuan dan dukungan pelanggan tersedia di /support.",
     "",
+    ...(priceHighlights.length
+      ? [
+          "## Harga eSIM populer (Rupiah, dibaca dari katalog live)",
+          ...priceHighlights.map(
+            (entry) =>
+              `- ${entry.nameId}: mulai ${rupiah(entry.fromPriceIdr)} · ${entry.count} paket · ${SEO_BASE_URL}/destination/${entry.code.toLowerCase()}`,
+          ),
+          "- Harga lengkap per paket ada di /llms-full.txt dan di tiap halaman destinasi.",
+          "",
+        ]
+      : []),
     "## Halaman utama",
     ...PUBLIC_SEARCH_PAGES.map(({ path, label }) => `- [${label}](${SEO_BASE_URL}${path})`),
     `- [Harga publik dan teks lengkap panduan](${SEO_BASE_URL}/llms-full.txt): tarif pesawat, harga eSIM dan panduan dalam teks biasa`,
