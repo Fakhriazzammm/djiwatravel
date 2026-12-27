@@ -283,9 +283,11 @@ function StockPill({ pkg }: { pkg: ViewPackage }) {
 
 type PackageTag = RowTag | undefined;
 
+// Terlaris & Favorit are the shop's two curated picks (10 GB / 20 GB, see CURATED_TAGS); the other
+// two are measured from the rows themselves.
 const TAG_BADGE: Record<RowTag, { label: string; className: string }> = {
-  best_seller: { label: "🔥 Paling laris", className: "bg-brand-red text-white" },
-  best_deal: { label: "💎 Paling hemat/GB", className: "bg-emerald-100 text-emerald-700" },
+  best_seller: { label: "🔥 Terlaris", className: "bg-brand-red text-white" },
+  best_deal: { label: "⭐ Favorit", className: "bg-emerald-100 text-emerald-700" },
   cheapest: { label: "💸 Harga termurah", className: "bg-sky-100 text-sky-700" },
   biggest: { label: "🚀 Kuota terbesar", className: "bg-violet-100 text-violet-700" },
 };

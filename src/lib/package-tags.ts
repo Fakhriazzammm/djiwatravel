@@ -1,14 +1,42 @@
+import { isDailyPlanName } from "./daily-plan-cap";
+import { packageDisplayedGb } from "./package-copy";
 import type { ViewPackage } from "./package-view";
 
 export type RowTag = "best_seller" | "best_deal" | "cheapest" | "biggest";
 
-const GB = 1024 ** 3;
+/**
+ * The two badges the shop picks on purpose ("Terlaris" and "Favorit"), expressed as data sizes
+ * instead of package codes so the pick follows the catalogue: every destination that sells a 10 GB
+ * package highlights that one, and its 20 GB package carries the second badge.
+ *
+ * These are merchandising choices, not measurements — which is why they live here in one place
+ * instead of being derived from sales. The two badges that *are* measurements (Termurah, Kuota
+ * terbesar) stay computed from the rows, and are dropped rather than moved onto a wrong package when
+ * a curated pick already took the row they belong to.
+ */
+export const CURATED_TAGS = { best_seller: 10, best_deal: 20 } as const;
+
+/** Cheapest package of exactly `gb` GB, ignoring "per day" plans (their size is one day's quota). */
+function packageOfSize(rows: readonly ViewPackage[], gb: number): ViewPackage | undefined {
+  return rows
+    .filter(
+      (pkg) =>
+        !pkg.unlimited &&
+        pkg.volumeBytes > 0 &&
+        !isDailyPlanName(pkg.name) &&
+        packageDisplayedGb(pkg.volumeBytes) === gb,
+    )
+    .reduce<ViewPackage | undefined>(
+      (cheapest, pkg) => (!cheapest || pkg.priceIdr < cheapest.priceIdr ? pkg : cheapest),
+      undefined,
+    );
+}
 
 /**
- * Badges for the rows on screen, from the rows themselves: Terlaris is the package the shop really
- * sells most (when it is in the list), Best Deal the lowest price per GB, Termurah the lowest price,
- * Kuota Terbesar the most data. Each badge goes to a different row, so they spread over the list
- * instead of piling on the first one. Needs at least three rows to say anything.
+ * Badges for the rows on screen. Terlaris and Favorit are the shop's two curated picks (see
+ * `CURATED_TAGS`); Termurah is the lowest price and Kuota terbesar the most data, both measured from
+ * the rows themselves. One badge per row, and a measured badge is never moved onto a package the
+ * claim would be false for. Needs at least three rows to say anything.
  */
 export function rowTags(
   rows: readonly ViewPackage[],
@@ -20,27 +48,40 @@ export function rowTags(
     if (pick && !tags.has(pick.packageCode)) tags.set(pick.packageCode, tag);
   };
   const buyable = rows.filter((pkg) => pkg.sellable);
-  const seller = buyable.find((pkg) => pkg.packageCode === bestSellerCode);
-  give("best_seller", seller);
   const finite = buyable.filter((pkg) => !pkg.unlimited && pkg.volumeBytes > 0);
-  const best = (list: readonly ViewPackage[], score: (pkg: ViewPackage) => number) =>
-    list
-      .filter((pkg) => !tags.has(pkg.packageCode))
-      .reduce<ViewPackage | undefined>(
-        (top, pkg) => (!top || score(pkg) < score(top) ? pkg : top),
-        undefined,
-      );
+
+  // Curated first, so the measured badges below can never take those rows away from them.
   give(
-    "best_deal",
-    best(finite, (pkg) => pkg.priceIdr / (pkg.volumeBytes / GB)),
+    "best_seller",
+    packageOfSize(finite, CURATED_TAGS.best_seller) ??
+      buyable.find((pkg) => pkg.packageCode === bestSellerCode),
   );
   give(
+    "best_deal",
+    packageOfSize(finite, CURATED_TAGS.best_deal) ??
+      finite.reduce<ViewPackage | undefined>(
+        (top, pkg) =>
+          !top || pkg.priceIdr / pkg.volumeBytes < top.priceIdr / top.volumeBytes ? pkg : top,
+        undefined,
+      ),
+  );
+
+  // Measured badges keep their true holder: the cheapest row overall and the biggest row overall.
+  // If that row is already described by a curated badge it is skipped, never reassigned to a
+  // package the label would be a lie about.
+  give(
     "cheapest",
-    best(buyable, (pkg) => pkg.priceIdr),
+    buyable.reduce<ViewPackage | undefined>(
+      (top, pkg) => (!top || pkg.priceIdr < top.priceIdr ? pkg : top),
+      undefined,
+    ),
   );
   give(
     "biggest",
-    best(finite, (pkg) => -pkg.volumeBytes),
+    finite.reduce<ViewPackage | undefined>(
+      (top, pkg) => (!top || pkg.volumeBytes > top.volumeBytes ? pkg : top),
+      undefined,
+    ),
   );
   return tags;
 }
