@@ -112,9 +112,9 @@ export const adminNavigationGroups = [
   {
     label: "Keuangan",
     items: [
+      ["Laporan Keuangan", "/admin/finance", Wallet],
       ["Pembayaran", "/admin/payments", CreditCard],
       ["Refund", "/admin/refunds", RotateCcw],
-      ["Laporan Keuangan", "/admin/finance", Wallet],
     ],
   },
   {

@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { requireAdmin } from "@/lib/admin-guard";
 import { getTravelFinanceReport } from "@/lib/admin-finance.fn";
+import type { OrderProfitRow } from "@/lib/admin-finance.server";
 import { formatAdminDateTime } from "@/lib/admin-display";
 import {
   AdminShell,
@@ -38,6 +39,38 @@ export const Route = createFileRoute("/admin/finance")({
 
 function amount(value: number, masked: boolean) {
   return masked ? "••••" : `Rp${value.toLocaleString("id-ID")}`;
+}
+
+function delta(now: number, before: number | undefined) {
+  if (!before) return "";
+  const v = Math.round(((now - before) / Math.abs(before)) * 100);
+  return ` · ${v >= 0 ? "▲" : "▼"} ${Math.abs(v)}% vs periode lalu`;
+}
+
+function downloadCsv(rows: OrderProfitRow[]) {
+  const q = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+  const lines = [
+    ["Pesanan", "Dibayar", "Paket", "Harga jual", "Harga beli", "Fee", "Untung"].map(q).join(","),
+    ...rows.map((r) =>
+      [
+        r.orderCode,
+        r.paidAt ?? "",
+        r.packageName,
+        r.revenue,
+        r.providerCost,
+        r.gatewayFee,
+        r.profit,
+      ]
+        .map(q)
+        .join(","),
+    ),
+  ];
+  const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `laporan-keuangan-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 function AdminFinance() {
@@ -124,7 +157,7 @@ function AdminFinance() {
               {
                 label: "Omzet",
                 value: amount(view.profit.revenue, privateMode),
-                detail: `${view.profit.orders} pesanan dibayar`,
+                detail: `${view.profit.orders} pesanan dibayar${delta(view.profit.revenue, view.profit.previous?.revenue)}`,
                 tone: "good",
               },
               {
@@ -142,7 +175,7 @@ function AdminFinance() {
               {
                 label: "Untung bersih",
                 value: amount(view.profit.profit, privateMode),
-                detail: "Omzet - modal - fee",
+                detail: `Omzet - modal - fee${delta(view.profit.profit, view.profit.previous?.profit)}`,
                 tone: view.profit.profit >= 0 ? "good" : "danger",
               },
               {
@@ -154,7 +187,56 @@ function AdminFinance() {
               },
             ]}
           />
+          <div className="grid gap-3 lg:grid-cols-2">
+            <AdminSurface as="article" className="p-3.5">
+              <SectionHeading
+                title="Paket paling untung"
+                detail="Urut dari laba kotor (jual - beli)."
+              />
+              <table className="mt-2 w-full text-sm">
+                <tbody>
+                  {view.profit.byPackage.map((p) => (
+                    <tr key={p.name} className="border-t border-border/60">
+                      <td className="py-1.5">{p.name}</td>
+                      <td className="py-1.5 text-right text-muted-foreground">{p.units}x</td>
+                      <td className="py-1.5 text-right">{amount(p.revenue, privateMode)}</td>
+                      <td className="py-1.5 text-right font-semibold text-green-600">
+                        {amount(p.profit, privateMode)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </AdminSurface>
+            <AdminSurface as="article" className="p-3.5">
+              <SectionHeading
+                title="Metode pembayaran"
+                detail="Omzet dan estimasi fee per metode."
+              />
+              <table className="mt-2 w-full text-sm">
+                <tbody>
+                  {view.profit.byMethod.map((m) => (
+                    <tr key={m.method} className="border-t border-border/60">
+                      <td className="py-1.5">{m.method}</td>
+                      <td className="py-1.5 text-right text-muted-foreground">{m.orders}x</td>
+                      <td className="py-1.5 text-right">{amount(m.revenue, privateMode)}</td>
+                      <td className="py-1.5 text-right text-muted-foreground">
+                        fee {amount(m.fee, privateMode)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </AdminSurface>
+          </div>
           <AdminSurface as="article" className="p-3.5">
+            <button
+              type="button"
+              onClick={() => downloadCsv(view.profit!.rows)}
+              className="float-right min-h-8 border border-border px-3 text-xs font-semibold"
+            >
+              Unduh CSV
+            </button>
             <SectionHeading
               title="Untung per pesanan"
               detail="Harga jual dikurangi harga beli provider dan estimasi fee Mayar, dihitung otomatis dari tiap pesanan dibayar."
