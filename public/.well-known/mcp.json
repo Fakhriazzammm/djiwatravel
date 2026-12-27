@@ -5,6 +5,14 @@
   "url": "https://djiwatravel.com/mcp",
   "protocolVersion": "2025-06-18",
   "tools": ["search_packages", "get_price", "create_checkout_link", "order_status"],
+  "clients": {
+    "url_only": ["Claude", "Cursor", "Windsurf", "Zed", "n8n", "Hermes", "Grok/xAI"],
+    "requires_app": ["ChatGPT", "Meta Muse"]
+  },
+  "auth": {
+    "current": "public catalog only (no credentials accepted)",
+    "planned": "OAuth 2.1 account linking for my_esims, my_quota, my_orders"
+  },
   "documentation": "https://djiwatravel.com/prices.json",
   "site": "https://djiwatravel.com"
 }

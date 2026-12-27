@@ -161,9 +161,23 @@ function UntukAi() {
           </h2>
           <p className="mt-1 text-[14px] leading-6 text-muted-foreground">
             Gemini AI Mode untuk pembelian langsung baru tersedia untuk produk di Amerika Serikat,
-            Kanada, dan Australia. Untuk sekarang, Gemini Enterprise, Gemini CLI, Cursor, dan klien
-            MCP lain bisa memakai URL yang sama.
+            Kanada, dan Australia. Gemini Enterprise dan Gemini CLI bisa memakai URL yang sama.
           </p>
+          <ul className="mt-2 space-y-1 text-[13.5px] leading-6 text-muted-foreground">
+            <li>
+              <b>Tempel URL saja:</b> Claude, Cursor, Windsurf, Zed, n8n, Hermes, Grok/xAI (lewat
+              klien MCP), dan agent buatan sendiri.
+            </li>
+            <li>
+              <b>Butuh app/resmi:</b> ChatGPT (Apps SDK) dan Meta Muse — keduanya memakai MCP yang
+              sama, tapi harus didaftarkan sebagai app di platform masing-masing.
+            </li>
+            <li>
+              <b>Status akses:</b> saat ini server hanya membuka <b>katalog publik</b>. Untuk
+              melihat eSIM, sisa kuota, dan riwayat pesananmu sendiri, sambungkan akun lewat OAuth
+              (sedang disiapkan; token bisa dicabut dari Profil).
+            </li>
+          </ul>
         </section>
 
         <section className="mt-6" aria-labelledby="contoh">
