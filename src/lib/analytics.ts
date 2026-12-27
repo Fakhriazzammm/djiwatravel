@@ -190,9 +190,12 @@ function sendSiteEvent(name: SiteEventName, path: string, target?: string) {
         ...(attribution.medium ? { utmMedium: attribution.medium } : {}),
         ...(visitorId ? { visitorId } : {}),
         device: deviceFromWidth(window.innerWidth),
+        standalone: window.matchMedia?.("(display-mode: standalone)").matches ?? false,
       }),
       keepalive: true,
-      credentials: "omit",
+      // The session cookie is sent only with consent, so the server can link the visit to the
+      // signed-in account; without consent the event stays anonymous.
+      credentials: visitorId ? "same-origin" : "omit",
     }).catch(() => {
       // Measurement must never affect storefront behavior.
     });

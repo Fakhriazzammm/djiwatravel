@@ -58,6 +58,8 @@ export const siteEventInput = z.object({
     .regex(/^[A-Za-z0-9_-]{8,64}$/)
     .optional(),
   device: z.enum(["mobile", "tablet", "desktop", "other"]).default("other"),
+  /** Installed app (display-mode: standalone) vs browser tab. */
+  standalone: z.boolean().optional(),
 });
 export type SiteEventInput = z.infer<typeof siteEventInput>;
 

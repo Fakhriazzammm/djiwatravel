@@ -38,6 +38,7 @@ const DETAIL_TABS = [
   { id: "linimasa", label: "Linimasa" },
   { id: "pesanan", label: "Pesanan" },
   { id: "perilaku", label: "Perilaku" },
+  { id: "aktivitas", label: "Aktivitas" },
   { id: "data", label: "Data & persetujuan" },
 ] as const;
 type DetailTab = (typeof DETAIL_TABS)[number]["id"];
@@ -555,6 +556,60 @@ function AdminCustomerDetail() {
               </p>
             </AdminSurface>
           </div>
+        )}
+
+        {tab === "aktivitas" && (
+          <AdminSurface className="p-4">
+            {!customer.visits || customer.visits.total === 0 ? (
+              <Empty>
+                {customer.kind === "guest"
+                  ? "Tamu tanpa akun tidak dilacak per orang."
+                  : "Belum ada kunjungan tertaut. Kunjungan hanya tercatat setelah pelanggan menyetujui analitik dan login."}
+              </Empty>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {[
+                    ["Tampilan halaman", String(customer.visits.total)],
+                    ["Hari aktif", String(customer.visits.activeDays)],
+                    ["Terakhir terlihat", formatAdminDateTime(customer.visits.lastAt)],
+                    [
+                      "Dari aplikasi terpasang",
+                      customer.visits.appShare === null ? "—" : `${customer.visits.appShare}%`,
+                    ],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <p className={MONO}>{label}</p>
+                      <p className="mt-1 text-sm font-semibold tabular-nums">{value}</p>
+                    </div>
+                  ))}
+                </div>
+                <p className={`${MONO} mt-4`}>Kunjungan terakhir</p>
+                <table className="mt-2 w-full text-left text-[13px]">
+                  <thead>
+                    <tr className="text-[11px] text-muted-foreground">
+                      <th className="py-1 font-medium">Waktu</th>
+                      <th className="py-1 font-medium">Halaman</th>
+                      <th className="py-1 font-medium">Perangkat</th>
+                      <th className="py-1 font-medium">Mode</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {customer.visits.recent.map((v, index) => (
+                      <tr key={`${v.at}-${index}`} className="border-t border-border">
+                        <td className="py-1.5 tabular-nums">{formatAdminDateTime(v.at)}</td>
+                        <td className="py-1.5 font-mono text-[12px]">{v.path}</td>
+                        <td className="py-1.5">{v.device}</td>
+                        <td className="py-1.5">
+                          {v.standalone === null ? "—" : v.standalone ? "Aplikasi" : "Web"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            )}
+          </AdminSurface>
         )}
 
         {tab === "pesanan" && (

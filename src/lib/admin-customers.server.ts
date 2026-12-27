@@ -97,10 +97,12 @@ const PEOPLE_CTE = `
            (coalesce(oc.spend, 0) + coalesce(sc.spend, 0))::numeric as spend_idr,
            coalesce(tc.n, 0)::int as trip_count, coalesce(sc.n, 0)::int as shopping_count,
            coalesce(fc.n, 0)::int as feed_post_count,
-           greatest(cp.updated_at, oc.latest, sc.latest, tc.latest, fc.latest) as last_activity_at,
+           greatest(cp.updated_at, oc.latest, sc.latest, tc.latest, fc.latest, ve.latest) as last_activity_at,
            least(cp.created_at, oc.first, sc.first, tc.first, fc.first) as first_seen_at
       from subjects sub
       left join public.customer_profiles cp on cp.auth_user_id = sub.s
+      left join lateral (select max(created_at) as latest from public.site_events
+                          where customer_auth_subject = sub.s) ve on true
       left join lateral (select a.email, a.whatsapp from public.guest_order_access a
                            join public.customer_orders o on o.id = a.order_id
                           where o.customer_auth_subject = sub.s order by a.created_at desc limit 1) ca on true
@@ -490,6 +492,15 @@ export type AdminCustomerDetail = {
     createdAt: string;
   }[];
   consents: { purpose: string; granted: boolean; at: string; source: string }[];
+  /** Consented site visits linked to this account; null for guests or before migration 108. */
+  visits: {
+    total: number;
+    activeDays: number;
+    firstAt: string | null;
+    lastAt: string | null;
+    appShare: number | null;
+    recent: { at: string; path: string; device: string; standalone: boolean | null }[];
+  } | null;
 } | null;
 
 export const adminCustomerDetailInput = (data: { id?: string } = {}) => ({
@@ -624,6 +635,46 @@ export async function getAdminCustomerDetailHandler({
     if (!known) return null;
   }
 
+  let visits: NonNullable<AdminCustomerDetail>["visits"] = null;
+  if (!guest) {
+    try {
+      const [sum, recent] = await Promise.all([
+        pool.query(
+          `select count(*)::int as total,
+                  count(distinct (created_at at time zone 'Asia/Jakarta')::date)::int as days,
+                  min(created_at) as first_at, max(created_at) as last_at,
+                  count(*) filter (where standalone)::int as app_views
+             from public.site_events
+            where customer_auth_subject = $1 and event_name = 'page_view'`,
+          [id],
+        ),
+        pool.query(
+          `select created_at, path, device, standalone from public.site_events
+            where customer_auth_subject = $1 and event_name = 'page_view'
+            order by created_at desc limit 50`,
+          [id],
+        ),
+      ]);
+      const r = sum.rows[0] as Record<string, unknown>;
+      const total = Number(r["total"] ?? 0);
+      visits = {
+        total,
+        activeDays: Number(r["days"] ?? 0),
+        firstAt: r["first_at"] ? new Date(String(r["first_at"])).toISOString() : null,
+        lastAt: r["last_at"] ? new Date(String(r["last_at"])).toISOString() : null,
+        appShare: total ? Math.round((Number(r["app_views"] ?? 0) / total) * 100) : null,
+        recent: recent.rows.map((row: Record<string, unknown>) => ({
+          at: new Date(String(row["created_at"])).toISOString(),
+          path: String(row["path"]),
+          device: String(row["device"] ?? "other"),
+          standalone: row["standalone"] === null ? null : Boolean(row["standalone"]),
+        })),
+      };
+    } catch {
+      // Migration 108 not applied yet: the rest of the detail page does not depend on it.
+    }
+  }
+
   // Reading a customer's contact details is itself recorded.
   try {
     const actor = (await getAdminEmailHandler()) ?? "admin";
@@ -695,6 +746,7 @@ export async function getAdminCustomerDetailHandler({
       comments: Number(social.rows[0]?.["comments"] ?? 0),
       likes: Number(social.rows[0]?.["likes"] ?? 0),
     },
+    visits,
     consents: consents.rows.map((row) => ({
       purpose: String(row["purpose"]),
       granted: Boolean(row["granted"]),

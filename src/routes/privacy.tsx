@@ -36,9 +36,10 @@ function Privacy() {
             Selalu aktif: cookie sesi masuk, akses pesanan, dan pilihan banner cookie (1 tahun),
             serta preferensi seperti asal penerbangan dan tampilan yang sudah kamu tutup. Hanya
             setelah kamu menekan “Setuju” di banner: Google Analytics 4 (tanpa personalisasi iklan),
-            analitik internal untuk sesi dan asal kampanye, dan skrip mitra tiket pesawat
-            (Travelpayouts). Pilihan ini berlaku per perangkat dan bisa diubah di Profil › Privasi &
-            data.
+            analitik internal untuk sesi dan asal kampanye (jika kamu sedang masuk, kunjungan
+            halaman ditautkan ke akunmu dan hanya terlihat oleh admin), dan skrip mitra tiket
+            pesawat (Travelpayouts). Pilihan ini berlaku per perangkat dan bisa diubah di Profil ›
+            Privasi & data.
           </p>
         </section>
         <section className="border-t border-border px-4 py-3">

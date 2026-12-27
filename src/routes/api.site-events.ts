@@ -13,10 +13,23 @@ export const Route = createFileRoute("/api/site-events")({
             return Response.json({ error: "Terlalu besar" }, { status: 413, headers });
           }
           const { recordSiteEvent } = await import("@/lib/site-events.server");
+          const { resolveOptionalCustomerSession } = await import("@/lib/guest-session");
+          const { requireBetterAuthUser } = await import("@/lib/customer-profile.server");
+          // Ownership comes from the verified session only; a failed lookup means anonymous.
+          const body: unknown = JSON.parse(text);
+          const consented =
+            typeof body === "object" && body !== null && "visitorId" in body && !!body.visitorId;
+          const member = consented
+            ? await resolveOptionalCustomerSession(
+                request.headers.get("cookie") ?? "",
+                requireBetterAuthUser,
+              ).catch(() => null)
+            : null;
           return Response.json(
             await recordSiteEvent(
-              JSON.parse(text),
+              body,
               request.headers.get("cf-ipcountry") ?? request.headers.get("x-vercel-ip-country"),
+              member?.id ?? null,
             ),
             { headers },
           );

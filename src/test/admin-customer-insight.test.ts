@@ -16,6 +16,7 @@ const NOW = Date.parse("2026-11-20T00:00:00Z");
 function make(over: Partial<D> = {}): D {
   return {
     id: "u1",
+    visits: null,
     kind: "member",
     displayName: "Rani",
     email: "r@example.com",
@@ -49,6 +50,20 @@ const order = (over: Partial<D["orders"][number]> = {}): D["orders"][number] => 
 });
 
 describe("customer insight", () => {
+  it("scores consented repeat visits", () => {
+    const visits = (activeDays: number) => ({
+      total: 5,
+      activeDays,
+      firstAt: null,
+      lastAt: null,
+      appShare: null,
+      recent: [],
+    });
+    const base = engagementScore(make());
+    expect(engagementScore(make({ visits: visits(1) }))).toBe(base + 3);
+    expect(engagementScore(make({ visits: visits(3) }))).toBe(base + 7);
+  });
+
   it("adds paid eSIM, paid Titip Belanja and paid Kirim Barang, ignoring unpaid ones", () => {
     const d = make({
       orders: [order(), order({ id: "o2", status: "PENDING", paidAt: null, total: "99999" })],

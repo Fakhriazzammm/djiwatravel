@@ -24,6 +24,7 @@ const countryOf = (value: string | null | undefined) =>
 export async function recordSiteEvent(
   raw: unknown,
   country?: string | null,
+  memberSubject?: string | null,
 ): Promise<{ ok: true }> {
   const input: SiteEventInput = siteEventInput.parse(raw);
   const base = [
@@ -35,18 +36,23 @@ export async function recordSiteEvent(
     input.utmSource ?? null,
     input.device,
   ];
+  // Only a consented visitor (visitorId exists only after "Setuju") can be tied to an account.
+  const subject = input.visitorId ? (memberSubject ?? null) : null;
   try {
     try {
       await pool.query(
         `insert into site_events (event_name, path, target, session_id, referrer_host, utm_source, device,
-                                  utm_campaign, utm_medium, visitor_id, country)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+                                  utm_campaign, utm_medium, visitor_id, country,
+                                  customer_auth_subject, standalone)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
         [
           ...base,
           input.utmCampaign ?? null,
           input.utmMedium ?? null,
           input.visitorId ?? null,
           countryOf(country),
+          subject,
+          input.standalone ?? null,
         ],
       );
     } catch (error) {

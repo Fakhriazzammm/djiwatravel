@@ -48,7 +48,7 @@ export function featureUsage(detail: Detail): FeatureUse[] {
   ];
 }
 
-/** 0-100: features tried, a paid purchase, a complete profile and answered consents. */
+/** 0-100: features tried, a paid purchase, a complete profile, answered consents and repeat visits. */
 export function engagementScore(detail: Detail): number {
   let score = 0;
   for (const f of featureUsage(detail)) if (f.count > 0) score += f.weight;
@@ -57,6 +57,9 @@ export function engagementScore(detail: Detail): number {
     score += 5;
   if (detail.whatsapp) score += 3;
   if (detail.consents.length > 0) score += 2;
+  // Consented visits (null before migration 108 or for guests): returning use counts as engagement.
+  if (detail.visits && detail.visits.total > 0) score += 3;
+  if (detail.visits && detail.visits.activeDays >= 3) score += 4;
   return Math.min(100, score);
 }
 
