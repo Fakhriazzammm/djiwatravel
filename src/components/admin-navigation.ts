@@ -114,6 +114,8 @@ export const adminNavigationGroups = [
       adminNavigation[7],
       ["Tulis email", "/admin/email-editor", Mail],
       ["Tulis notifikasi", "/admin/notifications-compose", Bell],
+      adminNavigation[9],
+      ["SEO & Google", "/admin/settings#marketing", Tags],
     ],
   },
   {
@@ -123,10 +125,6 @@ export const adminNavigationGroups = [
       ["Pembayaran", "/admin/payments", CreditCard],
       ["Refund", "/admin/refunds", RotateCcw],
     ],
-  },
-  {
-    label: "Pemasaran",
-    items: [adminNavigation[9], ["SEO & Google", "/admin/settings#marketing", Tags]],
   },
   {
     label: "Sistem",
@@ -215,9 +213,13 @@ export const adminSidebar: readonly { label: string; items: readonly AdminSideba
         href: "/admin/email",
         icon: Mail,
         group: "Marketing",
-        also: ["/admin/notifications", "/admin/notifications-compose", "/admin/email-editor"],
+        also: [
+          "/admin/notifications",
+          "/admin/notifications-compose",
+          "/admin/email-editor",
+          "/admin/affiliates",
+        ],
       },
-      { label: "Pemasaran", href: "/admin/affiliates", icon: Handshake, group: "Pemasaran" },
       {
         label: "Sistem",
         href: "/admin/settings",
