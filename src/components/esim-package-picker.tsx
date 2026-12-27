@@ -7,7 +7,7 @@ import { bestValuePackage, defaultPackage, durationBuckets } from "@/lib/package
 import type { ViewPackage } from "@/lib/package-view";
 import { springSnappy } from "@/lib/motion";
 import { QuotaKindGroup } from "@/components/quota-kind-group";
-import { QUOTA_KINDS, groupByQuotaKind } from "@/lib/destination-days";
+import { QUOTA_KINDS, groupByQuotaKind, quotaBehavior } from "@/lib/destination-days";
 
 const rupiah = (value: number) => `Rp${value.toLocaleString("id-ID")}`;
 
@@ -128,6 +128,7 @@ export function EsimPackagePicker({
                         {uniformDays !== null
                           ? `Aktif ${uniformDays} hari`
                           : validityLabel(pkg.durationDays)}
+                        {quotaBehavior(pkg) ? ` · ${quotaBehavior(pkg)}` : ""}
                         {!pkg.sellable
                           ? pkg.preorderAvailable
                             ? " · Pre-order"

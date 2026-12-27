@@ -82,9 +82,9 @@ export const QUOTA_KINDS = {
     hint: "Satu kuota untuk seluruh masa pakai. Kalau habis, internet berhenti sampai kamu beli paket lagi.",
   },
   renewing: {
-    label: "Kuota isi ulang tiap hari",
-    short: "Isi ulang tiap hari",
-    hint: "Kuota kembali penuh setiap hari. Habis hari ini, besok bisa dipakai lagi tanpa beli ulang.",
+    label: "Langganan kuota harian",
+    short: "Langganan harian",
+    hint: "Kuota diperbarui otomatis tiap hari selama masa aktif. Habis hari ini, besok terisi lagi tanpa beli ulang.",
   },
 } as const;
 
@@ -100,4 +100,12 @@ export function groupByQuotaKind<T extends Pick<ViewPackage, "name">>(
   return (["once", "renewing"] as const)
     .map((kind) => ({ kind, packages: packages.filter((pkg) => quotaKindOf(pkg) === kind) }))
     .filter((group) => group.packages.length > 0);
+}
+
+/** What happens once a renewing plan's daily allowance is used up; null for one-off plans. */
+export function quotaBehavior(pkg: Pick<ViewPackage, "name">): string | null {
+  if (!isDailyQuota(pkg)) return null;
+  return /lanjut lambat/i.test(pkg.name)
+    ? "Habis: lanjut lambat"
+    : "Habis: berhenti s.d. besok";
 }

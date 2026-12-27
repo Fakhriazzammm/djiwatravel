@@ -18,6 +18,7 @@ import {
   isDailyQuota,
   QUOTA_KINDS,
   groupByQuotaKind,
+  quotaBehavior,
   quotaKindOf,
   matchPackagesForDays,
   pricePerChosenDay,
@@ -414,6 +415,7 @@ function PlanRow({
           </span>
           <span className="mt-0.5 block truncate text-[11.5px] text-muted-foreground">
             {bonusDays ? `🎁 Bonus aktif ${bonusDays} hari` : `${pkg.durationDays} hari`}
+            {quotaBehavior(pkg) ? ` · ${quotaBehavior(pkg)}` : ""}
             {note ? ` · ${note}` : ""}
           </span>
         </span>
