@@ -607,6 +607,15 @@ function Profile() {
 
       <h2 className={capClass}>Program</h2>
       <nav aria-label="Program" className={groupClass}>
+        <Link to="/untuk-ai" className={rowClass}>
+          <span className="flex-1">
+            Beli lewat ChatGPT, Claude &amp; Gemini
+            <span className="block text-[13px] font-normal text-muted-foreground">
+              Hubungkan asisten AI ke katalog Djiwa Travel
+            </span>
+          </span>
+          <RowChevron />
+        </Link>
         <Link to="/affiliate" className={rowClass}>
           <span className="flex-1">
             Affiliate
