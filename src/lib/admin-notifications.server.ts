@@ -32,13 +32,14 @@ export async function getAdminNotificationsHandler() {
       where created_at > now() - interval '30 days' group by type order by count desc limit 12`),
     pool.query(`
       select n.id, n.type, n.title, n.recipient_customer_auth_subject subject, n.created_at, n.expires_at,
-        s.read_at, s.archived_at, s.deleted_at,
+        s.read_at, s.archived_at, s.deleted_at, s.clicked_at, cp.display_name, cp.email,
         coalesce((select count(*) from notification_delivery_attempts d where d.notification_id = n.id and d.status = 'SENT'), 0)::int sent,
         coalesce((select count(*) from notification_delivery_attempts d where d.notification_id = n.id and d.status = 'FAILED'), 0)::int failed
       from customer_notifications n
       left join customer_notification_states s on s.notification_id = n.id
         and s.recipient_customer_auth_subject = n.recipient_customer_auth_subject
-      order by n.created_at desc limit 100`),
+      left join customer_profiles cp on cp.auth_user_id = n.recipient_customer_auth_subject
+      order by n.created_at desc limit 200`),
   ]);
   const subs = await pool.query(
     `select count(*)::int count from customer_push_subscriptions where active`,
@@ -62,7 +63,12 @@ export async function getAdminNotificationsHandler() {
       type: r.type as string,
       category: notificationCategory(r.type as string),
       title: r.title as string,
-      recipient: mask(r.subject as string),
+      recipient:
+        (r.display_name as string | null) ||
+        (r.email as string | null) ||
+        mask(r.subject as string),
+      recipientEmail: (r.email as string | null) ?? null,
+      clicked: !!r.clicked_at,
       createdAt: new Date(r.created_at as string).toISOString(),
       expired: !!r.expires_at && new Date(r.expires_at as string) <= new Date(),
       read: !!r.read_at,

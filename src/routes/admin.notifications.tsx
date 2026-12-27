@@ -32,6 +32,16 @@ function AdminNotifications() {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<"all" | "unread" | "read" | "revoked">("all");
+  const shown = items.filter(
+    (i) =>
+      (filter === "all" ||
+        (filter === "revoked" ? i.expired : !i.expired && (filter === "read") === i.read)) &&
+      `${i.title} ${i.recipient} ${i.recipientEmail ?? ""}`
+        .toLowerCase()
+        .includes(q.trim().toLowerCase()),
+  );
   const readRate = stats.total ? Math.round((stats.read / stats.total) * 100) : 0;
 
   const revoke = async () => {
@@ -164,74 +174,55 @@ function AdminNotifications() {
         <AdminSurface className="p-3">
           <SectionHeading
             title="Notifikasi terbaru"
-            detail="ID penerima disamarkan. Menarik notifikasi membuatnya kedaluwarsa dan hilang dari inbox pelanggan."
+            detail={`${shown.length} dari ${items.length} terakhir. Menarik notifikasi menghapusnya dari inbox pelanggan.`}
           />
-          {items.length === 0 ? (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Cari judul, nama, atau email"
+              className="min-h-10 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-xs"
+            />
+            {(["all", "unread", "read", "revoked"] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setFilter(f)}
+                className={`min-h-10 rounded-xl px-3 text-xs font-semibold ${filter === f ? "bg-primary text-primary-foreground" : "border border-border"}`}
+              >
+                {{ all: "Semua", unread: "Belum dibaca", read: "Dibaca", revoked: "Ditarik" }[f]}
+              </button>
+            ))}
+          </div>
+          {shown.length === 0 ? (
             <div className="mt-3 rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
-              Belum ada notifikasi.
+              Tidak ada notifikasi yang cocok.
             </div>
           ) : (
-            <>
-              <div className="mt-3 hidden overflow-x-auto md:block">
-                <table className="w-full min-w-[820px] text-left text-sm">
-                  <thead className="border-b text-xs text-muted-foreground">
-                    <tr>
-                      <th className="p-2">Notifikasi</th>
-                      <th className="p-2">Penerima</th>
-                      <th className="p-2">Status pelanggan</th>
-                      <th className="p-2">Push</th>
-                      <th className="p-2">Dibuat</th>
-                      <th className="p-2">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {items.map((item) => (
-                      <tr key={item.id} className="border-b align-top last:border-0">
-                        <td className="p-2">
-                          <div className="font-semibold">{item.title}</div>
-                          <div className="mt-0.5 text-[11px] text-muted-foreground">
-                            {categoryLabel[item.category]} · {item.type}
-                          </div>
-                        </td>
-                        <td className="p-2 font-mono text-xs">{item.recipient}</td>
-                        <td className="p-2">
-                          <StatusPill tone={statusTone(item)}>{statusLabel(item)}</StatusPill>
-                        </td>
-                        <td className="p-2 text-xs">{push(item)}</td>
-                        <td className="p-2 text-xs text-muted-foreground">
-                          {formatAdminDateTime(item.createdAt)}
-                        </td>
-                        <td className="p-2">{actions(item)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="mt-3 space-y-2 md:hidden">
-                {items.map((item) => (
-                  <article key={item.id} className="rounded-xl border border-border/70 p-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold">{item.title}</div>
-                        <div className="mt-0.5 text-[11px] text-muted-foreground">
-                          {categoryLabel[item.category]} · {item.type}
-                        </div>
-                      </div>
+            <ul className="mt-2 divide-y divide-border">
+              {shown.map((item) => (
+                <li key={item.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-semibold">{item.title}</p>
                       <StatusPill tone={statusTone(item)}>{statusLabel(item)}</StatusPill>
+                      {item.clicked && <StatusPill tone="good">Diklik</StatusPill>}
                     </div>
-                    <p className="mt-2 font-mono text-xs">{item.recipient}</p>
-                    <p className="mt-1 text-xs">
-                      {push(item)}
-                      <span className="text-muted-foreground">
-                        {" "}
-                        · {formatAdminDateTime(item.createdAt)}
-                      </span>
+                    <p className="mt-0.5 text-xs">
+                      <span className="font-medium">{item.recipient}</span>
+                      {item.recipientEmail && item.recipientEmail !== item.recipient && (
+                        <span className="text-muted-foreground"> · {item.recipientEmail}</span>
+                      )}
                     </p>
-                    <div className="mt-2">{actions(item)}</div>
-                  </article>
-                ))}
-              </div>
-            </>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {categoryLabel[item.category]} · {formatAdminDateTime(item.createdAt)} · push:{" "}
+                      {push(item)}
+                    </p>
+                  </div>
+                  <div className="shrink-0">{actions(item)}</div>
+                </li>
+              ))}
+            </ul>
           )}
         </AdminSurface>
       </div>
