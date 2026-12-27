@@ -10,8 +10,13 @@
     "requires_app": ["ChatGPT", "Meta Muse"]
   },
   "auth": {
-    "current": "public catalog only (no credentials accepted)",
-    "planned": "OAuth 2.1 account linking for my_esims, my_quota, my_orders"
+    "type": "oauth2",
+    "authorization_server": "https://djiwatravel.com/.well-known/oauth-authorization-server",
+    "protected_resource": "https://djiwatravel.com/.well-known/oauth-protected-resource",
+    "scopes": ["orders:read", "esim:read"],
+    "account_tools": ["my_orders", "my_esims", "my_quota"],
+    "revoke": "https://djiwatravel.com/oauth/revoke",
+    "sign_in": "Google via Better Auth"
   },
   "documentation": "https://djiwatravel.com/prices.json",
   "site": "https://djiwatravel.com"

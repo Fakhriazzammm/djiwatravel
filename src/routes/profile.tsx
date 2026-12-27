@@ -1,4 +1,5 @@
 import { InstallAppCard } from "@/components/install-app-card";
+import { McpAccessCard } from "@/components/mcp-access-card";
 import { PushOptInRow } from "@/components/push-opt-in-row";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
@@ -604,6 +605,8 @@ function Profile() {
           <RowChevron />
         </Link>
       </nav>
+
+      <McpAccessCard />
 
       <h2 className={capClass}>Program</h2>
       <nav aria-label="Program" className={groupClass}>

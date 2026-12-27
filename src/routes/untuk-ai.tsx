@@ -173,9 +173,13 @@ function UntukAi() {
               sama, tapi harus didaftarkan sebagai app di platform masing-masing.
             </li>
             <li>
-              <b>Status akses:</b> saat ini server hanya membuka <b>katalog publik</b>. Untuk
-              melihat eSIM, sisa kuota, dan riwayat pesananmu sendiri, sambungkan akun lewat OAuth
-              (sedang disiapkan; token bisa dicabut dari Profil).
+              <b>Akun tersambung (aktif):</b> dengan OAuth, asisten bisa membuka{" "}
+              <b>my_orders, my_esims, my_quota</b> — pesanan, eSIM, dan sisa kuotamu sendiri. Masuk
+              dengan Google, setujui scope-nya, dan cabut kapan saja dari <b>Profil → Akses AI</b>.
+            </li>
+            <li>
+              <b>Tanpa menyambungkan akun:</b> asisten tetap bisa mencari paket, membaca harga, dan
+              membuat tautan checkout (katalog publik).
             </li>
           </ul>
         </section>
