@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { toViewPackage, toViewPackages } from "@/lib/package-view";
+import {
+  isDailyPlanName,
+  toViewPackage,
+  toViewPackages,
+  validityLabelFor,
+} from "@/lib/package-view";
 import type { ResellerCatalogPackage } from "@/lib/esim-access-catalog";
 
 const full = {
@@ -64,5 +69,37 @@ describe("toViewPackage", () => {
 
   it("maps a whole list", () => {
     expect(toViewPackages([full, full])).toHaveLength(2);
+  });
+});
+
+// "Bonus aktif 365 hari" on a per-day plan reads as a year of daily data; the label must say what
+// the customer actually gets instead (a renewing daily quota with an expiry date).
+describe("validityLabelFor", () => {
+  it("describes a per-day plan by its quota and expiry, not as bonus days", () => {
+    const label = validityLabelFor({ name: "Jepang 1 GB per hari", durationDays: 365 });
+    expect(label).toBe("Kuota harian · berlaku hingga 365 hari");
+    expect(label).not.toContain("Bonus");
+  });
+
+  it("keeps the bonus wording for a one-off plan with long validity", () => {
+    expect(validityLabelFor({ name: "Jepang 10 GB", durationDays: 365 })).toBe(
+      "🎁 Bonus aktif 365 hari",
+    );
+    expect(validityLabelFor({ name: "Jepang 10 GB", durationDays: 30 })).toBe("30 hari");
+  });
+
+  it("recognises the provider's per-day naming in every language it ships", () => {
+    for (const name of [
+      "Japan 1GB/Day",
+      "Japan 1GB per day",
+      "Jepang 1 GB per hari",
+      "Japan Daily 2GB",
+      "Japan harian 3GB",
+    ]) {
+      expect(isDailyPlanName(name)).toBe(true);
+    }
+    for (const name of ["Japan 1GB 7Days", "Jepang 3 GB", "Asia 10 GB"]) {
+      expect(isDailyPlanName(name)).toBe(false);
+    }
   });
 });

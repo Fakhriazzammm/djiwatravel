@@ -18,6 +18,7 @@ import { EsimTopupPanel } from "@/components/esim-topup-panel";
 import { canTopup } from "@/lib/esim-topup";
 import { EsimUsagePackages } from "@/components/esim-usage-packages";
 import { EsimUsageInsight } from "@/components/esim-usage-insight";
+import { isDailyPlanName } from "@/lib/package-view";
 import { refreshFirstyUsage } from "@/lib/firsty-usage-refresh.fn";
 import { TravelUsageCard } from "@/components/travel-usage-card";
 import { TravelSupportDialog } from "@/components/travel-support-dialog";
@@ -281,6 +282,7 @@ export function EsimDetailView({
               quotaLabel={quotaLabel}
               durationDays={durationDays}
               expiresLabel={exp}
+              dailyQuota={isDailyPlanName(packageName)}
               {...(liveUsage ? { onRefresh: () => pullUsage(true) } : {})}
             />
           ) : null

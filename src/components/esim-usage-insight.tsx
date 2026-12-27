@@ -19,12 +19,15 @@ export function EsimUsageInsight({
   quotaLabel,
   durationDays,
   expiresLabel,
+  dailyQuota = false,
   onRefresh,
 }: {
   usage: UsageView;
   quotaLabel: string;
   durationDays: number;
   expiresLabel: string | null;
+  /** A "per day" plan: the day count is an expiry window, so never present it as paid days. */
+  dailyQuota?: boolean;
   onRefresh?: () => Promise<void>;
 }) {
   const reduce = useReducedMotion();
@@ -72,10 +75,15 @@ export function EsimUsageInsight({
     }
   };
 
-  const facts: Array<[string, string]> = [
-    ["Masa aktif", durationDays >= 180 ? `${durationDays} hari 🎁` : `${durationDays} hari`],
-    ["Berlaku hingga", expiresLabel ?? "Setelah dipasang"],
-  ];
+  const facts: Array<[string, string]> = dailyQuota
+    ? [
+        ["Kuota harian", "Diisi ulang tiap hari"],
+        ["Berlaku hingga", expiresLabel ?? `Batas ${durationDays} hari`],
+      ]
+    : [
+        ["Masa aktif", durationDays >= 180 ? `${durationDays} hari 🎁` : `${durationDays} hari`],
+        ["Berlaku hingga", expiresLabel ?? "Setelah dipasang"],
+      ];
 
   return (
     <div className="mt-3 rounded-2xl bg-background/70 p-3" data-testid="esim-detail-stats">

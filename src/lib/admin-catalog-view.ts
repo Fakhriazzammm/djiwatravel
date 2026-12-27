@@ -1,3 +1,4 @@
+import { isDailyPlanName } from "./package-view";
 import { RESELLER_CONFIG } from "./reseller-config";
 import { requiredUnits, SELLABILITY_BUFFER } from "./sellability";
 import {
@@ -49,6 +50,11 @@ export type AdminCatalogRow = {
   visible: boolean;
   /** true when Admin opened the package for the "Langganan" purchase option. */
   subscribable: boolean;
+  /**
+   * A "per day" plan. Its HPP is built from a fixed number of days of full daily use, not from the
+   * whole validity, so the margin shown on this row is the best case — Admin has to be told.
+   */
+  dailyQuota: boolean;
   /** Paid units and revenue in the selected period (0 when none). */
   sold: number;
   revenueIdr: number;
@@ -116,6 +122,7 @@ export function buildAdminCatalogRows(
           : options.balanceUnits >= requiredUnits(pkg.providerPriceUnits, buffer),
       visible: !(options.hiddenCodes?.has(pkg.packageCode) ?? false),
       subscribable: options.subscribableCodes?.has(pkg.packageCode) ?? false,
+      dailyQuota: isDailyPlanName(pkg.name),
       sold: options.sales?.get(pkg.packageCode)?.sold ?? 0,
       revenueIdr: options.sales?.get(pkg.packageCode)?.revenueIdr ?? 0,
     } satisfies AdminCatalogRow;

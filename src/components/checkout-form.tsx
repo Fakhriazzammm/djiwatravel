@@ -1,4 +1,5 @@
-import { validityLabel } from "@/lib/package-view";
+import { isDailyPlanName, validityLabel } from "@/lib/package-view";
+import { DAILY_PLAN_NOTE } from "@/lib/destination-days";
 import { QrCode, WalletCards, Check } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
@@ -241,10 +242,15 @@ export function CheckoutForm({
           <p className="font-semibold">{packageDestinationLabel(pkg)}</p>
           <p className="text-sm text-muted-foreground">
             {packageDataLabel(pkg)} ·{" "}
-            {pkg.durationDays >= 180
-              ? validityLabel(pkg.durationDays)
-              : `${pkg.durationDays} hari masa aktif`}
+            {isDailyPlanName(pkg.name)
+              ? `kuota harian · berlaku hingga ${pkg.durationDays} hari`
+              : pkg.durationDays >= 180
+                ? validityLabel(pkg.durationDays)
+                : `${pkg.durationDays} hari masa aktif`}
           </p>
+          {isDailyPlanName(pkg.name) && (
+            <p className="mt-1 text-xs leading-snug text-muted-foreground">{DAILY_PLAN_NOTE}</p>
+          )}
           <p className="mt-1 text-xs text-muted-foreground">Cakupan: {packageCoverageLabel(pkg)}</p>
         </div>
         <p className="shrink-0 text-right text-sm font-bold">{rupiah(grossPrice)}</p>

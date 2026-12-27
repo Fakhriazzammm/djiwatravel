@@ -414,7 +414,11 @@ function PlanRow({
             )}
           </span>
           <span className="mt-0.5 block truncate text-[11.5px] text-muted-foreground">
-            {bonusDays ? `🎁 Bonus aktif ${bonusDays} hari` : `${pkg.durationDays} hari`}
+            {isDailyQuota(pkg)
+              ? `Kuota harian · berlaku hingga ${pkg.durationDays} hari`
+              : bonusDays
+                ? `🎁 Bonus aktif ${bonusDays} hari`
+                : `${pkg.durationDays} hari`}
             {quotaBehavior(pkg) ? ` · ${quotaBehavior(pkg)}` : ""}
             {note ? ` · ${note}` : ""}
           </span>
@@ -422,11 +426,13 @@ function PlanRow({
         <span className="shrink-0 text-right">
           <b className="block text-[14.5px] font-bold tracking-tight">{rupiah(pkg.priceIdr)}</b>
           <span className="text-[10.5px] text-muted-foreground">
-            {bonusDays
-              ? perGbLabel(pkg)
-              : Number.isFinite(perDay)
-                ? `≈ ${rupiah(Math.round(perDay))}/hari`
-                : ""}
+            {isDailyQuota(pkg)
+              ? ""
+              : bonusDays
+                ? perGbLabel(pkg)
+                : Number.isFinite(perDay)
+                  ? `≈ ${rupiah(Math.round(perDay))}/hari`
+                  : ""}
           </span>
         </span>
         <span
@@ -1038,7 +1044,9 @@ function Destination() {
                   {packageIsUnlimited(selected)
                     ? ""
                     : ` · ${QUOTA_KINDS[quotaKindOf(selected)].short.toLowerCase()}`}{" "}
-                  · {selected.durationDays} hari
+                  {isDailyQuota(selected)
+                    ? `· berlaku hingga ${selected.durationDays} hari`
+                    : `· ${selected.durationDays} hari`}
                 </span>
               </p>
               <p className="flex items-baseline gap-2">

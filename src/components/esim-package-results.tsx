@@ -1,4 +1,4 @@
-import { validityLabel } from "@/lib/package-view";
+import { validityLabelFor } from "@/lib/package-view";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -104,7 +104,7 @@ export function EsimPackageResults({
                         {packageDestinationLabel(pkg)} · {packageDataLabel(pkg)}
                       </span>
                       <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                        {validityLabel(pkg.durationDays)} ·{" "}
+                        {validityLabelFor(pkg)} ·{" "}
                         {pkg.preorderAvailable && !pkg.sellable ? "Pre-order · " : ""}Rp
                         {pkg.priceIdr.toLocaleString("id-ID")}
                       </span>

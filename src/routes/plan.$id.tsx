@@ -1,4 +1,5 @@
-import { validityLabel } from "@/lib/package-view";
+import { isDailyPlanName, validityLabelFor } from "@/lib/package-view";
+import { DAILY_PLAN_NOTE } from "@/lib/destination-days";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { Page, BackBar } from "@/components/shell";
 import { getDest } from "@/lib/catalog";
@@ -97,17 +98,27 @@ function Plan() {
           {packageDestinationLabel(plan)}
         </h1>
         <p className="mt-3 text-[15px] leading-7 text-muted-foreground">
-          Paket eSIM untuk {packageCoverageLabel(plan)} dengan masa aktif {plan.durationDays} hari
-          {plan.durationDays >= 180 ? " (bonus dari Djiwa)" : ""}.
+          {isDailyPlanName(plan.name)
+            ? `Paket eSIM untuk ${packageCoverageLabel(plan)} dengan kuota yang diisi ulang tiap hari. Tanggal berakhirnya ${plan.durationDays} hari — itu batas kedaluwarsa, bukan jatah harian selama itu.`
+            : `Paket eSIM untuk ${packageCoverageLabel(plan)} dengan masa aktif ${plan.durationDays} hari${
+                plan.durationDays >= 180 ? " (bonus dari Djiwa)" : ""
+              }.`}
         </p>
+        {isDailyPlanName(plan.name) && (
+          <p className="mt-2 rounded-xl bg-brand-red-soft px-3 py-2 text-[12.5px] font-semibold leading-snug text-brand-red">
+            {DAILY_PLAN_NOTE}
+          </p>
+        )}
         <dl className="mt-4 divide-y divide-border/70 overflow-hidden rounded-2xl bg-surface px-4">
           <div className="flex min-h-12 items-center justify-between gap-3 py-3">
             <dt className="text-xs text-muted-foreground">Kuota</dt>
             <dd className="text-right text-sm font-semibold">{packageDataLabel(plan)}</dd>
           </div>
           <div className="flex min-h-12 items-center justify-between gap-3 py-3">
-            <dt className="text-xs text-muted-foreground">Masa aktif</dt>
-            <dd className="text-right text-sm font-semibold">{validityLabel(plan.durationDays)}</dd>
+            <dt className="text-xs text-muted-foreground">
+              {isDailyPlanName(plan.name) ? "Berlaku hingga" : "Masa aktif"}
+            </dt>
+            <dd className="text-right text-sm font-semibold">{validityLabelFor(plan)}</dd>
           </div>
           <div className="flex min-h-12 items-center justify-between gap-3 py-3">
             <dt className="text-xs text-muted-foreground">Kompatibilitas</dt>

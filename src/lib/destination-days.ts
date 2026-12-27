@@ -4,7 +4,7 @@
  * behavior is pinned by tests rather than checked by eye.
  */
 
-import type { ViewPackage } from "./package-view";
+import { isDailyPlanName, type ViewPackage } from "./package-view";
 
 export const MIN_DAYS = 1;
 export const SLIDER_MAX_DAYS = 60;
@@ -14,7 +14,7 @@ export type QuotaFilter = "all" | "total" | "daily";
 
 /** "Harian" = a per-day allowance (name carries /Day) rather than one total quota. */
 export function isDailyQuota(pkg: Pick<ViewPackage, "name">): boolean {
-  return /\/\s*day|per\s*day|per\s*hari|harian|daily/i.test(pkg.name);
+  return isDailyPlanName(pkg.name);
 }
 
 export function matchesQuota(pkg: Pick<ViewPackage, "name">, quota: QuotaFilter): boolean {
@@ -74,6 +74,21 @@ export function initialDays(sellerDays: number | undefined, max: number): number
   return clampDays(sellerDays ?? 7, max);
 }
 
+/**
+ * Days of full daily use a "per day" plan's price is built on: the provider bills the data actually
+ * consumed, and the plan's validity (up to 365 days) is only its expiry window. Mirrors
+ * `FIRSTY_RECURRING_ASSUMED_DAYS` in `firsty-catalog.ts` — a unit test keeps the two equal, because
+ * this one is the number the customer-facing explanation talks about.
+ */
+export const DAILY_PLAN_PRICED_DAYS = 7;
+
+/**
+ * The one honest explanation of a "per day" plan, reused wherever a daily-quota package is sold.
+ * The point a buyer must not miss: a long expiry date is not a long paid quota.
+ */
+export const DAILY_PLAN_NOTE =
+  "Kuota diperbarui otomatis tiap hari sampai tanggal berakhirnya. Tanggal itu batas kedaluwarsa, bukan jatah harian selama itu: paket harian dirancang untuk perjalanan sampai ±7 hari, jadi untuk menginap lebih lama pakai paket kuota total yang lebih hemat.";
+
 /** The two ways a data allowance works, named for the customer (never "total" / "harian"). */
 export const QUOTA_KINDS = {
   once: {
@@ -84,7 +99,7 @@ export const QUOTA_KINDS = {
   renewing: {
     label: "Langganan kuota harian",
     short: "Langganan harian",
-    hint: 'Kuota diperbarui otomatis tiap hari selama masa aktif. Habis hari ini, besok terisi lagi tanpa beli ulang. Varian "lanjut lambat" tetap bisa dipakai pelan setelah kuota harian habis, jadi chat dan peta tetap jalan.',
+    hint: 'Kuota diisi ulang otomatis tiap hari. Tanggal berakhir yang panjang hanya batas kedaluwarsa, bukan jatah harian selama itu — paket harian dirancang untuk perjalanan sampai ±7 hari, dan untuk menginap lebih lama paket kuota total lebih hemat. Varian "lanjut lambat" tetap bisa dipakai pelan setelah kuota harian habis.',
   },
 } as const;
 

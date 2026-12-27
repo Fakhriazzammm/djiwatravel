@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   clampDays,
+  DAILY_PLAN_NOTE,
+  DAILY_PLAN_PRICED_DAYS,
   initialDays,
+  isDailyQuota,
   matchesQuota,
   matchPackagesForDays,
   pricePerChosenDay,
   sliderMarks,
   sliderMaxDays,
 } from "@/lib/destination-days";
+import { FIRSTY_RECURRING_ASSUMED_DAYS } from "@/lib/firsty-catalog";
 
 const p = (code: string, days: number, price: number, name = code) => ({
   packageCode: code,
@@ -61,6 +65,19 @@ describe("destination day slider rules", () => {
     expect(initialDays(15, 30)).toBe(15);
     expect(initialDays(undefined, 30)).toBe(7);
     expect(initialDays(45, 30)).toBe(30);
+  });
+
+  // The customer-facing explanation names this number; if pricing changes it, the copy must change.
+  it("states the same priced-days assumption the cost model uses", () => {
+    expect(DAILY_PLAN_PRICED_DAYS).toBe(FIRSTY_RECURRING_ASSUMED_DAYS);
+    expect(DAILY_PLAN_NOTE).toMatch(/kedaluwarsa/i);
+    expect(DAILY_PLAN_NOTE).toContain(`${DAILY_PLAN_PRICED_DAYS} hari`);
+  });
+
+  it("reads a per-day plan by its quota, never as a long paid validity", () => {
+    expect(isDailyQuota({ name: "Jepang 1 GB per hari" })).toBe(true);
+    expect(isDailyQuota({ name: "Jepang 1 GB per hari · lanjut lambat" })).toBe(true);
+    expect(isDailyQuota({ name: "Jepang 1 GB" })).toBe(false);
   });
 
   it("prices per chosen day and filters daily versus total quota", () => {

@@ -34,6 +34,7 @@ import { FixedLayer } from "@/components/motion-primitives";
 import { useTypingPlaceholder } from "@/hooks/use-typing-placeholder";
 import { formatAdminDateTime } from "@/lib/admin-display";
 import { BYTES_PER_GB, BYTES_PER_MB, isUnlimitedVolume } from "@/lib/data-allowance";
+import { DAILY_PLAN_PRICED_DAYS } from "@/lib/destination-days";
 import { ADMIN_ORDER_PERIOD_TABS, ADMIN_ORDER_RANGES } from "@/lib/admin-orders-query";
 import { readAdminCatalogPage } from "@/lib/admin-catalog.fn";
 import { setCatalogPackageVisibility } from "@/lib/package-visibility.fn";
@@ -620,6 +621,20 @@ function AdminCatalogPage() {
           title="Katalog paket"
           meta={`${slice.filteredCount} dari ${slice.totalCount} paket`}
         />
+        {/* "Per day" plans: the table's HPP is a best case, so say so where the margin is read. */}
+        <div className="mb-2 rounded-2xl border border-[#f0d9a8] bg-[#fff8e6] px-3 py-2 text-[12px] leading-snug text-[#7a5200]">
+          <p className="font-semibold">
+            Paket bertanda “kuota harian” jangan dibaca seperti paket biasa
+          </p>
+          <p className="mt-0.5">
+            Penyedia menagih paket harian per GB yang benar-benar terpakai. HPP dan margin di tabel
+            ini dihitung dari {DAILY_PLAN_PRICED_DAYS} hari pemakaian penuh — itu kasus terbaik.
+            Setiap hari tambahan memotong margin: pada profit 50% marginnya habis di sekitar 11 hari
+            pemakaian penuh, sedangkan tanggal berakhir 365 hari hanya batas kedaluwarsa, bukan
+            jatah yang sudah dibayar. Untuk pemakaian panjang arahkan pelanggan ke paket kuota
+            total.
+          </p>
+        </div>
         <div className="mb-2">
           <PeriodTabs
             tabs={ADMIN_ORDER_PERIOD_TABS}
@@ -756,9 +771,16 @@ function AdminCatalogPage() {
                     </td>
                     <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">
                       {dataLabel(row.volumeBytes)} ·{" "}
-                      {row.durationDays >= 180
-                        ? `🎁 ${row.durationDays} hr`
-                        : `${row.durationDays} hr`}
+                      {row.dailyQuota
+                        ? `berlaku ${row.durationDays} hr`
+                        : row.durationDays >= 180
+                          ? `🎁 ${row.durationDays} hr`
+                          : `${row.durationDays} hr`}
+                      {row.dailyQuota && (
+                        <span className="ml-1 rounded-full bg-brand-red-soft px-1.5 py-0.5 text-[9.5px] font-bold text-brand-red">
+                          harian
+                        </span>
+                      )}
                     </td>
                     <td className="px-2 py-1.5 text-right tabular-nums">
                       {idr(row.providerCostIdr)}
