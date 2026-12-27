@@ -133,13 +133,16 @@ export const Route = createFileRoute("/destination/$code")({
         ? `eSIM ${name}: Harga ${priceRange}, ${facts?.count ?? 0} Paket | Djiwa Travel`
         : `eSIM ${name}: Paket & Harga Rupiah | Djiwa Travel`
       : "Paket eSIM — Djiwa Travel";
-    const ladderText = (facts?.priceLadder ?? [])
-      .slice(0, 4)
+    // The sizes shoppers name in a search: quoting 2 GB while every query says "10 GB" wastes the
+    // snippet. 1/3/5/10/20 GB is what the answer engine and the customer look for.
+    const ladderText = ["1 GB", "3 GB", "5 GB", "10 GB", "20 GB"]
+      .map((label) => (facts?.priceLadder ?? []).find((step) => step.label === label))
+      .filter((step): step is { label: string; priceIdr: number } => step !== undefined)
       .map((step) => `${step.label} ${rupiah(step.priceIdr)}`)
       .join(", ");
     const description =
       facts && facts.count > 0
-        ? `Harga eSIM ${name} di Djiwa Travel: ${ladderText || priceRange}. Bayar QRIS atau Djiwa Pay, eSIM aktif otomatis saat tiba, tanpa SIM fisik.`
+        ? `Harga eSIM ${name} di Djiwa Travel: ${ladderText || priceRange}. Bayar QRIS/Djiwa Pay, aktif otomatis saat tiba, tanpa SIM fisik.`
         : "Bandingkan kuota, masa aktif, dan ketersediaan paket eSIM untuk perjalananmu.";
     const code = loaderData?.destination.code.toLowerCase() ?? "";
     const image = destinationOgImage(code, BASE_URL);

@@ -260,6 +260,8 @@ export function buildPriceHighlights(
   }>,
   names: Readonly<Record<string, string>>,
   limit = 12,
+  /** Codes in the order the site promotes them; anything else follows by package count. */
+  priority: readonly string[] = ["JP", "SG", "MY", "TH", "KR", "CN", "SA", "AE", "HK", "TW"],
 ): PriceHighlight[] {
   const byCountry = new Map<string, { from: number; count: number }>();
   for (const pkg of packages) {
@@ -279,7 +281,13 @@ export function buildPriceHighlights(
       fromPriceIdr: value.from,
       count: value.count,
     }))
-    .sort((a, b) => b.count - a.count || a.fromPriceIdr - b.fromPriceIdr)
+    .sort((a, b) => {
+      const rank = (code: string) => {
+        const index = priority.indexOf(code);
+        return index === -1 ? priority.length : index;
+      };
+      return rank(a.code) - rank(b.code) || b.count - a.count || a.fromPriceIdr - b.fromPriceIdr;
+    })
     .slice(0, limit);
 }
 
