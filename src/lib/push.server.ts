@@ -30,7 +30,7 @@ function ensureConfigured() {
   configured = true;
 }
 
-export type PushPayload = { title: string; body: string; url: string; tag?: string };
+export type PushPayload = { title: string; body: string; url: string; tag?: string; id?: string };
 
 type NotificationInput = {
   subject: string;
@@ -88,6 +88,7 @@ export async function createCustomerNotification(
     body: input.body,
     url: input.href,
     tag: input.type,
+    id: notificationId,
   }).catch(() => 0);
   return { created: true, notificationId, sent };
 }

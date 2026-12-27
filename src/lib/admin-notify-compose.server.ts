@@ -54,15 +54,20 @@ export async function readAdminNotifyComposeHandler() {
     })),
   );
   const history = await pool.query(
-    `select split_part(e.event_key, ':', 2) batch, min(n.title) title, count(*)::int recipients,
+    `select split_part(e.event_key, ':', 2) batch, min(n.title) title, min(n.body) body,
+            min(n.action_href) href, count(*)::int recipients,
             min(n.created_at) created_at, min(e.authoritative_source) source,
             coalesce(sum((select count(*) from notification_delivery_attempts d
-                           where d.notification_id = n.id and d.status = 'SENT')), 0)::int pushed
+                           where d.notification_id = n.id and d.status = 'SENT')), 0)::int pushed,
+            count(s.read_at)::int read, count(s.clicked_at)::int clicked
        from notification_events e
        join customer_notifications n on n.event_id = e.id
+       left join customer_notification_states s on s.notification_id = n.id
+        and s.recipient_customer_auth_subject = n.recipient_customer_auth_subject
       where e.event_key like 'admin-msg:%'
-      group by 1 order by min(n.created_at) desc limit 10`,
+      group by 1 order by min(n.created_at) desc limit 100`,
   );
+
   const { readPwaConfig } = await import("./pwa.server");
   const pwa = await readPwaConfig().catch(() => null);
   return {
@@ -75,6 +80,10 @@ export async function readAdminNotifyComposeHandler() {
       title: r.title as string,
       recipients: r.recipients as number,
       pushed: r.pushed as number,
+      read: r.read as number,
+      clicked: r.clicked as number,
+      body: String(r.body ?? ""),
+      href: String(r.href ?? "/"),
       createdAt: new Date(r.created_at as string).toISOString(),
       by: String(r.source ?? "").replace(/^admin:/, ""),
     })),

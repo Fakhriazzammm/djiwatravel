@@ -92,6 +92,20 @@ export async function markCustomerNotificationRead(notificationId: string) {
   );
   return { ok: true };
 }
+/** A push tap: records the click and counts it as read. Ownership is the verified session subject. */
+export async function markCustomerNotificationClicked(notificationId: string) {
+  const id = z.string().uuid().parse(notificationId);
+  const user = await getAuthenticatedUser();
+  await pool.query(
+    `insert into customer_notification_states(notification_id,recipient_customer_auth_subject,read_at,clicked_at)
+     select id,$2,now(),now() from customer_notifications where id=$1 and recipient_customer_auth_subject=$2
+     on conflict (notification_id,recipient_customer_auth_subject) do update
+       set read_at=coalesce(customer_notification_states.read_at,excluded.read_at),
+           clicked_at=coalesce(customer_notification_states.clicked_at,excluded.clicked_at)`,
+    [id, user.id],
+  );
+  return { ok: true };
+}
 /** Bulk inbox mutations. Ownership is the verified session subject; ids from other recipients are ignored. */
 export async function mutateCustomerNotifications(input: unknown) {
   const data = mutationSchema.parse(input);

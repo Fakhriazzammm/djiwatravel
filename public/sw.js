@@ -143,7 +143,7 @@ self.addEventListener("push", (event) => {
         icon: "/icon-192.png",
         badge: "/icon-192.png",
         tag: payload.tag || "djiwa-push",
-        data: { url: payload.url || "/notifications" },
+        data: { url: payload.url || "/notifications", id: payload.id || null },
       }),
       self.navigator && self.navigator.setAppBadge
         ? self.navigator.setAppBadge().catch(() => undefined)
@@ -154,6 +154,19 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  const notificationId = event.notification.data && event.notification.data.id;
+  if (notificationId) {
+    // Count the tap (also marks it read); the page opens regardless of the result.
+    event.waitUntil(
+      fetch("/api/customer-notifications", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "click", notification_id: notificationId }),
+        credentials: "same-origin",
+        keepalive: true,
+      }).catch(() => undefined),
+    );
+  }
   const raw = (event.notification.data && event.notification.data.url) || "/my-esim";
   // Only same-origin paths: a push payload must never navigate the app elsewhere.
   const url = typeof raw === "string" && raw.startsWith("/") && !raw.startsWith("//") ? raw : "/my-esim";

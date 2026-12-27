@@ -23,6 +23,9 @@ import { parseRecipientEmails } from "@/lib/email-templates";
 export const Route = createFileRoute("/admin/notifications-compose")({
   beforeLoad: () => requireAdmin(),
   head: () => ({ meta: [{ name: "robots", content: "noindex" }] }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    ...(typeof search["salin"] === "string" ? { salin: search["salin"].slice(0, 60) } : {}),
+  }),
   loader: () => readAdminNotifyCompose(),
   component: NotifyCompose,
 });
@@ -34,7 +37,14 @@ const area = "mt-1 w-full rounded-xl border border-border bg-background p-3 text
 function NotifyCompose() {
   const data = Route.useLoaderData();
   const router = useRouter();
-  const [draft, setDraft] = useState(NOTIFY_TEMPLATES[0]!.draft);
+  const { salin } = Route.useSearch();
+  const copied = salin ? data.history.find((h) => h.batch === salin) : undefined;
+  const [q, setQ] = useState("");
+  const [draft, setDraft] = useState(
+    copied
+      ? { title: copied.title, body: copied.body, href: copied.href }
+      : NOTIFY_TEMPLATES[0]!.draft,
+  );
   const [templateId, setTemplateId] = useState("kosong");
   const [audience, setAudience] = useState<NotifyAudience>("custom");
   const [rawEmails, setRawEmails] = useState("");
@@ -356,20 +366,50 @@ function NotifyCompose() {
         </div>
 
         <AdminSurface className="p-4">
-          <SectionHeading title="Riwayat kiriman" detail="10 batch terakhir dari editor ini." />
+          <SectionHeading
+            title="Riwayat kiriman"
+            detail={`${data.history.length} batch terakhir dari editor ini.`}
+          />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Cari judul"
+            className="mt-2 min-h-10 w-full rounded-xl border border-border bg-background px-3 text-xs"
+          />
           {data.history.length === 0 ? (
             <p className="mt-2 text-xs text-muted-foreground">Belum ada.</p>
           ) : (
             <ul className="mt-2 divide-y divide-border">
-              {data.history.map((h) => (
-                <li key={h.batch} className="py-2 text-xs">
-                  <p className="text-sm font-semibold">{h.title}</p>
-                  <p className="text-muted-foreground">
-                    {h.recipients} penerima · push {h.pushed} · {formatAdminDateTime(h.createdAt)} ·{" "}
-                    {h.by}
-                  </p>
-                </li>
-              ))}
+              {data.history
+                .filter((h) => h.title.toLowerCase().includes(q.trim().toLowerCase()))
+                .map((h) => {
+                  const pct = (n: number) =>
+                    h.recipients ? `${Math.round((n / h.recipients) * 100)}%` : "—";
+                  return (
+                    <li
+                      key={h.batch}
+                      className="flex items-start justify-between gap-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold">{h.title}</p>
+                        <p className="tabular-nums text-muted-foreground">
+                          {h.recipients} penerima · push {h.pushed} · dibaca {pct(h.read)} · klik{" "}
+                          {pct(h.clicked)}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {formatAdminDateTime(h.createdAt)} · {h.by}
+                        </p>
+                      </div>
+                      <Link
+                        to="/admin/notifications-compose"
+                        search={{ salin: h.batch }}
+                        className="shrink-0 text-xs font-semibold text-primary"
+                      >
+                        Salin
+                      </Link>
+                    </li>
+                  );
+                })}
             </ul>
           )}
         </AdminSurface>

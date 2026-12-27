@@ -61,16 +61,27 @@ export async function handleHelipodEmailWebhook(request: Request): Promise<Respo
       if (!inserted.rows[0]) continue;
       recorded += 1;
       if (!recipient) continue;
-      const match = await client.query(
-        `select id from public.travel_email_outbox
+      // The SES message id differs from Helipod's `provider_email_id`, but an earlier event of the
+      // same message (delivered/sent) is already linked: reuse that link before guessing.
+      const known = event.messageId
+        ? await client.query(
+            `select outbox_id from public.travel_email_events
+              where message_id = $1 and outbox_id is not null limit 1`,
+            [event.messageId],
+          )
+        : { rows: [] };
+      const match = known.rows[0]
+        ? { rows: [{ id: known.rows[0]["outbox_id"] }] }
+        : await client.query(
+            `select id from public.travel_email_outbox
           where status = 'sent'
             and (($1::text is not null and provider_email_id = $1)
               or (lower(recipient_email) = $2 and sent_at > now() - interval '7 days'
                   and ($3::text is null or subject = $3)))
           order by (provider_email_id is not distinct from $1) desc, sent_at desc
           limit 1`,
-        [event.messageId, recipient, event.subject],
-      );
+            [event.messageId, recipient, event.subject],
+          );
       const outboxId = match.rows[0]?.["id"] as string | undefined;
       if (!outboxId) continue;
       // Opened/clicked events only link to the message (campaign stats); they never change delivery.

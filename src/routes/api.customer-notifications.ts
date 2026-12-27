@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   listCustomerNotifications,
+  markCustomerNotificationClicked,
   markCustomerNotificationRead,
   mutateCustomerNotifications,
   mutateCustomerPush,
@@ -18,6 +19,8 @@ async function receive(request: Request) {
       notification_id?: string;
       notification_ids?: string[];
     };
+    if (body.action === "click" && body.notification_id)
+      return json(await markCustomerNotificationClicked(body.notification_id));
     if (body.action === "read" && body.notification_id)
       return json(await markCustomerNotificationRead(body.notification_id));
     if (
