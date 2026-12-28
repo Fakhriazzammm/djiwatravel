@@ -49,6 +49,26 @@ export function locationCodesLabel(locationCodes: readonly string[] | null | und
     .map((code) => localizedCountryName(code, code));
   return names.join(", ") || "Regional";
 }
+/**
+ * What makes two packages of the same size different, read from the provider's own name. eSIM
+ * Access marks variants in parentheses — "(IIJ)" is the carrier, "(nonhkip)" is a non-HK-IP
+ * routing — and Firsty names carry no marker at all. Nothing is invented: no marker, no pill.
+ */
+export function packageVariantLabel(name: string): string | null {
+  const match = /\(([^)]{2,24})\)/.exec(name);
+  if (!match) return null;
+  const raw = match[1]!.trim();
+  const lower = raw.toLowerCase();
+  if (lower === "nonhkip") return "Non-HK IP";
+  if (lower === "iij") return "Jaringan IIJ";
+  if (/^\d+\s*areas?$/.test(lower)) return `${raw.replace(/areas?/i, "area")}`;
+  if (lower === "usip") return "IP AS";
+  if (lower === "myip") return "IP Malaysia";
+  if (lower === "auip") return "IP Australia";
+  if (lower === "mainland hk macao") return "Tiongkok daratan, HK, Makau";
+  return raw;
+}
+
 function trimPrefix(name: string) {
   // Provider names append quota/policy noise ("1GB/Day FUP1Mbps", "1 GB 7 Days"); drop it all.
   return name.replace(/\s+\d+(?:\.\d+)?\s*(?:GB|MB|KB)\b.*$/i, "").trim();

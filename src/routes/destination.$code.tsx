@@ -1,4 +1,5 @@
 import { TAG_BADGE, rowTags, type RowTag } from "@/lib/package-tags";
+import { packageVariantLabel } from "@/lib/package-copy";
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
 import { ChevronDown, ChevronLeft } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -438,6 +439,7 @@ function PlanRow({
 }) {
   const { amount, unit } = splitData(shortData(pkg));
   const perDay = pricePerChosenDay(pkg, days);
+  const variant = packageVariantLabel(pkg.name);
   return (
     <li>
       <button
@@ -464,6 +466,11 @@ function PlanRow({
               {showCoverage ? packageCoverageLabel(pkg) : QUOTA_KINDS[quotaKindOf(pkg)].short}
             </span>
             <StockPill pkg={pkg} />
+            {variant && (
+              <span className="whitespace-nowrap rounded-full bg-slate-100 px-1.5 py-0.5 text-[9.5px] font-bold text-slate-600">
+                {variant}
+              </span>
+            )}
             {tag && (
               <span
                 className={`whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9.5px] font-bold ${TAG_BADGE[tag].className}`}
