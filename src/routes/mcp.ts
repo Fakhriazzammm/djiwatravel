@@ -158,6 +158,21 @@ async function loadPlans() {
   };
 }
 
+/**
+ * Free-text match for a package: the package name, its country codes, and the Indonesian country
+ * name. "jepang" finds "Japan 10GB 30Days" because the country name is translated both ways.
+ */
+function matchesQuery(pkg: Plan, q: string): boolean {
+  const needle = q.trim().toLowerCase();
+  if (!needle) return true;
+  if (pkg.name.toLowerCase().includes(needle)) return true;
+  if (pkg.locationCodes.some((code) => code.toLowerCase() === needle)) return true;
+  return pkg.locationCodes.some((code) => {
+    const id = localizedCountryName(code).toLowerCase();
+    return id.includes(needle) || id === needle;
+  });
+}
+
 async function search(args: Record<string, unknown>): Promise<ToolResult> {
   const { plans, syncedAt, current } = await loadPlans();
   const country = typeof args["country"] === "string" ? args["country"].toUpperCase() : null;
@@ -169,15 +184,7 @@ async function search(args: Record<string, unknown>): Promise<ToolResult> {
   const matches = plans
     .filter((pkg) => pkg.sellable)
     .filter((pkg) => (country ? pkg.locationCodes.includes(country) : true))
-    .filter((pkg) =>
-      q
-        ? pkg.name.toLowerCase().includes(q) ||
-          pkg.locationCodes.some((code) => code.toLowerCase() === q) ||
-          localizedCountryName(pkg.locationCodes[0] ?? "")
-            .toLowerCase()
-            .includes(q)
-        : true,
-    )
+    .filter((pkg) => (q ? matchesQuery(pkg, q) : true))
     .filter((pkg) => (gb ? packageDisplayedGb(pkg.volumeBytes) === Math.round(gb) : true))
     .filter((pkg) => (maxPrice ? pkg.priceIdr <= maxPrice : true))
     .filter((pkg) => (minDays ? pkg.durationDays >= minDays : true))
