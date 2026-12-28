@@ -117,7 +117,10 @@ export const Route = createFileRoute("/destination/$code")({
     return result;
   },
   head: ({ loaderData }) => {
-    const facts = loaderData?.priceCurrent
+    // Facts (price ladder, FAQ) are computed from the same catalogue the page lists, so they are
+    // always available — a momentarily stale snapshot must not blank the snippet an answer engine
+    // quotes. The page itself says when the price is being refreshed.
+    const facts = loaderData
       ? buildDestinationFacts(loaderData.destination.nameId, loaderData.packages)
       : null;
     const name = loaderData?.destination.nameId ?? "";
@@ -782,7 +785,7 @@ function Destination() {
   const cheapest = packages
     .filter((pkg) => pkg.sellable)
     .sort((a, b) => a.priceIdr - b.priceIdr)[0];
-  const fromPrice = priceCurrent && cheapest ? rupiah(cheapest.priceIdr) : null;
+  const fromPrice = cheapest ? rupiah(cheapest.priceIdr) : null;
   const nothing = match.fit.length === 0 && match.longer.length === 0;
 
   return (
@@ -1158,12 +1161,16 @@ function Destination() {
           </div>
         </StickyCta>
       )}
-      {priceCurrent && syncedAt != null && geoFacts.count > 0 ? (
+      {geoFacts.count > 0 ? (
         <GeoAnswer
           heading={`Tentang eSIM ${destination.nameId}`}
           answer={geoFacts.answer}
           faqs={geoFacts.faqs}
-          updatedLabel={`Harga katalog per ${new Date(syncedAt).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" })}. Cek harga terbaru sebelum membeli.`}
+          updatedLabel={
+            syncedAt == null
+              ? "Harga dapat berubah mengikuti ketersediaan katalog. Cek harga terbaru sebelum membeli."
+              : `Harga katalog per ${new Date(syncedAt).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" })}. Cek harga terbaru sebelum membeli.`
+          }
         />
       ) : null}
       <GuideLinks
