@@ -475,13 +475,8 @@ function PlanRow({
             </span>
           </span>
           <span className="min-w-0 flex-1">
-            <span className="flex items-baseline gap-2">
-              <span className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-snug">
-                {showCoverage ? packageCoverageLabel(pkg) : QUOTA_KINDS[quotaKindOf(pkg)].short}
-              </span>
-              <b className="shrink-0 text-[14.5px] font-bold tracking-tight">
-                {rupiah(pkg.priceIdr)}
-              </b>
+            <span className="block truncate text-[13px] font-semibold leading-snug">
+              {showCoverage ? packageCoverageLabel(pkg) : QUOTA_KINDS[quotaKindOf(pkg)].short}
             </span>
             <span className="mt-1 flex flex-wrap items-center gap-1">
               <StockPill pkg={pkg} />
@@ -506,14 +501,21 @@ function PlanRow({
                   : `${pkg.durationDays} hari`}
               {quotaBehavior(pkg) ? ` · ${quotaBehavior(pkg)}` : ""}
               {note ? ` · ${note}` : ""}
-              {!isDailyQuota(pkg) && !bonusDays && Number.isFinite(perDay)
-                ? ` · ≈ ${rupiah(Math.round(perDay))}/hari`
-                : !isDailyQuota(pkg) && bonusDays
-                  ? ` · ${perGbLabel(pkg)}`
-                  : ""}
             </span>
           </span>
         </button>
+        <span className="w-[4.9rem] shrink-0 self-center text-right leading-tight">
+          <b className="block text-[14.5px] font-bold tracking-tight">{rupiah(pkg.priceIdr)}</b>
+          <span className="block text-[10px] text-muted-foreground">
+            {isDailyQuota(pkg)
+              ? ""
+              : bonusDays
+                ? perGbLabel(pkg)
+                : Number.isFinite(perDay)
+                  ? `≈ ${rupiah(Math.round(perDay))}/hari`
+                  : ""}
+          </span>
+        </span>
         <Link
           to="/checkout/$id"
           params={{ id: pkg.packageCode }}
