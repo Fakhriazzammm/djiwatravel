@@ -441,34 +441,45 @@ function PlanRow({
   const perDay = pricePerChosenDay(pkg, days);
   const variant = packageVariantLabel(pkg.name);
   return (
-    <li
-      className={`relative border-l-[3px] transition-colors ${
-        selected ? "border-brand-red bg-brand-red/[0.06]" : "border-transparent"
-      }`}
-    >
-      <div className="flex items-center gap-2 py-2 pl-2.5 pr-2.5">
+    <li className={`relative transition-colors ${selected ? "bg-brand-red/[0.055]" : ""}`}>
+      <div className="flex items-stretch gap-2 py-2.5 pl-3 pr-2.5">
         <button
           type="button"
           role="radio"
           aria-checked={selected}
           aria-label={`${packageDataLabel(pkg)}, ${pkg.durationDays} hari, ${rupiah(pkg.priceIdr)}`}
           onClick={onSelect}
-          className="tap flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none"
+          className="tap flex min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:outline-none"
         >
-          <span className="w-10 shrink-0">
-            <b className={`font-bold tracking-tight ${unit ? "text-[16px]" : "text-[13px]"}`}>
-              {amount}
-            </b>
-            {unit && (
-              <span className="ml-0.5 text-[10px] font-semibold text-muted-foreground">{unit}</span>
-            )}
+          {/* Kuota sebagai chip: angka + satuan satu blok, tidak lagi mengambang di kolom sendiri. */}
+          <span
+            className={`grid h-11 w-[3.4rem] shrink-0 place-items-center rounded-xl text-center leading-none ${
+              selected ? "bg-brand-red text-white" : "bg-secondary text-foreground"
+            }`}
+          >
+            <span>
+              <b
+                className={`block font-bold tracking-tight ${unit ? "text-[15px]" : "text-[12.5px]"}`}
+              >
+                {amount}
+              </b>
+              {unit && (
+                <span
+                  className={`block text-[9.5px] font-bold uppercase ${
+                    selected ? "text-white/80" : "text-muted-foreground"
+                  }`}
+                >
+                  {unit}
+                </span>
+              )}
+            </span>
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex items-baseline gap-2">
-              <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold leading-snug">
+              <span className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-snug">
                 {showCoverage ? packageCoverageLabel(pkg) : QUOTA_KINDS[quotaKindOf(pkg)].short}
               </span>
-              <b className="shrink-0 text-[15px] font-bold tracking-tight">
+              <b className="shrink-0 text-[14.5px] font-bold tracking-tight">
                 {rupiah(pkg.priceIdr)}
               </b>
             </span>
@@ -487,7 +498,7 @@ function PlanRow({
                 </span>
               )}
             </span>
-            <span className="mt-0.5 block truncate text-[10.5px] leading-snug text-muted-foreground">
+            <span className="mt-1 block truncate text-[10.5px] leading-snug text-muted-foreground">
               {isDailyQuota(pkg)
                 ? `Kuota harian · ${DAILY_PLAN_FUNDED_DAYS} hari · total ${dailyPlanFundedGbLabel(pkg.volumeBytes)}`
                 : bonusDays
@@ -507,7 +518,7 @@ function PlanRow({
           to="/checkout/$id"
           params={{ id: pkg.packageCode }}
           aria-label={`Beli ${packageDataLabel(pkg)} ${pkg.durationDays} hari ${rupiah(pkg.priceIdr)}`}
-          className="tap inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-brand-red px-3.5 text-[13px] font-bold text-white shadow-sm transition hover:brightness-95 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red focus-visible:ring-offset-2"
+          className="tap inline-flex shrink-0 items-center justify-center self-center rounded-xl bg-brand-red px-3 py-2 text-[12.5px] font-bold text-white shadow-sm transition hover:brightness-95 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red focus-visible:ring-offset-2"
         >
           Beli
         </Link>
