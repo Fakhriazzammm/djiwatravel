@@ -24,8 +24,14 @@ export function matchesQuota(pkg: Pick<ViewPackage, "name">, quota: QuotaFilter)
 }
 
 /** Longest validity among the packages, rounded up to the slider's range (never below a week). */
-export function sliderMaxDays(packages: readonly Pick<ViewPackage, "durationDays">[]): number {
-  const longest = packages.reduce((max, pkg) => Math.max(max, pkg.durationDays || 0), 0);
+export function sliderMaxDays(
+  packages: readonly (Pick<ViewPackage, "durationDays"> & { name?: string })[],
+): number {
+  const longest = packages.reduce(
+    (max, pkg) =>
+      Math.max(max, effectiveDays(pkg as Pick<ViewPackage, "durationDays" | "name">) || 0),
+    0,
+  );
   return Math.min(SLIDER_MAX_DAYS, Math.max(7, longest));
 }
 
@@ -74,20 +80,29 @@ export type DayMatch<T> = {
   longer: T[];
 };
 
-export function matchPackagesForDays<T extends Pick<ViewPackage, "durationDays" | "priceIdr">>(
-  packages: readonly T[],
-  days: number,
-): DayMatch<T> {
-  const covering = packages.filter((pkg) => pkg.durationDays >= days);
+/**
+ * Days a package is actually good for, as the customer experiences it. A "per day" plan's own
+ * validity is only its expiry window (up to a year); we fund and promise DAILY_PLAN_FUNDED_DAYS of
+ * service, so that — not 1 day and not 365 — is the number the slider must sort it by.
+ */
+export function effectiveDays(pkg: Pick<ViewPackage, "durationDays" | "name">): number {
+  return isDailyPlanName(pkg.name) ? DAILY_PLAN_FUNDED_DAYS : pkg.durationDays;
+}
+
+export function matchPackagesForDays<
+  T extends Pick<ViewPackage, "durationDays" | "priceIdr"> & { name?: string },
+>(packages: readonly T[], days: number): DayMatch<T> {
+  const daysOf = (pkg: T) => effectiveDays(pkg as Pick<ViewPackage, "durationDays" | "name">);
+  const covering = packages.filter((pkg) => daysOf(pkg) >= days);
   if (covering.length === 0) return { tier: null, fit: [], longer: [] };
-  const tier = Math.min(...covering.map((pkg) => pkg.durationDays));
+  const tier = Math.min(...covering.map(daysOf));
   const byPrice = (a: T, b: T) => a.priceIdr - b.priceIdr;
   return {
     tier,
-    fit: covering.filter((pkg) => pkg.durationDays === tier).sort(byPrice),
+    fit: covering.filter((pkg) => daysOf(pkg) === tier).sort(byPrice),
     longer: covering
-      .filter((pkg) => pkg.durationDays > tier)
-      .sort((a, b) => a.durationDays - b.durationDays || byPrice(a, b)),
+      .filter((pkg) => daysOf(pkg) > tier)
+      .sort((a, b) => daysOf(a) - daysOf(b) || byPrice(a, b)),
   };
 }
 

@@ -3,6 +3,7 @@ import {
   clampDays,
   DAILY_PLAN_NOTE,
   DAILY_PLAN_PRICED_DAYS,
+  effectiveDays,
   initialDays,
   isDailyQuota,
   matchesQuota,
@@ -77,6 +78,20 @@ describe("destination day slider rules", () => {
     // Short ranges keep the plain linear scale.
     expect(sliderPosition(15, 30)).toBeCloseTo((14 / 29) * 100, 5);
     expect(sliderDaysAt(50, 30)).toBe(16);
+  });
+
+  it("counts a per-day plan as its funded days, not its expiry window", () => {
+    // "Japan 500MB/Day" carries durationDays 1 (expiry) but is funded for 7 days of service.
+    const daily = { packageCode: "d1", name: "Japan 500MB/Day", durationDays: 1, priceIdr: 13000 };
+    const weekly = { packageCode: "w7", name: "Japan 1GB 7Days", durationDays: 7, priceIdr: 18000 };
+    expect(effectiveDays(daily)).toBe(7);
+    expect(effectiveDays(weekly)).toBe(7);
+    // A 7-day trip must show the daily plan in the 7-day tier, not in the 1-day tier.
+    const m = matchPackagesForDays([daily, weekly], 7);
+    expect(m.tier).toBe(7);
+    expect(m.fit.map((x) => x.packageCode).sort()).toEqual(["d1", "w7"]);
+    // And the slider reaches 7 days even when only daily plans exist.
+    expect(sliderMaxDays([daily])).toBe(7);
   });
 
   it("clamps days and starts at the best seller's validity", () => {

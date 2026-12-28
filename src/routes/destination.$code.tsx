@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/sheet";
 import {
   clampDays,
+  effectiveDays,
   initialDays,
   isDailyQuota,
   QUOTA_KINDS,
@@ -680,14 +681,18 @@ function Destination() {
   // Firsty sells every package with the same long validity: that is a bonus to market, not a
   // choice, so the trip-length slider and duration tabs give way to one banner.
   const uniformDays =
-    livePool.length > 0 && livePool.every((pkg) => pkg.durationDays === livePool[0]!.durationDays)
-      ? livePool[0]!.durationDays
+    livePool.length > 0 &&
+    livePool.every((pkg) => effectiveDays(pkg) === effectiveDays(livePool[0]!))
+      ? effectiveDays(livePool[0]!)
       : null;
   const daySlider = daySliderConfig && uniformDays === null;
   const maxDays = sliderMaxDays(livePool);
   const seller = picks.find((pick) => pick.tag === "best_seller") ?? picks[0];
   const [chosenDays, setChosenDays] = useState<number | null>(null);
-  const days = clampDays(chosenDays ?? initialDays(seller?.pkg.durationDays, maxDays), maxDays);
+  const days = clampDays(
+    chosenDays ?? initialDays(seller ? effectiveDays(seller.pkg) : undefined, maxDays),
+    maxDays,
+  );
 
   useEffect(() => {
     setQuota("all");
@@ -717,11 +722,11 @@ function Destination() {
   // Range tabs (slider off): count per bucket, the active one falls back to the seller's, then the first.
   const bucketCounts = new Map<DurationFilterId, number>();
   for (const pkg of livePool) {
-    const id = durationFilterOf(pkg.durationDays);
+    const id = durationFilterOf(effectiveDays(pkg));
     bucketCounts.set(id, (bucketCounts.get(id) ?? 0) + 1);
   }
   const availableBuckets = DURATION_FILTERS.filter((f) => bucketCounts.has(f.id));
-  const sellerBucket = seller ? durationFilterOf(seller.pkg.durationDays) : undefined;
+  const sellerBucket = seller ? durationFilterOf(effectiveDays(seller.pkg)) : undefined;
   const activeBucket: DurationFilterId | undefined =
     bucket && bucketCounts.has(bucket)
       ? bucket
@@ -732,7 +737,7 @@ function Destination() {
   const match = useMemo(() => {
     if (daySlider) return matchPackagesForDays(quotaPool, days);
     const fit = quotaPool
-      .filter((pkg) => durationFilterOf(pkg.durationDays) === activeBucket)
+      .filter((pkg) => durationFilterOf(effectiveDays(pkg)) === activeBucket)
       .sort((a, b) => a.priceIdr - b.priceIdr || a.durationDays - b.durationDays);
     return { tier: fit[0]?.durationDays ?? null, fit, longer: [] as ViewPackage[] };
     // eslint-disable-next-line react-hooks/exhaustive-deps
