@@ -552,11 +552,11 @@ function AdminCatalogPage() {
         >
           {(
             [
-              ["all", "Semua provider"],
-              ["firsty", "Firsty"],
-              ["esimaccess", "eSIM Access"],
+              ["all", "Semua provider", kpi.totalPackages],
+              ["firsty", "Firsty", kpi.providerCounts.firsty],
+              ["esimaccess", "eSIM Access", kpi.providerCounts.esimaccess],
             ] as const
-          ).map(([value, label]) => (
+          ).map(([value, label, count]) => (
             <button
               key={value}
               type="button"
@@ -564,7 +564,8 @@ function AdminCatalogPage() {
               onClick={() => navigate({ provider: value, page: 1 })}
               className={`min-h-9 shrink-0 rounded-full border px-3 font-semibold ${search.provider === value ? "border-foreground bg-foreground text-background" : "border-border bg-surface"}`}
             >
-              {label}
+              {label}{" "}
+              <span className="tabular-nums opacity-70">{count.toLocaleString("id-ID")}</span>
             </button>
           ))}
         </div>

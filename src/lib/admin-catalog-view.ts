@@ -260,6 +260,8 @@ export function summarizeActiveRules(
 export type AdminCatalogKpi = {
   totalPackages: number;
   filteredPackages: number;
+  /** Package count per supplier, so the provider chips show the composition up front. */
+  providerCounts: Record<"esimaccess" | "iak" | "firsty", number>;
   unaffordableCount: number;
   affordableCount: number;
   unknownBalanceCount: number;
@@ -276,9 +278,12 @@ export function summarizeAdminCatalog(
 ): AdminCatalogKpi {
   const margins = allRows.map((row) => row.marginPercent);
   const prices = allRows.map((row) => row.sellingPriceIdr);
+  const providerCounts = { esimaccess: 0, iak: 0, firsty: 0 };
+  for (const row of allRows) providerCounts[row.provider] += 1;
   return {
     totalPackages: allRows.length,
     filteredPackages: filteredCount,
+    providerCounts,
     unaffordableCount: allRows.filter((row) => row.affordable === false).length,
     affordableCount: allRows.filter((row) => row.affordable === true).length,
     unknownBalanceCount: allRows.filter((row) => row.affordable === null).length,
