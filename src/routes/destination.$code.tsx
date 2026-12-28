@@ -446,7 +446,7 @@ function PlanRow({
         selected ? "border-brand-red bg-brand-red/[0.06]" : "border-transparent"
       }`}
     >
-      <div className="flex items-center gap-3 py-3 pl-3 pr-3.5">
+      <div className="flex items-center gap-2.5 py-2.5 pl-3 pr-3">
         <button
           type="button"
           role="radio"
@@ -455,8 +455,8 @@ function PlanRow({
           onClick={onSelect}
           className="tap flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none"
         >
-          <span className="w-14 shrink-0">
-            <b className={`font-bold tracking-tight ${unit ? "text-[20px]" : "text-[14px]"}`}>
+          <span className="w-12 shrink-0">
+            <b className={`font-bold tracking-tight ${unit ? "text-[19px]" : "text-[14px]"}`}>
               {amount}
             </b>
             {unit && (
@@ -464,8 +464,13 @@ function PlanRow({
             )}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13.5px] font-semibold leading-snug">
-              {showCoverage ? packageCoverageLabel(pkg) : QUOTA_KINDS[quotaKindOf(pkg)].short}
+            <span className="flex items-baseline gap-2">
+              <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold leading-snug">
+                {showCoverage ? packageCoverageLabel(pkg) : QUOTA_KINDS[quotaKindOf(pkg)].short}
+              </span>
+              <b className="shrink-0 text-[15px] font-bold tracking-tight">
+                {rupiah(pkg.priceIdr)}
+              </b>
             </span>
             <span className="mt-1 flex flex-wrap items-center gap-1">
               <StockPill pkg={pkg} />
@@ -490,21 +495,14 @@ function PlanRow({
                   : `${pkg.durationDays} hari`}
               {quotaBehavior(pkg) ? ` · ${quotaBehavior(pkg)}` : ""}
               {note ? ` · ${note}` : ""}
+              {!isDailyQuota(pkg) && !bonusDays && Number.isFinite(perDay)
+                ? ` · ≈ ${rupiah(Math.round(perDay))}/hari`
+                : !isDailyQuota(pkg) && bonusDays
+                  ? ` · ${perGbLabel(pkg)}`
+                  : ""}
             </span>
           </span>
         </button>
-        <span className="shrink-0 text-right">
-          <b className="block text-[15px] font-bold tracking-tight">{rupiah(pkg.priceIdr)}</b>
-          <span className="text-[10.5px] text-muted-foreground">
-            {isDailyQuota(pkg)
-              ? ""
-              : bonusDays
-                ? perGbLabel(pkg)
-                : Number.isFinite(perDay)
-                  ? `≈ ${rupiah(Math.round(perDay))}/hari`
-                  : ""}
-          </span>
-        </span>
         <Link
           to="/checkout/$id"
           params={{ id: pkg.packageCode }}
