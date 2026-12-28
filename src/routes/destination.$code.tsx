@@ -441,14 +441,14 @@ function PlanRow({
   const perDay = pricePerChosenDay(pkg, days);
   const variant = packageVariantLabel(pkg.name);
   return (
-    <li>
+    <li className="relative">
       <button
         type="button"
         role="radio"
         aria-checked={selected}
         aria-label={`${packageDataLabel(pkg)}, ${pkg.durationDays} hari, ${rupiah(pkg.priceIdr)}`}
         onClick={onSelect}
-        className={`tap flex min-h-12 w-full items-center gap-3 px-3.5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+        className={`tap flex min-h-12 w-full items-center gap-3 py-3 pl-3.5 pr-[4.6rem] text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
           selected ? "bg-brand-red/10" : ""
         }`}
       >
@@ -510,6 +510,15 @@ function PlanRow({
           {selected && <span className="size-[11px] rounded-full bg-brand-red" />}
         </span>
       </button>
+      {/* Beli langsung dari baris ini: pembeli tidak harus memilih dulu lalu menekan CTA bawah. */}
+      <Link
+        to="/checkout/$id"
+        params={{ id: pkg.packageCode }}
+        aria-label={`Beli ${packageDataLabel(pkg)} ${pkg.durationDays} hari ${rupiah(pkg.priceIdr)}`}
+        className="tap absolute right-3 top-1/2 z-10 inline-flex min-h-9 -translate-y-1/2 items-center rounded-lg bg-brand-red px-3 text-[12.5px] font-bold text-white shadow-sm transition hover:brightness-95 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red focus-visible:ring-offset-2"
+      >
+        Beli
+      </Link>
     </li>
   );
 }
