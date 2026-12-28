@@ -446,7 +446,7 @@ function PlanRow({
         selected ? "border-brand-red bg-brand-red/[0.06]" : "border-transparent"
       }`}
     >
-      <div className="flex items-center gap-2.5 py-2.5 pl-3 pr-3">
+      <div className="flex items-center gap-2 py-2 pl-2.5 pr-2.5">
         <button
           type="button"
           role="radio"
@@ -455,12 +455,12 @@ function PlanRow({
           onClick={onSelect}
           className="tap flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none"
         >
-          <span className="w-12 shrink-0">
-            <b className={`font-bold tracking-tight ${unit ? "text-[19px]" : "text-[14px]"}`}>
+          <span className="w-10 shrink-0">
+            <b className={`font-bold tracking-tight ${unit ? "text-[16px]" : "text-[13px]"}`}>
               {amount}
             </b>
             {unit && (
-              <span className="ml-0.5 text-[11px] font-semibold text-muted-foreground">{unit}</span>
+              <span className="ml-0.5 text-[10px] font-semibold text-muted-foreground">{unit}</span>
             )}
           </span>
           <span className="min-w-0 flex-1">
@@ -487,7 +487,7 @@ function PlanRow({
                 </span>
               )}
             </span>
-            <span className="mt-1 block truncate text-[11.5px] text-muted-foreground">
+            <span className="mt-0.5 block truncate text-[10.5px] leading-snug text-muted-foreground">
               {isDailyQuota(pkg)
                 ? `Kuota harian · ${DAILY_PLAN_FUNDED_DAYS} hari · total ${dailyPlanFundedGbLabel(pkg.volumeBytes)}`
                 : bonusDays
