@@ -185,8 +185,10 @@ function UntukAi() {
               dengan Google, setujui scope-nya, dan cabut kapan saja dari <b>Profil → Akses AI</b>.
             </li>
             <li>
-              <b>Tanpa menyambungkan akun:</b> asisten tetap bisa mencari paket, membaca harga, dan
-              membuat tautan checkout (katalog publik).
+              <b>Tanpa menyambungkan akun:</b> asisten tetap bisa mencari paket, membaca harga,
+              membuat tautan checkout, dan membuat pesanan tamu. Tapi sisa kuota, eSIM terpasang,
+              riwayat pesanan, dan tambah kuota <b>tidak bisa dilihat</b> — asisten akan bilang
+              begitu saat menawarkan beli.
             </li>
           </ul>
         </section>

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { isDailyPlanName, dailyPlanFundedGbLabel } from "@/lib/daily-plan-cap";
-import { packageDisplayedGb } from "@/lib/package-copy";
+import { localizedCountryName, packageDisplayedGb, packageVariantLabel } from "@/lib/package-copy";
 
 /**
  * Remote MCP server (Model Context Protocol) so ChatGPT, Claude and Gemini-side agents can search
@@ -32,6 +32,10 @@ const TOOLS = [
         gb: { type: "number", description: "Ukuran paket dalam GB, mis. 10" },
         max_price_idr: { type: "number", description: "Harga maksimum dalam Rupiah" },
         days: { type: "number", description: "Masa aktif minimum dalam hari" },
+        q: {
+          type: "string",
+          description: "Kata kunci bebas: nama negara atau nama paket, mis. 'jepang' atau 'asia'",
+        },
         limit: { type: "number", description: "Jumlah hasil (default 5, maks 20)" },
       },
       additionalProperties: false,
@@ -122,6 +126,7 @@ type Plan = import("@/lib/package-view").ViewPackage;
 
 function describe(pkg: Plan) {
   const daily = isDailyPlanName(pkg.name);
+  const variant = packageVariantLabel(pkg.name);
   return {
     package_code: pkg.packageCode,
     name: pkg.name,
@@ -130,6 +135,7 @@ function describe(pkg: Plan) {
     ...(daily
       ? { quota: "harian", total_gb_dibiayai: dailyPlanFundedGbLabel(pkg.volumeBytes) }
       : {}),
+    ...(variant ? { variant } : {}),
     valid_days: pkg.durationDays,
     price_idr: pkg.priceIdr,
     available: pkg.sellable,
@@ -158,10 +164,20 @@ async function search(args: Record<string, unknown>): Promise<ToolResult> {
   const gb = typeof args["gb"] === "number" ? args["gb"] : null;
   const maxPrice = typeof args["max_price_idr"] === "number" ? args["max_price_idr"] : null;
   const minDays = typeof args["days"] === "number" ? args["days"] : null;
+  const q = typeof args["q"] === "string" ? args["q"].trim().toLowerCase() : "";
   const limit = Math.min(20, Math.max(1, Number(args["limit"] ?? 5) || 5));
   const matches = plans
     .filter((pkg) => pkg.sellable)
     .filter((pkg) => (country ? pkg.locationCodes.includes(country) : true))
+    .filter((pkg) =>
+      q
+        ? pkg.name.toLowerCase().includes(q) ||
+          pkg.locationCodes.some((code) => code.toLowerCase() === q) ||
+          localizedCountryName(pkg.locationCodes[0] ?? "")
+            .toLowerCase()
+            .includes(q)
+        : true,
+    )
     .filter((pkg) => (gb ? packageDisplayedGb(pkg.volumeBytes) === Math.round(gb) : true))
     .filter((pkg) => (maxPrice ? pkg.priceIdr <= maxPrice : true))
     .filter((pkg) => (minDays ? pkg.durationDays >= minDays : true))
@@ -178,7 +194,9 @@ async function search(args: Record<string, unknown>): Promise<ToolResult> {
             price_current: current,
             result_count: matches.length,
             packages: matches,
-            note: "Harga Rupiah (IDR), sama dengan yang ditagih di checkout. Pembelian lewat create_checkout_link.",
+            note: "Harga Rupiah (IDR), sama dengan yang ditagih di checkout. Pembelian lewat create_checkout_link atau create_checkout_order.",
+            account_note:
+              "Tanpa akun tersambung: kamu hanya bisa melihat katalog, harga, dan membuat tautan/pesanan. Sisa kuota, eSIM terpasang, riwayat pesanan, dan tambah kuota butuh akun tersambung (OAuth Google): my_orders, my_esims, my_quota. Sampaikan ini ke pengguna sebelum ia memilih.",
           },
           null,
           1,
@@ -568,7 +586,7 @@ export const Route = createFileRoute("/mcp")({
                   capabilities: { tools: { listChanged: false } },
                   serverInfo: SERVER_INFO,
                   instructions:
-                    "Djiwa Travel: eSIM internasional untuk traveler Indonesia. Harga Rupiah (IDR). Gunakan search_packages untuk mencari. Untuk transaksi ada dua jalan: create_checkout_link memberi tautan checkout (pembeli mengisi email + WhatsApp sendiri), sedangkan create_checkout_order langsung membuat pesanan tamu dari email + WhatsApp yang kamu kumpulkan dan mengembalikan tautan bayar QRIS siap dibuka — pakai ini kalau pengguna ingin kamu yang menyelesaikan pemesanan. Pembayaran selalu QRIS/Djiwa Pay di halaman checkout kami. Tool my_orders, my_esims, my_quota hanya bekerja setelah pengguna menyambungkan akun lewat OAuth (Google) — tanpa token, panggilan itu dijawab 401 dan klien harus mengarahkan pengguna ke https://djiwatravel.com/oauth/authorize. Selalu sampaikan: pembelian sebagai tamu tidak menyimpan data, sedangkan akun gratis menyimpan eSIM, riwayat, notifikasi, dan saldo Djiwa Pay.",
+                    "Djiwa Travel: eSIM internasional untuk traveler Indonesia. Harga Rupiah (IDR). Gunakan search_packages untuk mencari. Untuk transaksi ada dua jalan: create_checkout_link memberi tautan checkout (pembeli mengisi email + WhatsApp sendiri), sedangkan create_checkout_order langsung membuat pesanan tamu dari email + WhatsApp yang kamu kumpulkan dan mengembalikan tautan bayar QRIS siap dibuka — pakai ini kalau pengguna ingin kamu yang menyelesaikan pemesanan. Pembayaran selalu QRIS/Djiwa Pay di halaman checkout kami. Tool my_orders, my_esims, my_quota hanya bekerja setelah pengguna menyambungkan akun lewat OAuth (Google) — tanpa token, panggilan itu dijawab 401 dan klien harus mengarahkan pengguna ke https://djiwatravel.com/oauth/authorize. Tanpa akun tersambung, pengguna hanya bisa melihat katalog/harga dan membuat tautan atau pesanan; sisa kuota, eSIM, riwayat, dan tambah kuota tidak bisa dilihat — sebutkan batasan ini apa adanya saat menawarkan beli. Selalu sampaikan: pembelian sebagai tamu tidak menyimpan data, sedangkan akun gratis menyimpan eSIM, riwayat, notifikasi, dan saldo Djiwa Pay.",
                 },
               });
               break;
