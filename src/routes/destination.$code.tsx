@@ -441,56 +441,60 @@ function PlanRow({
   const perDay = pricePerChosenDay(pkg, days);
   const variant = packageVariantLabel(pkg.name);
   return (
-    <li className="relative">
-      <button
-        type="button"
-        role="radio"
-        aria-checked={selected}
-        aria-label={`${packageDataLabel(pkg)}, ${pkg.durationDays} hari, ${rupiah(pkg.priceIdr)}`}
-        onClick={onSelect}
-        className={`tap flex min-h-12 w-full items-center gap-3 py-3 pl-3.5 pr-[4.6rem] text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
-          selected ? "bg-brand-red/10" : ""
-        }`}
-      >
-        <span className="w-16 shrink-0">
-          <b className={`font-bold tracking-tight ${unit ? "text-[21px]" : "text-[14px]"}`}>
-            {amount}
-          </b>
-          {unit && (
-            <span className="ml-0.5 text-xs font-semibold text-muted-foreground">{unit}</span>
-          )}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13.5px] font-semibold leading-snug">
-            <span>
+    <li
+      className={`relative border-l-[3px] transition-colors ${
+        selected ? "border-brand-red bg-brand-red/[0.06]" : "border-transparent"
+      }`}
+    >
+      <div className="flex items-center gap-3 py-3 pl-3 pr-3.5">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={selected}
+          aria-label={`${packageDataLabel(pkg)}, ${pkg.durationDays} hari, ${rupiah(pkg.priceIdr)}`}
+          onClick={onSelect}
+          className="tap flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none"
+        >
+          <span className="w-14 shrink-0">
+            <b className={`font-bold tracking-tight ${unit ? "text-[20px]" : "text-[14px]"}`}>
+              {amount}
+            </b>
+            {unit && (
+              <span className="ml-0.5 text-[11px] font-semibold text-muted-foreground">{unit}</span>
+            )}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[13.5px] font-semibold leading-snug">
               {showCoverage ? packageCoverageLabel(pkg) : QUOTA_KINDS[quotaKindOf(pkg)].short}
             </span>
-            <StockPill pkg={pkg} />
-            {variant && (
-              <span className="whitespace-nowrap rounded-full bg-slate-100 px-1.5 py-0.5 text-[9.5px] font-bold text-slate-600">
-                {variant}
-              </span>
-            )}
-            {tag && (
-              <span
-                className={`whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9.5px] font-bold ${TAG_BADGE[tag].className}`}
-              >
-                {TAG_BADGE[tag].label}
-              </span>
-            )}
+            <span className="mt-1 flex flex-wrap items-center gap-1">
+              <StockPill pkg={pkg} />
+              {variant && (
+                <span className="whitespace-nowrap rounded-full bg-slate-100 px-1.5 py-0.5 text-[9.5px] font-bold text-slate-600">
+                  {variant}
+                </span>
+              )}
+              {tag && (
+                <span
+                  className={`whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9.5px] font-bold ${TAG_BADGE[tag].className}`}
+                >
+                  {TAG_BADGE[tag].label}
+                </span>
+              )}
+            </span>
+            <span className="mt-1 block truncate text-[11.5px] text-muted-foreground">
+              {isDailyQuota(pkg)
+                ? `Kuota harian · ${DAILY_PLAN_FUNDED_DAYS} hari · total ${dailyPlanFundedGbLabel(pkg.volumeBytes)}`
+                : bonusDays
+                  ? `🎁 Bonus aktif ${bonusDays} hari`
+                  : `${pkg.durationDays} hari`}
+              {quotaBehavior(pkg) ? ` · ${quotaBehavior(pkg)}` : ""}
+              {note ? ` · ${note}` : ""}
+            </span>
           </span>
-          <span className="mt-0.5 block truncate text-[11.5px] text-muted-foreground">
-            {isDailyQuota(pkg)
-              ? `Kuota harian · ${DAILY_PLAN_FUNDED_DAYS} hari · total ${dailyPlanFundedGbLabel(pkg.volumeBytes)}`
-              : bonusDays
-                ? `🎁 Bonus aktif ${bonusDays} hari`
-                : `${pkg.durationDays} hari`}
-            {quotaBehavior(pkg) ? ` · ${quotaBehavior(pkg)}` : ""}
-            {note ? ` · ${note}` : ""}
-          </span>
-        </span>
+        </button>
         <span className="shrink-0 text-right">
-          <b className="block text-[14.5px] font-bold tracking-tight">{rupiah(pkg.priceIdr)}</b>
+          <b className="block text-[15px] font-bold tracking-tight">{rupiah(pkg.priceIdr)}</b>
           <span className="text-[10.5px] text-muted-foreground">
             {isDailyQuota(pkg)
               ? ""
@@ -501,24 +505,15 @@ function PlanRow({
                   : ""}
           </span>
         </span>
-        <span
-          aria-hidden="true"
-          className={`grid size-[22px] shrink-0 place-items-center rounded-full border-2 ${
-            selected ? "border-brand-red" : "border-[#c6cad5]"
-          }`}
+        <Link
+          to="/checkout/$id"
+          params={{ id: pkg.packageCode }}
+          aria-label={`Beli ${packageDataLabel(pkg)} ${pkg.durationDays} hari ${rupiah(pkg.priceIdr)}`}
+          className="tap inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-brand-red px-3.5 text-[13px] font-bold text-white shadow-sm transition hover:brightness-95 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red focus-visible:ring-offset-2"
         >
-          {selected && <span className="size-[11px] rounded-full bg-brand-red" />}
-        </span>
-      </button>
-      {/* Beli langsung dari baris ini: pembeli tidak harus memilih dulu lalu menekan CTA bawah. */}
-      <Link
-        to="/checkout/$id"
-        params={{ id: pkg.packageCode }}
-        aria-label={`Beli ${packageDataLabel(pkg)} ${pkg.durationDays} hari ${rupiah(pkg.priceIdr)}`}
-        className="tap absolute right-3 top-1/2 z-10 inline-flex min-h-9 -translate-y-1/2 items-center rounded-lg bg-brand-red px-3 text-[12.5px] font-bold text-white shadow-sm transition hover:brightness-95 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red focus-visible:ring-offset-2"
-      >
-        Beli
-      </Link>
+          Beli
+        </Link>
+      </div>
     </li>
   );
 }
