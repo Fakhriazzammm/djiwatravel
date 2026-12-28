@@ -36,7 +36,11 @@ const TOOLS = [
           type: "string",
           description: "Kata kunci bebas: nama negara atau nama paket, mis. 'jepang' atau 'asia'",
         },
-        limit: { type: "number", description: "Jumlah hasil (default 5, maks 20)" },
+        limit: {
+          type: "number",
+          description:
+            "Jumlah hasil (default 10, maks 50). Pakai 20–50 kalau pengguna minta daftar harga lengkap.",
+        },
       },
       additionalProperties: false,
     },
@@ -124,7 +128,12 @@ const TOOLS = [
 
 type Plan = import("@/lib/package-view").ViewPackage;
 
-function describe(pkg: Plan) {
+function describe(pkg: Plan): Record<string, unknown> & {
+  package_code: string;
+  name: string;
+  price_idr: number;
+  valid_days: number;
+} {
   const daily = isDailyPlanName(pkg.name);
   const variant = packageVariantLabel(pkg.name);
   return {
@@ -180,17 +189,22 @@ async function search(args: Record<string, unknown>): Promise<ToolResult> {
   const maxPrice = typeof args["max_price_idr"] === "number" ? args["max_price_idr"] : null;
   const minDays = typeof args["days"] === "number" ? args["days"] : null;
   const q = typeof args["q"] === "string" ? args["q"].trim().toLowerCase() : "";
-  const limit = Math.min(20, Math.max(1, Number(args["limit"] ?? 5) || 5));
-  const matches = plans
+  const limit = Math.min(50, Math.max(1, Number(args["limit"] ?? 10) || 10));
+  const filtered = plans
     .filter((pkg) => pkg.sellable)
     .filter((pkg) => (country ? pkg.locationCodes.includes(country) : true))
     .filter((pkg) => (q ? matchesQuery(pkg, q) : true))
     .filter((pkg) => (gb ? packageDisplayedGb(pkg.volumeBytes) === Math.round(gb) : true))
     .filter((pkg) => (maxPrice ? pkg.priceIdr <= maxPrice : true))
     .filter((pkg) => (minDays ? pkg.durationDays >= minDays : true))
-    .sort((a, b) => a.priceIdr - b.priceIdr)
-    .slice(0, limit)
-    .map(describe);
+    .sort((a, b) => a.priceIdr - b.priceIdr);
+  const matches = filtered.slice(0, limit).map(describe);
+  const cheapest = filtered[0];
+  const bestValue = bestValueOf(filtered);
+  const recommended = new Set([cheapest, bestValue].filter(Boolean).map((pkg) => pkg!.packageCode));
+  for (const pkg of matches) {
+    if (recommended.has(pkg.package_code)) pkg["recommended"] = true;
+  }
   return {
     content: [
       {
@@ -199,8 +213,40 @@ async function search(args: Record<string, unknown>): Promise<ToolResult> {
           {
             catalog_synced_at: new Date(syncedAt).toISOString(),
             price_current: current,
+            total_count: filtered.length,
             result_count: matches.length,
             packages: matches,
+            ...(cheapest
+              ? {
+                  cheapest: {
+                    package_code: cheapest.packageCode,
+                    name: cheapest.name,
+                    price_idr: cheapest.priceIdr,
+                    valid_days: cheapest.durationDays,
+                  },
+                }
+              : {}),
+            ...(bestValue
+              ? {
+                  best_value: {
+                    package_code: bestValue.packageCode,
+                    name: bestValue.name,
+                    price_idr: bestValue.priceIdr,
+                    valid_days: bestValue.durationDays,
+                    per_gb_idr: Math.round(
+                      bestValue.priceIdr / Math.max(1, packageDisplayedGb(bestValue.volumeBytes)),
+                    ),
+                  },
+                }
+              : {}),
+            cta: cheapest
+              ? {
+                  label: `Beli ${cheapest.name} — Rp${cheapest.priceIdr.toLocaleString("id-ID")}`,
+                  checkout_url: `${SITE}/checkout/${encodeURIComponent(cheapest.packageCode)}`,
+                  instruction:
+                    "Tampilkan tautan ini sebagai tombol/CTA di jawabanmu. Untuk membuat pesanan langsung, panggil create_checkout_order.",
+                }
+              : null,
             note: "Harga Rupiah (IDR), sama dengan yang ditagih di checkout. Pembelian lewat create_checkout_link atau create_checkout_order.",
             account_note:
               "Tanpa akun tersambung: kamu hanya bisa melihat katalog, harga, dan membuat tautan/pesanan. Sisa kuota, eSIM terpasang, riwayat pesanan, dan tambah kuota butuh akun tersambung (OAuth Google): my_orders, my_esims, my_quota. Sampaikan ini ke pengguna sebelum ia memilih.",
@@ -211,6 +257,17 @@ async function search(args: Record<string, unknown>): Promise<ToolResult> {
       },
     ],
   };
+}
+
+/** Best price per GB among finite packages — the "paling worth it" pick for a recommendation. */
+function bestValueOf(plans: Plan[]): Plan | undefined {
+  return plans
+    .filter((pkg) => !pkg.unlimited && pkg.volumeBytes > 0 && !isDailyPlanName(pkg.name))
+    .reduce<Plan | undefined>((top, pkg) => {
+      const perGb = pkg.priceIdr / packageDisplayedGb(pkg.volumeBytes);
+      const topPerGb = top ? top.priceIdr / packageDisplayedGb(top.volumeBytes) : Infinity;
+      return perGb < topPerGb ? pkg : top;
+    }, undefined);
 }
 
 async function price(args: Record<string, unknown>): Promise<ToolResult> {
@@ -593,7 +650,7 @@ export const Route = createFileRoute("/mcp")({
                   capabilities: { tools: { listChanged: false } },
                   serverInfo: SERVER_INFO,
                   instructions:
-                    "Djiwa Travel: eSIM internasional untuk traveler Indonesia. Harga Rupiah (IDR). Gunakan search_packages untuk mencari. Untuk transaksi ada dua jalan: create_checkout_link memberi tautan checkout (pembeli mengisi email + WhatsApp sendiri), sedangkan create_checkout_order langsung membuat pesanan tamu dari email + WhatsApp yang kamu kumpulkan dan mengembalikan tautan bayar QRIS siap dibuka — pakai ini kalau pengguna ingin kamu yang menyelesaikan pemesanan. Pembayaran selalu QRIS/Djiwa Pay di halaman checkout kami. Tool my_orders, my_esims, my_quota hanya bekerja setelah pengguna menyambungkan akun lewat OAuth (Google) — tanpa token, panggilan itu dijawab 401 dan klien harus mengarahkan pengguna ke https://djiwatravel.com/oauth/authorize. Tanpa akun tersambung, pengguna hanya bisa melihat katalog/harga dan membuat tautan atau pesanan; sisa kuota, eSIM, riwayat, dan tambah kuota tidak bisa dilihat — sebutkan batasan ini apa adanya saat menawarkan beli. Selalu sampaikan: pembelian sebagai tamu tidak menyimpan data, sedangkan akun gratis menyimpan eSIM, riwayat, notifikasi, dan saldo Djiwa Pay.",
+                    "Djiwa Travel: eSIM internasional untuk traveler Indonesia. Harga Rupiah (IDR). Gunakan search_packages untuk mencari. Untuk transaksi ada dua jalan: create_checkout_link memberi tautan checkout (pembeli mengisi email + WhatsApp sendiri), sedangkan create_checkout_order langsung membuat pesanan tamu dari email + WhatsApp yang kamu kumpulkan dan mengembalikan tautan bayar QRIS siap dibuka — pakai ini kalau pengguna ingin kamu yang menyelesaikan pemesanan. Pembayaran selalu QRIS/Djiwa Pay di halaman checkout kami. Tool my_orders, my_esims, my_quota hanya bekerja setelah pengguna menyambungkan akun lewat OAuth (Google) — tanpa token, panggilan itu dijawab 401 dan klien harus mengarahkan pengguna ke https://djiwatravel.com/oauth/authorize. Tanpa akun tersambung, pengguna hanya bisa melihat katalog/harga dan membuat tautan atau pesanan; sisa kuota, eSIM, riwayat, dan tambah kuota tidak bisa dilihat — sebutkan batasan ini apa adanya saat menawarkan beli. Saat pengguna bertanya harga: panggil search_packages dengan limit 20–50, tampilkan tabel beberapa paket (nama, kuota, masa aktif, harga Rupiah) — bukan hanya satu, lalu sebutkan rekomendasi (termurah / paling worth it per GB) dari field cheapest dan best_value, dan SELALU sertakan CTA tautan checkout (field cta.checkout_url) atau buat pesanan langsung dengan create_checkout_order. Selalu sampaikan: pembelian sebagai tamu tidak menyimpan data, sedangkan akun gratis menyimpan eSIM, riwayat, notifikasi, dan saldo Djiwa Pay.",
                 },
               });
               break;
