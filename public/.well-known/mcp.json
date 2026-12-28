@@ -4,7 +4,16 @@
   "transport": "streamable-http",
   "url": "https://djiwatravel.com/mcp",
   "protocolVersion": "2025-06-18",
-  "tools": ["search_packages", "get_price", "create_checkout_link", "order_status"],
+  "tools": [
+    "search_packages",
+    "get_price",
+    "create_checkout_link",
+    "create_checkout_order",
+    "order_status",
+    "my_orders",
+    "my_esims",
+    "my_quota"
+  ],
   "clients": {
     "url_only": ["Claude", "Cursor", "Windsurf", "Zed", "n8n", "Hermes", "Grok/xAI"],
     "requires_app": ["ChatGPT", "Meta Muse"]

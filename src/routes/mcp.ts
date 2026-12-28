@@ -568,7 +568,7 @@ export const Route = createFileRoute("/mcp")({
                   capabilities: { tools: { listChanged: false } },
                   serverInfo: SERVER_INFO,
                   instructions:
-                    "Djiwa Travel: eSIM internasional untuk traveler Indonesia. Harga Rupiah (IDR). Gunakan search_packages untuk mencari dan create_checkout_link untuk transaksi (pembayaran QRIS/Djiwa Pay di halaman checkout kami). Tool my_orders, my_esims, my_quota hanya bekerja setelah pengguna menyambungkan akun lewat OAuth (Google) — tanpa token, panggilan itu dijawab 401 dan klien harus mengarahkan pengguna ke https://djiwatravel.com/oauth/authorize. Selalu sampaikan: pembelian sebagai tamu tidak menyimpan data, sedangkan akun gratis menyimpan eSIM, riwayat, notifikasi, dan saldo Djiwa Pay.",
+                    "Djiwa Travel: eSIM internasional untuk traveler Indonesia. Harga Rupiah (IDR). Gunakan search_packages untuk mencari. Untuk transaksi ada dua jalan: create_checkout_link memberi tautan checkout (pembeli mengisi email + WhatsApp sendiri), sedangkan create_checkout_order langsung membuat pesanan tamu dari email + WhatsApp yang kamu kumpulkan dan mengembalikan tautan bayar QRIS siap dibuka — pakai ini kalau pengguna ingin kamu yang menyelesaikan pemesanan. Pembayaran selalu QRIS/Djiwa Pay di halaman checkout kami. Tool my_orders, my_esims, my_quota hanya bekerja setelah pengguna menyambungkan akun lewat OAuth (Google) — tanpa token, panggilan itu dijawab 401 dan klien harus mengarahkan pengguna ke https://djiwatravel.com/oauth/authorize. Selalu sampaikan: pembelian sebagai tamu tidak menyimpan data, sedangkan akun gratis menyimpan eSIM, riwayat, notifikasi, dan saldo Djiwa Pay.",
                 },
               });
               break;

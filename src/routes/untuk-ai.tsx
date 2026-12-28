@@ -17,7 +17,14 @@ const TOOLS = [
   ["search_packages", "Cari paket: negara, ukuran GB, harga maksimum, masa aktif."],
   ["get_price", "Harga & detail satu paket berdasarkan package_code."],
   ["create_checkout_link", "Tautan checkout siap bayar (QRIS / Djiwa Pay)."],
+  [
+    "create_checkout_order",
+    "Buat pesanan tamu (email + WhatsApp) dan kembalikan tautan bayar QRIS — asisten bisa langsung membuatkan pesanan.",
+  ],
   ["order_status", "Status pesanan dari kode pesanan publik."],
+  ["my_orders", "Pesanan milikmu (butuh akun tersambung, scope orders:read)."],
+  ["my_esims", "eSIM milikmu (butuh akun tersambung, scope esim:read)."],
+  ["my_quota", "Sisa kuota & pemakaian eSIM-mu (butuh akun tersambung, scope esim:read)."],
 ] as const;
 
 const PROMPTS = [
