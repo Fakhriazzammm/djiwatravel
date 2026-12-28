@@ -28,6 +28,10 @@ export const Route = createFileRoute("/llms.txt")({
                   locationCodes: pkg.locationCodes,
                   priceIdr: pkg.sellingPrice.sellingPriceIdr,
                   sellable: pkg.available !== false,
+                  packageCode: pkg.packageCode,
+                  durationDays: pkg.durationDays,
+                  volumeBytes: pkg.volumeBytes,
+                  name: pkg.name,
                 })),
                 nameById,
               )

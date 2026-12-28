@@ -249,7 +249,14 @@ export type LlmsInput = {
   priceHighlights?: PriceHighlight[] | undefined;
 };
 
-export type PriceHighlight = { code: string; nameId: string; fromPriceIdr: number; count: number };
+export type PriceHighlight = {
+  code: string;
+  nameId: string;
+  fromPriceIdr: number;
+  count: number;
+  /** Cheapest sellable package per popular size, so an assistant can quote "10 GB: Rp…". */
+  ladder?: Array<{ gb: number; priceIdr: number; days: number; packageCode: string }>;
+};
 
 /** Sizes shoppers search for by name; the first sellable package of each size becomes the ladder. */
 export function buildPriceHighlights(
@@ -257,6 +264,10 @@ export function buildPriceHighlights(
     locationCodes: readonly string[];
     priceIdr: number;
     sellable: boolean;
+    packageCode?: string;
+    durationDays?: number;
+    volumeBytes?: number;
+    name?: string;
   }>,
   names: Readonly<Record<string, string>>,
   limit = 12,
@@ -264,6 +275,12 @@ export function buildPriceHighlights(
   priority: readonly string[] = ["JP", "SG", "MY", "TH", "KR", "CN", "SA", "AE", "HK", "TW"],
 ): PriceHighlight[] {
   const byCountry = new Map<string, { from: number; count: number }>();
+  // Cheapest sellable package per (country, size) for the sizes shoppers name: 1, 3, 5, 10, 20 GB.
+  const ladderSizes = [1, 3, 5, 10, 20];
+  const ladders = new Map<
+    string,
+    Map<number, { priceIdr: number; days: number; packageCode: string }>
+  >();
   for (const pkg of packages) {
     const code = pkg.locationCodes.length === 1 ? pkg.locationCodes[0]?.toUpperCase() : undefined;
     if (!code || !pkg.sellable || pkg.priceIdr <= 0) continue;
@@ -272,6 +289,21 @@ export function buildPriceHighlights(
       from: current ? Math.min(current.from, pkg.priceIdr) : pkg.priceIdr,
       count: (current?.count ?? 0) + 1,
     });
+    if (!pkg.packageCode || !pkg.volumeBytes || !pkg.durationDays) continue;
+    if (pkg.name && /per hari|\/day/i.test(pkg.name)) continue;
+    const gb = Math.round((pkg.volumeBytes / 1024 ** 3) * 10) / 10;
+    const size = ladderSizes.find((candidate) => Math.abs(candidate - gb) < 0.15);
+    if (!size) continue;
+    const ladder = ladders.get(code) ?? new Map();
+    const existing = ladder.get(size);
+    if (!existing || pkg.priceIdr < existing.priceIdr) {
+      ladder.set(size, {
+        priceIdr: pkg.priceIdr,
+        days: pkg.durationDays,
+        packageCode: pkg.packageCode,
+      });
+    }
+    ladders.set(code, ladder);
   }
   return [...byCountry.entries()]
     .filter(([code]) => names[code] !== undefined)
@@ -280,6 +312,9 @@ export function buildPriceHighlights(
       nameId: names[code] as string,
       fromPriceIdr: value.from,
       count: value.count,
+      ladder: [...(ladders.get(code) ?? new Map()).entries()]
+        .sort((a, b) => a[0] - b[0])
+        .map(([gb, entry]) => ({ gb, ...entry })),
     }))
     .sort((a, b) => {
       const rank = (code: string) => {
@@ -314,10 +349,16 @@ export function buildLlmsTxt({
     ...(priceHighlights.length
       ? [
           "## Harga eSIM populer (Rupiah, dibaca dari katalog live)",
-          ...priceHighlights.map(
-            (entry) =>
-              `- ${entry.nameId}: mulai ${rupiah(entry.fromPriceIdr)} · ${entry.count} paket · ${SEO_BASE_URL}/destination/${entry.code.toLowerCase()}`,
-          ),
+          ...priceHighlights.flatMap((entry) => {
+            const head = `- ${entry.nameId}: mulai ${rupiah(entry.fromPriceIdr)} · ${entry.count} paket · ${SEO_BASE_URL}/destination/${entry.code.toLowerCase()}`;
+            const ladder = (entry.ladder ?? [])
+              .map(
+                (item) =>
+                  `${item.gb} GB ${rupiah(item.priceIdr)} (${item.days} hari) ${SEO_BASE_URL}/checkout/${encodeURIComponent(item.packageCode)}`,
+              )
+              .join(" · ");
+            return ladder ? [head, `  Harga per ukuran: ${ladder}`] : [head];
+          }),
           "- Harga lengkap per paket ada di /llms-full.txt dan di tiap halaman destinasi.",
           "",
         ]
