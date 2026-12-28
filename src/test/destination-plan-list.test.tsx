@@ -126,6 +126,9 @@ describe("DestinationPlanList", () => {
       />,
     );
     expect(screen.queryByTestId("cta")).toBeNull();
+    // The chip row must not bleed past the sheet's padding (that made the sheet scroll sideways).
+    const chipRow = screen.getByRole("button", { name: "Semua" }).parentElement!;
+    expect(chipRow.className).not.toContain("-mx-4");
     fireEvent.click(screen.getByRole("link", { name: "Beli" }));
     expect(onNavigate).toHaveBeenCalledTimes(1);
   });
