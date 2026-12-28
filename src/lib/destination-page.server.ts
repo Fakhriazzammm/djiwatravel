@@ -1,4 +1,5 @@
 import { destinations } from "./catalog";
+import { getBundleGroupsHandler } from "./destination-availability.server";
 import { getDestinationPackagesHandler } from "./destination-packages.server";
 import { readHomeEsimConfig } from "./home-esim-config.server";
 import { pickFastPackages } from "./home-quick-packages";
@@ -14,9 +15,10 @@ const SWITCHER_MAX = 12;
 export async function getDestinationPageHandler(code: string) {
   const data = await getDestinationPackagesHandler(code);
   if (!data) return null;
-  const [sales, record] = await Promise.all([
+  const [sales, record, bundles] = await Promise.all([
     readPackageSales(data.packages.map((pkg) => pkg.packageCode)),
     readHomeEsimConfig(),
+    getBundleGroupsHandler(),
   ]);
   const current = data.destination.code.toUpperCase();
   const pin = record.config.packageHighlights[current] ?? {};
@@ -37,6 +39,6 @@ export async function getDestinationPageHandler(code: string) {
     picks: pickFastPackages(data.packages, sales, pin),
     switcher,
     network: data.destination.network ?? null,
-    daySlider: record.config.daySliderEnabled,
+    groups: bundles.groups,
   };
 }

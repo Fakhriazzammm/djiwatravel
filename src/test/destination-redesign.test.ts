@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { durationFilterOf, isDailyQuota, isMultiCountry } from "@/routes/destination.$code";
 import { pickFastPackages } from "@/lib/home-quick-packages";
 import type { ViewPackage } from "@/lib/package-view";
 
@@ -16,17 +15,6 @@ const p = (code: string, days: number, price: number, sellable = true): ViewPack
 });
 
 describe("destination redesign helpers", () => {
-  it("buckets durations", () => {
-    expect(durationFilterOf(3)).toBe("short");
-    expect(durationFilterOf(7)).toBe("week");
-    expect(durationFilterOf(30)).toBe("month");
-    expect(durationFilterOf(45)).toBe("long");
-  });
-  it("detects daily and multi-country packages", () => {
-    expect(isDailyQuota({ name: "Japan 500MB/Day" })).toBe(true);
-    expect(isDailyQuota({ name: "Japan 5GB 15Days" })).toBe(false);
-    expect(isMultiCountry({ locationCodes: ["JP", "KR"] })).toBe(true);
-  });
   it("adds a cheapest pick distinct from Terlaris/Best Deal, sorted by price", () => {
     const picks = pickFastPackages([
       p("a", 3, 50),

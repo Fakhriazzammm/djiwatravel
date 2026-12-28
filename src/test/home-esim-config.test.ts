@@ -14,7 +14,6 @@ import { buildEsimHomeSummary } from "../lib/esim-home-summary";
 const valid: HomeEsimConfig = {
   quickBuyEnabled: true,
   multiCountryEnabled: true,
-  daySliderEnabled: true,
   myTripsWidgetEnabled: true,
   contextCardEnabled: true,
   japanBundleEnabled: true,
@@ -62,14 +61,12 @@ describe("home eSIM config", () => {
     expect(() => parseHomeEsimConfig({ ...valid, japanBundleEnabled: "no" })).toThrow();
   });
 
-  it("defaults the day slider on for older records and rejects non-booleans", () => {
-    const { daySliderEnabled: _omit, ...legacy } = valid;
-    expect(parseHomeEsimConfig(legacy).daySliderEnabled).toBe(true);
-    expect(parseHomeEsimConfig({ ...valid, daySliderEnabled: false }).daySliderEnabled).toBe(false);
-    expect(() => parseHomeEsimConfig({ ...valid, daySliderEnabled: "no" })).toThrow();
-    expect(DEFAULT_HOME_ESIM_CONFIG.daySliderEnabled).toBe(true);
+  it("ignores flags of the removed destination layouts in stored records", () => {
+    const stored = { ...valid, daySliderEnabled: false, compactPlansEnabled: false };
+    const parsed = parseHomeEsimConfig(stored) as Record<string, unknown>;
+    expect(parsed["daySliderEnabled"]).toBeUndefined();
+    expect(parsed["compactPlansEnabled"]).toBeUndefined();
   });
-
   it("accepts records saved before package highlights existed", () => {
     const { packageHighlights: _omit, ...legacy } = valid;
     expect(parseHomeEsimConfig(legacy).packageHighlights).toEqual({});

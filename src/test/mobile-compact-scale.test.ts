@@ -92,6 +92,8 @@ const COMPACT_PAGES = [
   "src/components/customer-profile-form.tsx",
   "src/components/device-compatibility.tsx",
   "src/components/djiwa-pay-browser.tsx",
+  "src/components/destination-plan-list.tsx",
+  "src/components/destination-search-sheet.tsx",
   "src/components/djiwa-pay-topup.tsx",
   "src/components/esim-activation-stepper.tsx",
   "src/components/esim-checkout-sheet.tsx",
