@@ -98,12 +98,13 @@ export type AdminCatalogPayload = {
 const filterSchema = z.object({
   q: z.string().max(80).default(""),
   status: z.enum(["all", "unaffordable", "affordable"]).default("all"),
+  provider: z.enum(["all", "esimaccess", "iak", "firsty"]).default("all"),
 });
 
 const readSchema = z.object({
   page: z.number().int().min(1).max(10_000).default(1),
   pageSize: z.union([z.literal(50), z.literal(100), z.literal(200)]).default(50),
-  filter: filterSchema.default({ q: "", status: "all" }),
+  filter: filterSchema.default({ q: "", status: "all", provider: "all" }),
   sortKey: z
     .enum([
       "name",
@@ -122,7 +123,11 @@ const readSchema = z.object({
 export type AdminCatalogReadInput = {
   page?: number;
   pageSize?: 50 | 100 | 200;
-  filter?: { q?: string; status?: "all" | "unaffordable" | "affordable" };
+  filter?: {
+    q?: string;
+    status?: "all" | "unaffordable" | "affordable";
+    provider?: "all" | "esimaccess" | "iak" | "firsty";
+  };
   sortKey?: AdminCatalogSortKey;
   sortDir?: AdminCatalogSortDir;
   period?: (typeof ADMIN_ORDER_RANGES)[number];

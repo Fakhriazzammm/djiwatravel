@@ -53,6 +53,7 @@ import { requireAdmin } from "@/lib/admin-guard";
 const searchSchema = z.object({
   q: z.string().max(80).default(""),
   status: z.enum(["all", "unaffordable", "affordable"]).default("all"),
+  provider: z.enum(["all", "esimaccess", "iak", "firsty"]).default("all"),
   page: z.number().int().min(1).max(10_000).default(1),
   pageSize: z.union([z.literal(50), z.literal(100), z.literal(200)]).default(50),
   sortKey: z
@@ -81,7 +82,7 @@ export const Route = createFileRoute("/admin/catalog")({
         data: {
           page: deps.page,
           pageSize: deps.pageSize,
-          filter: { q: deps.q, status: deps.status },
+          filter: { q: deps.q, status: deps.status, provider: deps.provider },
           sortKey: deps.sortKey,
           sortDir: deps.sortDir,
           period: deps.period,
@@ -197,11 +198,14 @@ function AdminCatalogPage() {
 
   const selectionPayload = () =>
     scopeAllFiltered
-      ? { mode: "filter" as const, filter: { q: search.q, status: search.status } }
+      ? {
+          mode: "filter" as const,
+          filter: { q: search.q, status: search.status, provider: search.provider },
+        }
       : { mode: "codes" as const, packageCodes: [...selected] };
 
   // The impact is computed as you type, so there is one step left: Terapkan.
-  const previewKey = `${scopeAllFiltered ? `all:${search.q}:${search.status}` : [...selected].sort().join(",")}|${markupInput.markupPercent}|${markupInput.fixedMarkupIdr}`;
+  const previewKey = `${scopeAllFiltered ? `all:${search.q}:${search.status}:${search.provider}` : [...selected].sort().join(",")}|${markupInput.markupPercent}|${markupInput.fixedMarkupIdr}`;
   useEffect(() => {
     setPreview(null);
     if (markupProblems.length > 0 || selectionCount === 0) return;
@@ -540,6 +544,31 @@ function AdminCatalogPage() {
           ))}
         </div>
 
+        {/* Provider filter: each supplier wallet gates its own packages */}
+        <div
+          className="flex gap-1.5 overflow-x-auto text-[12px]"
+          role="group"
+          aria-label="Filter provider"
+        >
+          {(
+            [
+              ["all", "Semua provider"],
+              ["firsty", "Firsty"],
+              ["esimaccess", "eSIM Access"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={search.provider === value}
+              onClick={() => navigate({ provider: value, page: 1 })}
+              className={`min-h-9 shrink-0 rounded-full border px-3 font-semibold ${search.provider === value ? "border-foreground bg-foreground text-background" : "border-border bg-surface"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
         {/* Source / freshness chips */}
         <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-[11px] text-muted-foreground sm:flex-wrap sm:overflow-visible">
           <StatusPill tone={meta.stale ? "warn" : "good"}>
@@ -767,7 +796,14 @@ function AdminCatalogPage() {
                     <td className="max-w-[22rem] px-2 py-1.5">
                       <p className="truncate font-semibold">{row.name}</p>
                       <p className="truncate text-[11px] text-muted-foreground">
-                        {row.packageCode} · {row.locationCodes.slice(0, 4).join(", ")}
+                        <span className="font-semibold text-foreground/70">
+                          {row.provider === "firsty"
+                            ? "Firsty"
+                            : row.provider === "iak"
+                              ? "IAK"
+                              : "eSIM Access"}
+                        </span>{" "}
+                        · {row.packageCode} · {row.locationCodes.slice(0, 4).join(", ")}
                         {row.locationCodes.length > 4 ? ` +${row.locationCodes.length - 4}` : ""}
                         {row.pricingSource === "default" ? "" : ` · aturan ${row.pricingSource}`}
                       </p>

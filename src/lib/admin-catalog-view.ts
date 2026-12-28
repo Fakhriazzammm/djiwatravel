@@ -18,6 +18,8 @@ import {
 
 export type CatalogRowSource = {
   packageCode: string;
+  /** Which supplier wallet pays for this package; drives the per-provider filter. */
+  provider?: "esimaccess" | "iak" | "firsty";
   name: string;
   slug?: string;
   locationCodes: readonly string[];
@@ -29,6 +31,7 @@ export type CatalogRowSource = {
 
 export type AdminCatalogRow = {
   packageCode: string;
+  provider: "esimaccess" | "iak" | "firsty";
   name: string;
   locationCodes: string[];
   volumeBytes: number;
@@ -61,7 +64,12 @@ export type AdminCatalogRow = {
 };
 
 export type AdminCatalogStatusFilter = "all" | "unaffordable" | "affordable";
-export type AdminCatalogFilter = { q: string; status: AdminCatalogStatusFilter };
+export type AdminCatalogFilter = {
+  q: string;
+  status: AdminCatalogStatusFilter;
+  /** "all" or one supplier; a package is only ever sold from its own provider's wallet. */
+  provider?: "all" | "esimaccess" | "iak" | "firsty";
+};
 export type AdminCatalogSortKey =
   | "name"
   | "providerCost"
@@ -102,6 +110,7 @@ export function buildAdminCatalogRows(
     const marginIdr = sellingPriceIdr - providerCostIdr;
     return {
       packageCode: pkg.packageCode,
+      provider: pkg.provider ?? "esimaccess",
       name: pkg.name,
       locationCodes: [...pkg.locationCodes],
       volumeBytes: pkg.volumeBytes,
@@ -145,6 +154,8 @@ export function filterAdminCatalogRows(
 ): AdminCatalogRow[] {
   return rows.filter((row) => {
     if (!matchesQuery(row, filter.q)) return false;
+    if (filter.provider && filter.provider !== "all" && row.provider !== filter.provider)
+      return false;
     if (filter.status === "unaffordable") return row.affordable === false;
     if (filter.status === "affordable") return row.affordable === true;
     return true;
