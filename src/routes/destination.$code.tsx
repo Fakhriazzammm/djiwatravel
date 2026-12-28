@@ -591,7 +591,7 @@ function DaySlider({
           type="range"
           min={1}
           max={max}
-          step={1}
+          step={max > 60 ? 1 : 1}
           value={days}
           onChange={(event) => onChange(Number(event.target.value))}
           aria-label="Lama perjalanan (hari)"
@@ -853,7 +853,13 @@ function Destination() {
           eSIM {destination.nameId}
         </h1>
         <p className="mt-1 text-xs text-muted-foreground">
-          {[network, "Aktif otomatis", isRegionalDestination ? "Regional" : null]
+          {[
+            network,
+            "Aktif otomatis",
+            isRegionalDestination ? "Regional" : null,
+            livePool.length > 0 ? `${livePool.length} paket` : null,
+            uniformDays ? `masa aktif ${uniformDays} hari` : null,
+          ]
             .filter(Boolean)
             .join(" · ")}
           {fromPrice && (

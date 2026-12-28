@@ -49,12 +49,14 @@ describe("destination day slider rules", () => {
     expect(matchPackagesForDays([], 3)).toEqual({ tier: null, fit: [], longer: [] });
   });
 
-  it("limits the slider to the longest package, between a week and 60 days", () => {
+  it("limits the slider to the longest package, up to a year", () => {
     expect(sliderMaxDays([p("x", 3, 1)])).toBe(7);
     expect(sliderMaxDays(list)).toBe(30);
-    expect(sliderMaxDays([p("x", 365, 1)])).toBe(60);
+    // Firsty sells 365-day packages, so the slider must reach them instead of stopping at 60.
+    expect(sliderMaxDays([p("x", 365, 1)])).toBe(365);
     expect(sliderMarks(30)).toEqual([1, 7, 14, 30]);
     expect(sliderMarks(60)).toEqual([1, 7, 14, 30, 60]);
+    expect(sliderMarks(365)).toEqual([1, 7, 14, 30, 60, 180, 365]);
     expect(sliderMarks(7)).toEqual([1, 7]);
   });
 

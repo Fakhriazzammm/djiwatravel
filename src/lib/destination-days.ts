@@ -8,8 +8,9 @@ import { DAILY_PLAN_FUNDED_DAYS, DAILY_PLAN_GROUP_NOTE } from "./daily-plan-cap"
 import { isDailyPlanName, type ViewPackage } from "./package-view";
 
 export const MIN_DAYS = 1;
-export const SLIDER_MAX_DAYS = 60;
-const MARKS = [1, 7, 14, 30, 60] as const;
+/** Upper bound for the slider when a destination sells year-long packages (Firsty: 365 days). */
+export const SLIDER_MAX_DAYS = 365;
+const MARKS = [1, 7, 14, 30, 60, 180, 365] as const;
 
 export type QuotaFilter = "all" | "total" | "daily";
 
@@ -26,6 +27,11 @@ export function matchesQuota(pkg: Pick<ViewPackage, "name">, quota: QuotaFilter)
 export function sliderMaxDays(packages: readonly Pick<ViewPackage, "durationDays">[]): number {
   const longest = packages.reduce((max, pkg) => Math.max(max, pkg.durationDays || 0), 0);
   return Math.min(SLIDER_MAX_DAYS, Math.max(7, longest));
+}
+
+/** True when the slider would have to span year-long packages: marks stay readable, no 1-day steps. */
+export function isLongRange(max: number): boolean {
+  return max > 60;
 }
 
 /** Quick-jump marks that fit the slider, always ending on the slider's maximum. */
