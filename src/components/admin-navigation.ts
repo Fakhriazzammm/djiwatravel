@@ -5,6 +5,7 @@ import {
   CreditCard,
   FileClock,
   Handshake,
+  Store,
   LayoutTemplate,
   Gauge,
   BarChart3,
@@ -38,6 +39,7 @@ export const adminNavigation = [
   ["Notifikasi", "/admin/notifications", Bell],
   ["Keuangan", "/admin/finance", Wallet],
   ["Affiliate", "/admin/affiliates", Handshake],
+  ["Reseller", "/admin/resellers", Store],
   ["Katalog", "/admin/catalog", Tags],
   ["Pre-order", "/admin/preorders", ShoppingBag],
   ["Titip Belanja", "/admin/shopping", ShoppingCart],
@@ -218,6 +220,7 @@ export const adminSidebar: readonly { label: string; items: readonly AdminSideba
           "/admin/notifications-compose",
           "/admin/email-editor",
           "/admin/affiliates",
+          "/admin/resellers",
         ],
       },
       {

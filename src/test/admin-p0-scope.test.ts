@@ -26,6 +26,7 @@ describe("simplified admin P0 scope", () => {
       "Notifikasi",
       "Keuangan",
       "Affiliate",
+      "Reseller",
       "Katalog",
       "Pre-order",
       "Titip Belanja",

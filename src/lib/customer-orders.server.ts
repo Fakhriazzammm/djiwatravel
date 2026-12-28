@@ -16,7 +16,7 @@ import {
   type CustomerProfileGender,
 } from "./customer-profile";
 import { isFirstyPackageCode } from "./firsty-catalog";
-import { loadLiveResellerPackage } from "./esim-access-catalog";
+import { loadLiveResellerPackage, type ResellerCatalogPackage } from "./esim-access-catalog";
 import { getResellerCatalog } from "./reseller-catalog-cache";
 import { resolveOrderFulfillment } from "./sellability.server";
 import { sanitizeDeviceSignature } from "./device-signature.server";
@@ -92,11 +92,27 @@ function toClientOrder(
  * A duplicate idempotency key returns the existing order only for the same
  * subject; a key reused by another subject is refused.
  */
-export async function createAuthenticatedOrderDraftHandler({
-  data,
-}: {
-  data: CreateAuthenticatedOrderInput;
-}) {
+/** Server-only options: never derived from browser input. */
+export type InternalOrderOptions = {
+  /**
+   * Wholesale order: receives the exact package this order is priced from and returns the amount to
+   * charge (throws to refuse). Vouchers, subscriptions, top-ups and pre-orders are refused.
+   */
+  resolveWholesaleIdr?: (pkg: ResellerCatalogPackage) => number;
+  onCreatedTx?: (
+    tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+    orderId: string,
+  ) => Promise<void>;
+};
+
+export async function createAuthenticatedOrderDraftHandler(
+  {
+    data,
+  }: {
+    data: CreateAuthenticatedOrderInput;
+  },
+  options: InternalOrderOptions = {},
+) {
   const user = await getAuthenticatedUser();
 
   const stored = await readCustomerProfile(user);
@@ -127,6 +143,19 @@ export async function createAuthenticatedOrderDraftHandler({
   if (!pkg) throw new Error("Paket eSIM tidak ditemukan atau sudah tidak tersedia");
   if (pkg.available === false) throw new Error("Paket eSIM ini sedang tidak tersedia");
   const fulfillmentMode = await resolveOrderFulfillment(pkg, data.preorderRequested ?? false);
+  if (options.resolveWholesaleIdr) {
+    if (
+      data.voucherCode ||
+      data.subscribe ||
+      data.topupForOrderId ||
+      fulfillmentMode === "preorder"
+    )
+      throw new Error(
+        "Pesanan reseller tidak mendukung voucher, langganan, tambah data, atau pre-order.",
+      );
+    if (data.paymentMethod !== "djiwa_pay")
+      throw new Error("Pesanan reseller dibayar dari saldo Djiwa Pay.");
+  }
   if (fulfillmentMode === "preorder" && data.paymentMethod !== "qris")
     throw new Error("Pre-order wajib dibayar penuh lewat QRIS.");
 
@@ -160,7 +189,15 @@ export async function createAuthenticatedOrderDraftHandler({
     );
   }
 
-  const price = pkg.sellingPrice;
+  const wholesaleIdr = options.resolveWholesaleIdr?.(pkg);
+  const price =
+    wholesaleIdr === undefined
+      ? pkg.sellingPrice
+      : {
+          ...pkg.sellingPrice,
+          sellingPriceIdr: wholesaleIdr,
+          markupIdr: wholesaleIdr - pkg.sellingPrice.providerCostIdr,
+        };
   const id = randomUUID();
   const publicOrderCode = randomBytes(12).toString("hex").toUpperCase();
 
@@ -225,6 +262,7 @@ export async function createAuthenticatedOrderDraftHandler({
       whatsapp: profile.whatsapp,
       paymentMethod: data.paymentMethod,
     });
+    await options.onCreatedTx?.(tx, id);
   });
 
   const [row] = await db

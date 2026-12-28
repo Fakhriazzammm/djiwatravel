@@ -18,6 +18,7 @@ describe("admin UI contracts", () => {
       "/admin/notifications",
       "/admin/finance",
       "/admin/affiliates",
+      "/admin/resellers",
       "/admin/catalog",
       "/admin/preorders",
       "/admin/shopping",

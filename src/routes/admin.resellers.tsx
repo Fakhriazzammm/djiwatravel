@@ -1,0 +1,296 @@
+import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
+import { requireAdmin } from "@/lib/admin-guard";
+import {
+  getAdminResellers,
+  mutateAdminReseller,
+  saveAdminResellerPricing,
+} from "@/lib/reseller.fn";
+import { AdminShell, AdminSurface, SectionHeading, StatusPill } from "@/components/admin-shell";
+import { rupiah } from "@/lib/pricing";
+
+export const Route = createFileRoute("/admin/resellers")({
+  beforeLoad: () => requireAdmin(),
+  head: () => ({ meta: [{ name: "robots", content: "noindex" }] }),
+  loader: () => getAdminResellers(),
+  component: AdminResellers,
+});
+
+const input = "min-h-11 w-full rounded-xl border border-border bg-background px-3 text-[13px]";
+const btn =
+  "min-h-11 rounded-xl border border-border px-3 text-[13px] font-semibold disabled:opacity-50";
+const tone = { approved: "good", pending: "warn", suspended: "danger" } as const;
+const label = { approved: "Aktif", pending: "Menunggu", suspended: "Ditangguhkan" } as const;
+
+function AdminResellers() {
+  const data = Route.useLoaderData();
+  const router = useRouter();
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [cfg, setCfg] = useState(data.config);
+  const [reason, setReason] = useState("");
+  const [suspending, setSuspending] = useState<{ id: string; reason: string } | null>(null);
+
+  const run = async (task: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      await task();
+      setNotice(done);
+      setSuspending(null);
+      await router.invalidate();
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Terjadi kesalahan.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const act = (payload: Record<string, unknown>, done: string) =>
+    run(() => mutateAdminReseller({ data: payload } as never), done);
+  const num = (v: string) => (v === "" ? 0 : Number(v));
+
+  return (
+    <AdminShell
+      title="Reseller"
+      subtitle="Persetujuan toko, harga grosir bertingkat, dan domain sendiri."
+    >
+      {notice && (
+        <p role="status" className="mt-3 rounded-xl bg-secondary p-3 text-sm">
+          {notice}
+        </p>
+      )}
+
+      <AdminSurface className="mt-4 p-4">
+        <SectionHeading title="Daftar reseller" />
+        {data.resellers.length === 0 && (
+          <p className="mt-2 text-sm text-muted-foreground">Belum ada reseller.</p>
+        )}
+        <ul className="mt-2 divide-y divide-border/60">
+          {data.resellers.map((r) => (
+            <li key={r.id} className="space-y-2 py-3 text-[13px]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-semibold">
+                    {r.name} <span className="font-normal text-muted-foreground">/r/{r.slug}</span>
+                  </p>
+                  <p className="text-[12px] text-muted-foreground">
+                    {r.email ?? "tanpa email"} · {r.whatsapp} · {r.orders} pesanan · margin kami{" "}
+                    {rupiah(r.ourMarginIdr)}
+                  </p>
+                  {r.reviewNote && (
+                    <p className="text-[12px] text-red-700">Alasan: {r.reviewNote}</p>
+                  )}
+                </div>
+                <StatusPill tone={tone[r.status]}>{label[r.status]}</StatusPill>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {r.status === "pending" && (
+                  <button
+                    className={btn}
+                    disabled={busy}
+                    onClick={() =>
+                      act({ action: "approve", resellerId: r.id }, "Reseller disetujui.")
+                    }
+                  >
+                    Setujui
+                  </button>
+                )}
+                {r.status === "approved" && (
+                  <button
+                    className={btn}
+                    disabled={busy}
+                    onClick={() => setSuspending({ id: r.id, reason: "" })}
+                  >
+                    Tangguhkan
+                  </button>
+                )}
+                {r.status === "suspended" && (
+                  <button
+                    className={btn}
+                    disabled={busy}
+                    onClick={() =>
+                      act({ action: "reactivate", resellerId: r.id }, "Reseller diaktifkan.")
+                    }
+                  >
+                    Aktifkan
+                  </button>
+                )}
+                {r.status === "pending" && (
+                  <button
+                    className={btn}
+                    disabled={busy}
+                    onClick={() => setSuspending({ id: r.id, reason: "" })}
+                  >
+                    Tolak
+                  </button>
+                )}
+              </div>
+              <DomainEditor
+                reseller={r}
+                busy={busy}
+                onSave={(domain, verified) =>
+                  act({ action: "domain", resellerId: r.id, domain, verified }, "Domain disimpan.")
+                }
+              />
+              {suspending?.id === r.id && (
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    className={`${input} flex-1`}
+                    placeholder="Alasan (wajib, dikirim ke reseller)"
+                    value={suspending.reason}
+                    onChange={(e) => setSuspending({ id: r.id, reason: e.target.value })}
+                  />
+                  <button
+                    className={btn}
+                    disabled={busy || suspending.reason.trim().length < 3}
+                    onClick={() =>
+                      act(
+                        { action: "suspend", resellerId: r.id, reason: suspending.reason },
+                        "Reseller ditangguhkan.",
+                      )
+                    }
+                  >
+                    Konfirmasi
+                  </button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      </AdminSurface>
+
+      <AdminSurface className="mt-4 p-4">
+        <SectionHeading title="Harga grosir dan batas" />
+        <p className="mt-1 text-[12px] text-muted-foreground">
+          Harga grosir = biaya provider × pengali tingkat, tidak di bawah lantai dan tidak di atas
+          harga retail kami. Setiap perubahan tercatat di log audit.
+        </p>
+        <div className="mt-3 grid grid-cols-2 gap-3 text-[12px] md:grid-cols-4">
+          {(
+            [
+              [
+                "Awal ×",
+                cfg.tiers.awal,
+                (v: number) => setCfg({ ...cfg, tiers: { ...cfg.tiers, awal: v } }),
+              ],
+              [
+                "Menengah ×",
+                cfg.tiers.menengah,
+                (v: number) => setCfg({ ...cfg, tiers: { ...cfg.tiers, menengah: v } }),
+              ],
+              [
+                "Tinggi ×",
+                cfg.tiers.tinggi,
+                (v: number) => setCfg({ ...cfg, tiers: { ...cfg.tiers, tinggi: v } }),
+              ],
+              [
+                "Lantai ×",
+                cfg.floorMultiplier,
+                (v: number) => setCfg({ ...cfg, floorMultiplier: v }),
+              ],
+              [
+                "Untung minimum (Rp)",
+                cfg.minMarginIdr,
+                (v: number) => setCfg({ ...cfg, minMarginIdr: v }),
+              ],
+              [
+                "Jual min (× retail)",
+                cfg.minSellRetailFraction,
+                (v: number) => setCfg({ ...cfg, minSellRetailFraction: v }),
+              ],
+              [
+                "Jual maks (× retail)",
+                cfg.maxSellRetailMultiple,
+                (v: number) => setCfg({ ...cfg, maxSellRetailMultiple: v }),
+              ],
+              [
+                "Volume Menengah",
+                cfg.volume.menengah,
+                (v: number) => setCfg({ ...cfg, volume: { ...cfg.volume, menengah: v } }),
+              ],
+              [
+                "Volume Tinggi",
+                cfg.volume.tinggi,
+                (v: number) => setCfg({ ...cfg, volume: { ...cfg.volume, tinggi: v } }),
+              ],
+              [
+                "Top-up minimum (Rp)",
+                cfg.minTopupIdr,
+                (v: number) => setCfg({ ...cfg, minTopupIdr: v }),
+              ],
+            ] as const
+          ).map(([name, value, set]) => (
+            <label key={name} className="space-y-1">
+              <span className="font-semibold text-muted-foreground">{name}</span>
+              <input
+                type="number"
+                step="any"
+                className={input}
+                value={value}
+                onChange={(e) => set(num(e.target.value))}
+              />
+            </label>
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <input
+            className={`${input} flex-1`}
+            placeholder="Alasan perubahan (wajib)"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <button
+            className={btn}
+            disabled={busy || reason.trim().length < 3}
+            onClick={() =>
+              run(async () => {
+                await saveAdminResellerPricing({
+                  data: { expectedVersion: data.version, reason, config: cfg },
+                } as never);
+                setReason("");
+              }, "Pengaturan harga disimpan.")
+            }
+          >
+            Simpan
+          </button>
+        </div>
+      </AdminSurface>
+    </AdminShell>
+  );
+}
+
+function DomainEditor({
+  reseller,
+  busy,
+  onSave,
+}: {
+  reseller: { customDomain: string | null; customDomainStatus: string };
+  busy: boolean;
+  onSave: (domain: string | null, verified: boolean) => void;
+}) {
+  const [domain, setDomain] = useState(reseller.customDomain ?? "");
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <input
+        className={`${input} max-w-xs`}
+        aria-label="Domain sendiri"
+        placeholder="domain sendiri (opsional)"
+        value={domain}
+        onChange={(e) => setDomain(e.target.value)}
+      />
+      <button className={btn} disabled={busy} onClick={() => onSave(domain.trim() || null, false)}>
+        Simpan (menunggu)
+      </button>
+      <button
+        className={btn}
+        disabled={busy || !domain.trim()}
+        onClick={() => onSave(domain.trim(), true)}
+      >
+        Tandai terverifikasi
+      </button>
+      <span className="text-[12px] text-muted-foreground">
+        Status: {reseller.customDomainStatus}
+      </span>
+    </div>
+  );
+}

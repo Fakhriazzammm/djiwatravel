@@ -1,0 +1,544 @@
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
+import { BackBar, Page, btnPrimary, btnSoft } from "@/components/shell";
+import { CustomerAuth } from "@/components/customer-auth";
+import {
+  checkResellerSlug,
+  createResellerOrder,
+  getMyReseller,
+  registerReseller,
+  saveResellerSettings,
+  searchResellerPackages,
+  setResellerPrice,
+} from "@/lib/reseller.fn";
+import { slugify } from "@/lib/reseller-wholesale";
+import { rupiah } from "@/lib/pricing";
+
+export const Route = createFileRoute("/reseller")({
+  head: () => ({
+    meta: [
+      { title: "Reseller eSIM — Djiwa Travel" },
+      {
+        name: "description",
+        content: "Jual eSIM dengan merek dan harga sendiri. Daftar, atur harga, dan mulai jualan.",
+      },
+      { name: "robots", content: "noindex, nofollow" },
+    ],
+  }),
+  loader: () => getMyReseller(),
+  component: ResellerPage,
+});
+
+const card = "rounded-2xl border border-border/60 bg-card p-4";
+const field = "min-h-11 w-full rounded-xl border border-border bg-background px-3 text-[14px]";
+const lbl = "text-[12px] font-semibold text-muted-foreground";
+const TIER_LABEL = { awal: "Awal", menengah: "Menengah", tinggi: "Tinggi" } as const;
+
+type Pkg = Awaited<ReturnType<typeof searchResellerPackages>>["packages"][number];
+
+function gb(bytes: number, unlimited: boolean) {
+  if (unlimited) return "Unlimited";
+  const v = bytes / 1024 ** 3;
+  return `${v >= 10 ? Math.round(v) : Math.round(v * 10) / 10} GB`;
+}
+
+function ResellerPage() {
+  const data = Route.useLoaderData();
+  const router = useRouter();
+  if (!data.signedIn)
+    return (
+      <Page>
+        <BackBar title="Reseller" fallbackTo="/profile" />
+        <div className={`${card} mt-4 space-y-3 text-center`}>
+          <h1 className="text-[20px] font-bold">Jual eSIM dengan merek sendiri</h1>
+          <p className="text-[14px] text-muted-foreground">
+            Masuk dulu untuk mendaftar sebagai reseller.
+          </p>
+          <CustomerAuth />
+        </div>
+      </Page>
+    );
+  if (!data.reseller) return <Signup onDone={() => router.invalidate()} />;
+  if (data.reseller.status === "pending")
+    return (
+      <Page>
+        <BackBar title="Reseller" fallbackTo="/profile" />
+        <div className={`${card} mt-4 space-y-2`}>
+          <p className="text-[12px] font-semibold text-amber-700">Menunggu persetujuan</p>
+          <h1 className="text-[20px] font-bold">{data.reseller.name}</h1>
+          <p className="text-[14px] text-muted-foreground">
+            Pendaftaran Anda sedang ditinjau tim Djiwa, biasanya dalam 1×24 jam. Kami akan
+            menghubungi lewat WhatsApp {data.reseller.whatsapp}.
+          </p>
+        </div>
+      </Page>
+    );
+  if (data.reseller.status === "suspended")
+    return (
+      <Page>
+        <BackBar title="Reseller" fallbackTo="/profile" />
+        <div className={`${card} mt-4 space-y-2`}>
+          <p className="text-[12px] font-semibold text-red-700">Ditangguhkan</p>
+          <p className="text-[14px] text-muted-foreground">
+            Toko Anda sedang ditangguhkan
+            {data.reseller.reviewNote ? `: ${data.reseller.reviewNote}` : "."} Hubungi dukungan
+            Djiwa Travel.
+          </p>
+        </div>
+      </Page>
+    );
+  return (
+    <Dashboard
+      data={
+        data as Extract<typeof data, { reseller: NonNullable<unknown> }> & {
+          reseller: NonNullable<typeof data.reseller>;
+        }
+      }
+    />
+  );
+}
+
+function Signup({ onDone }: { onDone: () => void }) {
+  const [form, setForm] = useState({ name: "", slug: "", whatsapp: "", brandColor: "#C8102E" });
+  const [slugState, setSlugState] = useState<"idle" | "ok" | "taken">("idle");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [agree, setAgree] = useState(false);
+  const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const checkSlug = async (value: string) => {
+    const slug = slugify(value);
+    if (slug.length < 3) return setSlugState("idle");
+    const r = await checkResellerSlug({ data: { slug } } as never).catch(() => null);
+    setSlugState(r?.available ? "ok" : "taken");
+  };
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await registerReseller({ data: { ...form, slug: slugify(form.slug) } } as never);
+      onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Pendaftaran gagal. Coba lagi.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const ready = form.name.trim().length >= 2 && slugState === "ok" && form.whatsapp && agree;
+  return (
+    <Page>
+      <BackBar title="Daftar reseller" fallbackTo="/profile" />
+      <section className={`${card} space-y-3`}>
+        <h1 className="text-[20px] font-bold">Jual eSIM dengan merek sendiri</h1>
+        <p className="text-[13px] text-muted-foreground">
+          Harga grosir otomatis, toko siap pakai di djiwatravel.com/r/alamat-anda. Pesanan dibayar
+          dari saldo Djiwa Pay Anda.
+        </p>
+        <label className="block space-y-1">
+          <span className={lbl}>Nama toko</span>
+          <input
+            className={field}
+            value={form.name}
+            onChange={(e) => {
+              set("name", e.target.value);
+              if (!form.slug) {
+                set("slug", slugify(e.target.value));
+                void checkSlug(e.target.value);
+              }
+            }}
+          />
+        </label>
+        <label className="block space-y-1">
+          <span className={lbl}>Alamat toko</span>
+          <input
+            className={field}
+            value={form.slug}
+            onChange={(e) => {
+              set("slug", slugify(e.target.value));
+              void checkSlug(e.target.value);
+            }}
+          />
+          <span
+            className={`text-[12px] ${slugState === "ok" ? "text-emerald-700" : "text-muted-foreground"}`}
+          >
+            djiwatravel.com/r/{slugify(form.slug) || "alamat-anda"} ·{" "}
+            {slugState === "ok"
+              ? "tersedia"
+              : slugState === "taken"
+                ? "tidak tersedia"
+                : "minimal 3 karakter"}
+          </span>
+        </label>
+        <label className="block space-y-1">
+          <span className={lbl}>WhatsApp (untuk pembeli menghubungi Anda)</span>
+          <input
+            className={field}
+            inputMode="tel"
+            value={form.whatsapp}
+            onChange={(e) => set("whatsapp", e.target.value)}
+            placeholder="0812xxxxxxx"
+          />
+        </label>
+        <label className="flex items-center gap-3">
+          <span className={lbl}>Warna toko</span>
+          <input
+            type="color"
+            value={form.brandColor}
+            onChange={(e) => set("brandColor", e.target.value)}
+            className="size-11 rounded-lg border border-border"
+          />
+        </label>
+        <label className="flex items-start gap-3 text-[12px] leading-snug">
+          <input
+            type="checkbox"
+            checked={agree}
+            onChange={(e) => setAgree(e.target.checked)}
+            className="mt-0.5 size-5"
+          />
+          <span>
+            Saya setuju: pesanan dibayar dari saldo Djiwa Pay dan tidak dapat dibatalkan setelah
+            dibayar, toko dapat ditangguhkan bila melanggar aturan, dan dukungan teknis eSIM
+            ditangani Djiwa Travel.
+          </span>
+        </label>
+        {error && (
+          <p role="alert" className="text-[13px] text-red-700">
+            {error}
+          </p>
+        )}
+        <button
+          type="button"
+          disabled={!ready || busy}
+          onClick={submit}
+          className={`${btnPrimary} w-full disabled:opacity-50`}
+        >
+          {busy ? "Mengirim…" : "Kirim pendaftaran"}
+        </button>
+      </section>
+    </Page>
+  );
+}
+
+type DashData = Extract<
+  Awaited<ReturnType<typeof getMyReseller>>,
+  { signedIn: true; reseller: object }
+>;
+
+function Dashboard({ data }: { data: DashData }) {
+  const router = useRouter();
+  const navigate = useNavigate();
+  const r = data.reseller as NonNullable<typeof data.reseller>;
+  const [q, setQ] = useState("");
+  const [packages, setPackages] = useState<Pkg[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [buying, setBuying] = useState<Pkg | null>(null);
+  const [cust, setCust] = useState({ name: "", wa: "" });
+  const [markup, setMarkup] = useState(r.markupPercent);
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://djiwatravel.com";
+  const storeUrl = `${origin}/r/${r.slug}`;
+
+  const guard = async (task: () => Promise<void>) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      await task();
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Terjadi kesalahan, coba lagi.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const search = () =>
+    guard(async () =>
+      setPackages((await searchResellerPackages({ data: { q } } as never)).packages),
+    );
+  const savePrice = (p: Pkg, value: number) =>
+    guard(async () => {
+      await setResellerPrice({
+        data: { packageCode: p.packageCode, sellPriceIdr: value },
+      } as never);
+      setPackages(
+        (list) =>
+          list?.map((x) =>
+            x.packageCode === p.packageCode ? { ...x, sellPriceIdr: value, custom: true } : x,
+          ) ?? null,
+      );
+      setNotice("Harga jual disimpan.");
+    });
+  const order = () =>
+    guard(async () => {
+      if (!buying) return;
+      const created = await createResellerOrder({
+        data: {
+          packageCode: buying.packageCode,
+          customerName: cust.name,
+          customerWhatsapp: cust.wa,
+          idempotencyKey: crypto.randomUUID(),
+        },
+      } as never);
+      await navigate({ to: "/order/$id", params: { id: created.id } });
+    });
+  const saveSettings = () =>
+    guard(async () => {
+      await saveResellerSettings({
+        data: {
+          name: r.name,
+          whatsapp: r.whatsapp,
+          brandColor: r.brandColor,
+          markupPercent: markup,
+        },
+      } as never);
+      setNotice("Markup default disimpan.");
+      await router.invalidate();
+    });
+
+  return (
+    <Page>
+      <BackBar title="Reseller" fallbackTo="/profile" />
+      {notice && (
+        <p role="status" className="mb-3 rounded-xl bg-secondary p-3 text-[13px]">
+          {notice}
+        </p>
+      )}
+      <div className="space-y-3">
+        <section className={card}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="truncate text-[20px] font-bold">{r.name}</h1>
+              <a href={storeUrl} className="truncate text-[12px] text-brand-red underline">
+                {storeUrl.replace(/^https?:\/\//, "")}
+              </a>
+            </div>
+            <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
+              Aktif
+            </span>
+          </div>
+          <dl className="mt-3 grid grid-cols-2 gap-2 text-[12px]">
+            <div className="rounded-xl bg-secondary p-3">
+              <dt className="text-muted-foreground">Tingkat harga</dt>
+              <dd className="text-[16px] font-bold">{TIER_LABEL[data.tier]}</dd>
+            </div>
+            <div className="rounded-xl bg-secondary p-3">
+              <dt className="text-muted-foreground">Untung dari pesanan</dt>
+              <dd className="text-[16px] font-bold">{rupiah(data.profitIdr)}</dd>
+            </div>
+          </dl>
+          <p className="mt-2 text-[12px] text-muted-foreground">
+            {data.orders30d} eSIM dibayar dalam 30 hari.
+            {data.nextTierAt
+              ? ` Capai ${data.nextTierAt} eSIM untuk harga grosir lebih murah.`
+              : " Anda di tingkat harga terbaik."}
+          </p>
+          <div className="mt-3 flex gap-2">
+            <Link to="/wallet" className={`${btnSoft} flex-1`}>
+              Isi saldo
+            </Link>
+            <Link to="/my-esim" className={`${btnSoft} flex-1`}>
+              eSIM saya
+            </Link>
+          </div>
+          <p className="mt-2 text-[11px] text-muted-foreground">
+            Saldo Djiwa Pay dipakai membayar pesanan. Isi saldo minimal {rupiah(data.minTopupIdr)}.
+          </p>
+        </section>
+
+        <section className={`${card} space-y-2`}>
+          <h2 className="text-[15px] font-semibold">Pesan eSIM untuk pelanggan</h2>
+          <div className="flex gap-2">
+            <input
+              className={field}
+              placeholder="Cari negara atau paket, mis. Jepang"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && void search()}
+            />
+            <button
+              type="button"
+              onClick={search}
+              disabled={busy}
+              className={`${btnSoft} shrink-0 px-4`}
+            >
+              Cari
+            </button>
+          </div>
+          {packages && packages.length === 0 && (
+            <p className="text-[13px] text-muted-foreground">Tidak ada paket yang cocok.</p>
+          )}
+          <ul className="space-y-2">
+            {packages?.map((p) => (
+              <PackageCard
+                key={p.packageCode}
+                p={p}
+                busy={busy}
+                onSave={(v) => savePrice(p, v)}
+                onBuy={() => setBuying(p)}
+              />
+            ))}
+          </ul>
+        </section>
+
+        {buying && (
+          <section className={`${card} space-y-2 border-brand-red/40`} aria-label="Data pelanggan">
+            <h2 className="text-[15px] font-semibold">Pesan: {buying.name}</h2>
+            <p className="text-[12px] text-muted-foreground">
+              Harga grosir {rupiah(buying.wholesaleIdr)} dibayar dari saldo Djiwa Pay. eSIM muncul
+              di akun Anda untuk dikirim ke pelanggan.
+            </p>
+            <input
+              className={field}
+              placeholder="Nama pelanggan"
+              value={cust.name}
+              onChange={(e) => setCust((c) => ({ ...c, name: e.target.value }))}
+            />
+            <input
+              className={field}
+              inputMode="tel"
+              placeholder="WhatsApp pelanggan"
+              value={cust.wa}
+              onChange={(e) => setCust((c) => ({ ...c, wa: e.target.value }))}
+            />
+            <div className="flex gap-2">
+              <button type="button" className={`${btnSoft} flex-1`} onClick={() => setBuying(null)}>
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={busy || cust.name.trim().length < 2 || !cust.wa}
+                className={`${btnPrimary} flex-1 disabled:opacity-50`}
+                onClick={order}
+              >
+                Lanjut bayar
+              </button>
+            </div>
+          </section>
+        )}
+
+        <section className={`${card} space-y-2`}>
+          <h2 className="text-[15px] font-semibold">Markup default toko</h2>
+          <p className="text-[12px] text-muted-foreground">
+            Dipakai untuk paket yang harganya belum Anda atur sendiri. Selalu di dalam batas harga.
+          </p>
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              min={0}
+              max={100}
+              className={`${field} w-24`}
+              value={markup}
+              onChange={(e) => setMarkup(Number(e.target.value))}
+              aria-label="Markup persen"
+            />
+            <span className="text-[13px]">% di atas harga grosir</span>
+            <button
+              type="button"
+              onClick={saveSettings}
+              disabled={busy}
+              className={`${btnSoft} ml-auto px-4`}
+            >
+              Simpan
+            </button>
+          </div>
+        </section>
+
+        <section className={card}>
+          <h2 className="text-[15px] font-semibold">Pesanan terbaru</h2>
+          {data.recent.length === 0 ? (
+            <p className="mt-1 text-[13px] text-muted-foreground">Belum ada pesanan.</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-border/60">
+              {data.recent.map((o) => (
+                <li
+                  key={o.orderId}
+                  className="flex items-center justify-between gap-2 py-2 text-[13px]"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{o.customerName}</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {new Date(o.createdAt).toLocaleDateString("id-ID", {
+                        day: "numeric",
+                        month: "short",
+                      })}{" "}
+                      ·{" "}
+                      {o.status === "ORDER_CREATED" || o.status === "PAYMENT_PENDING"
+                        ? "Belum dibayar"
+                        : "Dibayar"}
+                    </p>
+                  </div>
+                  <Link
+                    to="/order/$id"
+                    params={{ id: o.orderId }}
+                    className="shrink-0 text-[12px] font-semibold text-brand-red"
+                  >
+                    Buka
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </Page>
+  );
+}
+
+function PackageCard({
+  p,
+  busy,
+  onSave,
+  onBuy,
+}: {
+  p: Pkg;
+  busy: boolean;
+  onSave: (v: number) => void;
+  onBuy: () => void;
+}) {
+  const [price, setPrice] = useState(p.sellPriceIdr);
+  const invalid = price < p.minSellIdr || price > p.maxSellIdr;
+  return (
+    <li className="rounded-xl border border-border/60 p-3 text-[13px]">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-semibold leading-snug">{p.name}</p>
+          <p className="text-[11px] text-muted-foreground">
+            {gb(p.volumeBytes, p.unlimited)} · {p.durationDays} hari
+          </p>
+        </div>
+        <p className="shrink-0 text-right text-[11px] text-muted-foreground">
+          Grosir
+          <br />
+          <b className="text-[13px] text-foreground">{rupiah(p.wholesaleIdr)}</b>
+        </p>
+      </div>
+      <div className="mt-2 flex items-center gap-2">
+        <input
+          type="number"
+          step={500}
+          aria-label="Harga jual"
+          className={`${field} w-32`}
+          value={price}
+          onChange={(e) => setPrice(Number(e.target.value))}
+        />
+        <button
+          type="button"
+          disabled={busy || invalid || price === p.sellPriceIdr}
+          onClick={() => onSave(price)}
+          className={`${btnSoft} px-3 disabled:opacity-50`}
+        >
+          Simpan
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onBuy}
+          className={`${btnPrimary} ml-auto h-11 px-4 text-[14px]`}
+        >
+          Pesan
+        </button>
+      </div>
+      <p className={`mt-1 text-[11px] ${invalid ? "text-red-700" : "text-muted-foreground"}`}>
+        Batas {rupiah(p.minSellIdr)}–{rupiah(p.maxSellIdr)} · untung{" "}
+        {rupiah(price - p.wholesaleIdr)}
+      </p>
+    </li>
+  );
+}

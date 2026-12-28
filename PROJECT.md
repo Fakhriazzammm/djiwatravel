@@ -374,3 +374,18 @@ at payout (bank details, admin review). Admin runs it at `/admin/affiliates`.
 - **Payouts** are admin-reviewed records (requested → approved → paid with an external reference). Travel does
   **not** credit Djiwa Pay: wallet balance and ledger stay in Djiwa Pay, so crediting is a manual/ops step until a
   signed Pay endpoint is agreed (needs the Tentram repo). One open payout per affiliate (partial unique index).
+
+### Reseller program
+
+Members apply at `/reseller`; Admin approves at `/admin/resellers`. An approved reseller orders eSIMs at a
+tiered **wholesale** price paid from their Djiwa Pay balance (the normal `/order/$id` wallet payment), sets
+sell prices, and shares a public store `/r/<slug>` that routes buyers to the reseller's WhatsApp. See
+`docs/DECISIONS.md` ADR-0002.
+
+- **Source of truth:** migration `114_reseller.sql` (`resellers`, `reseller_prices`, `reseller_orders`);
+  pricing rules in [`src/lib/reseller-wholesale.ts`](src/lib/reseller-wholesale.ts); server logic in
+  `src/lib/reseller.server.ts` (RPC `reseller.fn.ts`); the order hook is `resolveWholesaleIdr` /
+  `onCreatedTx` in `customer-orders.server.ts`.
+- **Config:** Admin setting `reseller_pricing` (versioned, audited), defaults in `DEFAULT_RESELLER_PRICING`.
+- **Not built yet:** custom-domain DNS automation, wildcard subdomains, Helipod domain purchase, checkout for
+  store buyers.
