@@ -74,14 +74,14 @@ describe("daysChips / matchesDays", () => {
 
 describe("usageLevel", () => {
   it("scores quota against the days it must last", () => {
-    expect(usageLevel(pkg("Japan 1GB 7Days", 1, 7))).toBe("Ringan");
-    expect(usageLevel(pkg("Japan 3GB 15Days", 3, 15))).toBe("Sedang");
-    expect(usageLevel(pkg("Japan 21GB 7Days", 21, 7))).toBe("Berat");
+    expect(usageLevel(pkg("Japan 1GB 7Days", 1, 7))).toBe("Chat & peta");
+    expect(usageLevel(pkg("Japan 3GB 15Days", 3, 15))).toBe("Medsos & video");
+    expect(usageLevel(pkg("Japan 21GB 7Days", 21, 7))).toBe("Streaming & hotspot");
   });
 
   it("reads a per-day plan's quota as one day", () => {
-    expect(usageLevel(pkg("Japan 500MB/Day", 0.5, 1))).toBe("Sedang");
-    expect(usageLevel(pkg("Japan 3GB/Day", 3, 1))).toBe("Berat");
+    expect(usageLevel(pkg("Japan 500MB/Day", 0.5, 1))).toBe("Medsos & video");
+    expect(usageLevel(pkg("Japan 3GB/Day", 3, 1))).toBe("Streaming & hotspot");
   });
 
   it("flags unmetered plans", () => {

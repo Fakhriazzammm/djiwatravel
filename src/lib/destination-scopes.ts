@@ -73,7 +73,8 @@ export function matchesDays(pkg: Pick<ViewPackage, "durationDays" | "name">, fil
   return !isDailyQuota(pkg) && pkg.durationDays === filter;
 }
 
-export type UsageLevel = "Ringan" | "Sedang" | "Berat" | "Tanpa batas";
+/** What the quota is enough for, in words a traveller understands rather than a size class. */
+export type UsageLevel = "Chat & peta" | "Medsos & video" | "Streaming & hotspot" | "Tanpa batas";
 
 export const LIGHT_GB_PER_DAY = 0.15;
 export const MEDIUM_GB_PER_DAY = 0.5;
@@ -86,8 +87,8 @@ export function usageLevel(
   const gb = pkg.volumeBytes / 1024 ** 3;
   // A daily plan's quota is already per day; every other plan spreads over its validity.
   const perDay = isDailyQuota(pkg) ? gb : gb / Math.max(1, effectiveDays(pkg));
-  if (perDay <= LIGHT_GB_PER_DAY) return "Ringan";
-  return perDay <= MEDIUM_GB_PER_DAY ? "Sedang" : "Berat";
+  if (perDay <= LIGHT_GB_PER_DAY) return "Chat & peta";
+  return perDay <= MEDIUM_GB_PER_DAY ? "Medsos & video" : "Streaming & hotspot";
 }
 
 /** Price per day of validity; daily plans are priced for the days they fund, never per quota day. */
