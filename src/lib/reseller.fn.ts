@@ -86,3 +86,9 @@ export const getResellerSales = createServerFn({ method: "GET" }).handler(async 
 export const getAdminResellerWithdrawals = createServerFn({ method: "GET" }).handler(async () =>
   (await import("./reseller.server")).getAdminWithdrawalsHandler(),
 );
+
+export const requestResellerDomain = createServerFn({ method: "POST" })
+  .validator(passthrough)
+  .handler(async ({ data }) =>
+    (await import("./reseller.server")).requestCustomDomainHandler({ data }),
+  );

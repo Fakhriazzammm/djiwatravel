@@ -75,6 +75,18 @@ export default {
         });
       }
 
+      // A verified reseller domain serves that reseller's store at "/"; every other path is shared.
+      const reqUrl = new URL(request.url);
+      if (reqUrl.pathname === "/" && (request.method === "GET" || request.method === "HEAD")) {
+        const slug = await import("./lib/reseller-host.server")
+          .then((m) => m.storeSlugForHost(request.headers.get("host")))
+          .catch(() => null);
+        if (slug) {
+          reqUrl.pathname = `/r/${slug}`;
+          request = new Request(reqUrl, request);
+        }
+      }
+
       void import("./lib/traffic-hits.server")
         .then((m) => m.noteDocumentRequest(request))
         .catch(() => undefined);

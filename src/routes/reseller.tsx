@@ -7,6 +7,7 @@ import {
   createResellerOrder,
   getMyReseller,
   getResellerSales,
+  requestResellerDomain,
   requestResellerWithdrawal,
   registerReseller,
   saveResellerSettings,
@@ -345,6 +346,7 @@ function Dashboard({ data }: { data: DashData }) {
         </section>
 
         <SalesCard />
+        <DomainCard current={r.customDomain} status={r.customDomainStatus} />
 
         <section className={`${card} space-y-2`}>
           <h2 className="text-[15px] font-semibold">Pesan eSIM untuk pelanggan</h2>
@@ -650,6 +652,61 @@ function SalesCard() {
             </li>
           ))}
         </ul>
+      )}
+    </section>
+  );
+}
+
+function DomainCard({ current, status }: { current: string | null; status: string }) {
+  const [domain, setDomain] = useState(current ?? "");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await requestResellerDomain({ data: { domain } } as never);
+      setMsg(
+        `Terkirim. Arahkan A record domain ke ${r.ip}. Admin akan memverifikasi dan memasang sertifikat HTTPS.`,
+      );
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Gagal.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className={`${card} space-y-2`}>
+      <h2 className="text-[15px] font-semibold">Domain sendiri</h2>
+      <p className="text-[12px] text-muted-foreground">
+        Status:{" "}
+        {status === "verified"
+          ? "aktif"
+          : status === "pending"
+            ? "menunggu verifikasi"
+            : "belum ada"}
+        . Domain yang Anda miliki bisa menampilkan toko ini.
+      </p>
+      <div className="flex gap-2">
+        <input
+          className={field}
+          placeholder="tokoanda.com"
+          value={domain}
+          onChange={(e) => setDomain(e.target.value)}
+        />
+        <button
+          type="button"
+          disabled={busy || domain.length < 4}
+          onClick={submit}
+          className={`${btnSoft} shrink-0 px-4`}
+        >
+          Ajukan
+        </button>
+      </div>
+      {msg && (
+        <p role="status" className="text-[12px]">
+          {msg}
+        </p>
       )}
     </section>
   );

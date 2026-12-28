@@ -898,3 +898,27 @@ export async function processWithdrawalHandler({ data }: { data: unknown }) {
     client.release();
   }
 }
+
+export async function requestCustomDomainHandler({ data }: { data: unknown }) {
+  const input = z
+    .object({ domain: z.string().trim().toLowerCase().max(120) })
+    .strict()
+    .parse(data);
+  if (
+    !/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(input.domain) ||
+    /(^|\.)djiwatravel\.com$/.test(input.domain)
+  )
+    throw new Error("Domain tidak valid.");
+  const { reseller } = await requireApprovedReseller();
+  try {
+    await pool.query(
+      "update resellers set custom_domain=$2, custom_domain_status='pending', updated_at=now() where id=$1",
+      [reseller.id, input.domain],
+    );
+  } catch (e) {
+    if ((e as { code?: string }).code === "23505")
+      throw new Error("Domain sudah dipakai reseller lain.");
+    throw e;
+  }
+  return { ok: true as const, ip: "43.173.37.168" };
+}
