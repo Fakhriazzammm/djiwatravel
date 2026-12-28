@@ -34,6 +34,26 @@ export function isLongRange(max: number): boolean {
   return max > 60;
 }
 
+/**
+ * Position (0–100) of a day count on the slider. A linear 1..365 track bunches 1, 7, 14, 30 and 60
+ * into the first sixth of the bar, so long ranges use a logarithmic scale: every mark keeps its own
+ * space and the short trips stay reachable.
+ */
+export function sliderPosition(days: number, max: number): number {
+  if (max <= 1) return 0;
+  const clamped = Math.min(max, Math.max(1, days));
+  if (!isLongRange(max)) return ((clamped - 1) / (max - 1)) * 100;
+  return (Math.log(clamped) / Math.log(max)) * 100;
+}
+
+/** Inverse of `sliderPosition`: the day count under a 0–100 handle position. */
+export function sliderDaysAt(position: number, max: number): number {
+  if (max <= 1) return 1;
+  const pct = Math.min(100, Math.max(0, position));
+  if (!isLongRange(max)) return Math.round(1 + (pct / 100) * (max - 1));
+  return Math.min(max, Math.max(1, Math.round(max ** (pct / 100))));
+}
+
 /** Quick-jump marks that fit the slider, always ending on the slider's maximum. */
 export function sliderMarks(max: number): number[] {
   const marks = MARKS.filter((mark) => mark < max);

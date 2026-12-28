@@ -8,8 +8,10 @@ import {
   matchesQuota,
   matchPackagesForDays,
   pricePerChosenDay,
+  sliderDaysAt,
   sliderMarks,
   sliderMaxDays,
+  sliderPosition,
 } from "@/lib/destination-days";
 import { FIRSTY_RECURRING_ASSUMED_DAYS } from "@/lib/firsty-catalog";
 
@@ -58,6 +60,23 @@ describe("destination day slider rules", () => {
     expect(sliderMarks(60)).toEqual([1, 7, 14, 30, 60]);
     expect(sliderMarks(365)).toEqual([1, 7, 14, 30, 60, 180, 365]);
     expect(sliderMarks(7)).toEqual([1, 7]);
+  });
+
+  it("spaces the long-range slider on a log scale so short trips stay reachable", () => {
+    // 365-day range: 1, 7, 14, 30, 60, 180, 365 must not bunch up at the left edge.
+    const positions = [1, 7, 14, 30, 60, 180, 365].map((day) => sliderPosition(day, 365));
+    for (let i = 1; i < positions.length; i += 1) {
+      expect(positions[i]! - positions[i - 1]!).toBeGreaterThan(8);
+    }
+    expect(sliderPosition(1, 365)).toBe(0);
+    expect(sliderPosition(365, 365)).toBe(100);
+    // Round-trip: the handle position maps back to the same day.
+    for (const day of [1, 7, 30, 180, 365]) {
+      expect(sliderDaysAt(sliderPosition(day, 365), 365)).toBe(day);
+    }
+    // Short ranges keep the plain linear scale.
+    expect(sliderPosition(15, 30)).toBeCloseTo((14 / 29) * 100, 5);
+    expect(sliderDaysAt(50, 30)).toBe(16);
   });
 
   it("clamps days and starts at the best seller's validity", () => {

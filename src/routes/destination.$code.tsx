@@ -24,6 +24,8 @@ import {
   matchPackagesForDays,
   pricePerChosenDay,
   sliderMarks,
+  sliderPosition,
+  sliderDaysAt,
   sliderMaxDays,
   type QuotaFilter,
 } from "@/lib/destination-days";
@@ -570,7 +572,7 @@ function DaySlider({
   max: number;
   onChange: (next: number) => void;
 }) {
-  const pct = (value: number) => (max > 1 ? ((value - 1) / (max - 1)) * 100 : 0);
+  const pct = (value: number) => sliderPosition(value, max);
   return (
     <div>
       <div className="relative h-11">
@@ -589,11 +591,11 @@ function DaySlider({
         </div>
         <input
           type="range"
-          min={1}
-          max={max}
-          step={max > 60 ? 1 : 1}
-          value={days}
-          onChange={(event) => onChange(Number(event.target.value))}
+          min={0}
+          max={1000}
+          step={1}
+          value={Math.round(pct(days) * 10)}
+          onChange={(event) => onChange(sliderDaysAt(Number(event.target.value) / 10, max))}
           aria-label="Lama perjalanan (hari)"
           aria-valuetext={`${days} hari`}
           className="absolute inset-0 h-11 w-full cursor-pointer appearance-none bg-transparent opacity-0 [touch-action:pan-y] [&::-moz-range-thumb]:size-7 [&::-moz-range-thumb]:border-0 [&::-webkit-slider-thumb]:size-7 [&::-webkit-slider-thumb]:appearance-none"
