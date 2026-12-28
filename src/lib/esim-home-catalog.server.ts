@@ -44,19 +44,29 @@ export async function searchHomeEsimCatalogHandler(query: string) {
     .filter((pkg) => matches(pkg, terms));
   if (matching.length === 0) return { packages: [], stale: catalog.stale, hasMore: false };
   const sellability = await getSellabilityState(matching);
-  if (sellability.mode === "on" && sellability.snapshot.balanceUnits === null) {
+  if (
+    sellability.mode === "on" &&
+    (sellability.balanceUnknown ?? sellability.snapshot.balanceUnits === null)
+  ) {
     throw new Error("Ketersediaan paket belum dapat dipastikan");
   }
 
   const preorderable = sellability.preorderable;
   return {
-    packages: matching.sort((a, b) => Number(sellability.hidden.has(a.packageCode)) - Number(sellability.hidden.has(b.packageCode))).slice(0, RESULT_LIMIT).map((pkg) =>
-      toViewPackage(
-        pkg,
-        !sellability.hidden.has(pkg.packageCode),
-        preorderable.has(pkg.packageCode),
+    packages: matching
+      .sort(
+        (a, b) =>
+          Number(sellability.hidden.has(a.packageCode)) -
+          Number(sellability.hidden.has(b.packageCode)),
+      )
+      .slice(0, RESULT_LIMIT)
+      .map((pkg) =>
+        toViewPackage(
+          pkg,
+          !sellability.hidden.has(pkg.packageCode),
+          preorderable.has(pkg.packageCode),
+        ),
       ),
-    ),
     stale: catalog.stale,
     hasMore: matching.length > RESULT_LIMIT,
   };

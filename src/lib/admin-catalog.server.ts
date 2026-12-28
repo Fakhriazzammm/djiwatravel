@@ -23,7 +23,7 @@ import { MAX_BATCH_PACKAGES } from "@/lib/price-rules";
 import { getActivePriceRules } from "@/lib/price-rules.server";
 import { RESELLER_CONFIG } from "@/lib/reseller-config";
 import { getResellerCatalog } from "@/lib/reseller-catalog-cache";
-import { activeEsimProvider, PROVIDER_LABEL } from "@/lib/esim-provider";
+import { activeEsimProvider, fetchProviderBalance, PROVIDER_LABEL } from "@/lib/esim-provider";
 import { getAdminHiddenPackages, getSubscribablePackages } from "@/lib/package-visibility.server";
 import { affordableCeilingUsd, sellabilityMode } from "@/lib/sellability";
 import {
@@ -32,6 +32,7 @@ import {
   type OpenShortageAlert,
 } from "@/lib/provider-shortage-alert.server";
 import { getBalanceSnapshot } from "@/lib/sellability.server";
+import type { BalanceSnapshot } from "@/lib/sellability";
 
 /**
  * Read model behind /admin/catalog.
@@ -43,6 +44,8 @@ import { getBalanceSnapshot } from "@/lib/sellability.server";
  */
 
 export type AdminCatalogBalanceView = {
+  provider?: "firsty" | "esimaccess" | "iak";
+  label?: string;
   state: "ok" | "unavailable";
   usd: number | null;
   idrReference: number | null;
@@ -72,6 +75,8 @@ export type AdminCatalogPayload = {
   ruleSummary: AdminCatalogRuleSummary;
   rules: AdminCatalogRuleView[];
   balance: AdminCatalogBalanceView;
+  /** Both supplier wallets, so Admin sees Firsty and eSIM Access side by side. */
+  balances: AdminCatalogBalanceView[];
   shortageAlerts: OpenShortageAlert[];
   provider: { name: string; label: string };
   meta: {
@@ -122,6 +127,53 @@ export type AdminCatalogReadInput = {
   sortDir?: AdminCatalogSortDir;
   period?: (typeof ADMIN_ORDER_RANGES)[number];
 };
+
+/**
+ * Both supplier wallets, read independently: one failing provider never hides the other's balance.
+ * eSIM Access reports USD (1/10,000 units); Firsty reports EUR, converted to the same IDR reference.
+ */
+async function readCatalogBalances(fallback: BalanceSnapshot): Promise<AdminCatalogBalanceView[]> {
+  const providers = ["firsty", "esimaccess"] as const;
+  const results = await Promise.all(
+    providers.map(async (provider) => {
+      try {
+        const balance = await fetchProviderBalance(provider);
+        const snapshot: BalanceSnapshot = {
+          balanceUnits: balance.balanceUnits,
+          capturedAtMs: Date.now(),
+          source: "live",
+        };
+        return {
+          provider,
+          label: PROVIDER_LABEL[provider],
+          state: "ok" as const,
+          usd: balance.usd,
+          idrReference: balance.idrReference,
+          fxRateIdr: balance.fxRateIdr,
+          source: "live" as const,
+          capturedAt: balance.fetchedAt,
+          sellableCeilingUsd: affordableCeilingUsd(snapshot),
+          sellabilityMode: sellabilityMode(),
+        };
+      } catch {
+        return {
+          provider,
+          label: PROVIDER_LABEL[provider],
+          state: "unavailable" as const,
+          usd: null,
+          idrReference: null,
+          fxRateIdr: RESELLER_CONFIG.usdToIdr,
+          source: "unknown" as const,
+          capturedAt: null,
+          sellableCeilingUsd: null,
+          sellabilityMode: sellabilityMode(),
+        };
+      }
+    }),
+  );
+  void fallback;
+  return results as AdminCatalogBalanceView[];
+}
 
 export const readAdminCatalogPageInput = (data: unknown) => readSchema.parse(data ?? {});
 export const readAdminCatalogPageHandler = async ({
@@ -187,6 +239,7 @@ export const readAdminCatalogPageHandler = async ({
     })),
     shortageAlerts,
     provider: { name: activeEsimProvider(), label: PROVIDER_LABEL[activeEsimProvider()] },
+    balances: await readCatalogBalances(snapshot),
     balance: {
       state: snapshot.balanceUnits === null ? "unavailable" : "ok",
       usd,

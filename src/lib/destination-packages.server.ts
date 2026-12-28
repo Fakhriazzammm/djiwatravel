@@ -56,8 +56,7 @@ export async function getDestinationPackagesHandler(code: string) {
   const sellability = await getSellabilityState(visible);
   const balanceUnknown =
     sellability.mode === "on" &&
-    (sellability.snapshot.balanceUnits === null ||
-      !Number.isFinite(sellability.snapshot.balanceUnits));
+    (sellability.balanceUnknown ?? sellability.snapshot.balanceUnits === null);
   // Never advertise availability we cannot honour, and say so neutrally.
   const unavailable = balanceUnknown
     ? new Set(visible.map((pkg) => pkg.packageCode))

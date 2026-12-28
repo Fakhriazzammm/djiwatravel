@@ -1,4 +1,9 @@
-import { activeEsimProvider, fetchProviderBalance, type EsimProviderName } from "./esim-provider";
+import {
+  activeEsimProvider,
+  fetchProviderBalance,
+  providerForPackageCode,
+  type EsimProviderName,
+} from "./esim-provider";
 import {
   affordableCeilingUsd,
   checkoutSellabilityDecision,
@@ -87,7 +92,12 @@ export async function getBalanceSnapshot(
 
 export type SellabilityState = {
   mode: SellabilityMode;
+  /** Active provider's snapshot (kept for callers that only knew one wallet). */
   snapshot: BalanceSnapshot;
+  /** One snapshot per provider that actually sells: each wallet gates its own packages. */
+  snapshots: Partial<Record<EsimProviderName, BalanceSnapshot>>;
+  /** True only when no provider balance could be read at all. */
+  balanceUnknown: boolean;
   hidden: Set<string>;
   preorderable: Set<string>;
   hiddenCount: number;
@@ -140,10 +150,14 @@ async function getBalanceSellabilityState<T extends SellablePackage>(
   packages: readonly T[],
 ): Promise<SellabilityState> {
   const mode = sellabilityMode();
+  const active = activeEsimProvider();
+  const unknown: BalanceSnapshot = { balanceUnits: null, capturedAtMs: null, source: "unknown" };
   if (mode === "off") {
     return {
       mode,
-      snapshot: { balanceUnits: null, capturedAtMs: null, source: "unknown" },
+      snapshot: unknown,
+      snapshots: {},
+      balanceUnknown: false,
       hidden: new Set<string>(),
       preorderable: new Set<string>(),
       hiddenCount: 0,
@@ -151,37 +165,57 @@ async function getBalanceSellabilityState<T extends SellablePackage>(
     };
   }
 
-  const snapshot = await getBalanceSnapshot();
-  const partition = partitionSellability(packages, snapshot);
+  // Each provider has its own wallet: a package is sellable only when the wallet that will pay for
+  // it can cover it. Grouping keeps one balance read per provider per page.
+  const groups = new Map<EsimProviderName, T[]>();
+  for (const pkg of packages) {
+    const provider = providerForPackageCode(pkg.packageCode);
+    const list = groups.get(provider);
+    if (list) list.push(pkg);
+    else groups.set(provider, [pkg]);
+  }
+  const providers = [...groups.keys()];
+  const snapshots: Partial<Record<EsimProviderName, BalanceSnapshot>> = {};
+  await Promise.all(
+    providers.map(async (provider) => {
+      snapshots[provider] = await getBalanceSnapshot({ provider });
+    }),
+  );
+  const snapshot = snapshots[active] ?? snapshots[providers[0] ?? active] ?? unknown;
+  const balanceUnknown = providers.every((provider) => snapshots[provider]?.balanceUnits === null);
+
+  const hidden = new Set<string>();
+  const preorderable = new Set<string>();
+  let hiddenCount = 0;
+  for (const provider of providers) {
+    const partition = partitionSellability(groups.get(provider)!, snapshots[provider] ?? unknown);
+    hiddenCount += partition.hiddenCount;
+    if (mode === "shadow") continue;
+    for (const code of partition.hidden) hidden.add(code);
+    for (const code of partition.preorderable) preorderable.add(code);
+  }
   if (mode === "shadow") {
     const now = Date.now();
-    if (partition.hiddenCount > 0 && now - lastShadowLogAt > SHADOW_LOG_INTERVAL_MS) {
+    if (hiddenCount > 0 && now - lastShadowLogAt > SHADOW_LOG_INTERVAL_MS) {
       lastShadowLogAt = now;
       console.info("[travel] sellability shadow", {
         balanceUnits: snapshot.balanceUnits,
         balanceSource: snapshot.source,
         ceilingUsd: affordableCeilingUsd(snapshot),
         listed: packages.length,
-        wouldHide: partition.hiddenCount,
+        wouldHide: hiddenCount,
       });
     }
-    return {
-      mode,
-      snapshot,
-      hidden: new Set<string>(),
-      preorderable: new Set<string>(),
-      hiddenCount: partition.hiddenCount,
-      sellableCount: packages.length,
-    };
   }
-
   return {
     mode,
     snapshot,
-    hidden: partition.hidden,
-    preorderable: partition.preorderable,
-    hiddenCount: partition.hiddenCount,
-    sellableCount: partition.sellableCount,
+    snapshots,
+    balanceUnknown,
+    hidden,
+    preorderable,
+    hiddenCount,
+    sellableCount: packages.length - hidden.size,
   };
 }
 
@@ -208,7 +242,8 @@ export async function assertPackageSellableForOrder(pkg: SellablePackage): Promi
   await assertNotAdminHidden(pkg);
   // Catalog reads intentionally degrade safely, but checkout is a payment authority boundary.
   // Never create an order when the provider balance is unknown, regardless of display mode.
-  const snapshot = await getBalanceSnapshot();
+  const provider = providerForPackageCode(pkg.packageCode);
+  const snapshot = await getBalanceSnapshot({ provider });
   const decision = checkoutSellabilityDecision(pkg, snapshot);
   if (!decision.ok && decision.reason !== "provider_cost_invalid")
     await alertShortage(pkg, snapshot);
@@ -231,7 +266,7 @@ export async function resolveOrderFulfillment(
   _requestedPreorder?: boolean,
 ): Promise<"instant" | "preorder"> {
   await assertNotAdminHidden(pkg);
-  const snapshot = await getBalanceSnapshot();
+  const snapshot = await getBalanceSnapshot({ provider: providerForPackageCode(pkg.packageCode) });
   const verdict = checkoutSellabilityDecision(pkg, snapshot);
   if (!verdict.ok && verdict.reason !== "provider_cost_invalid") await alertShortage(pkg, snapshot);
   const decision = classifyOrderFulfillment({

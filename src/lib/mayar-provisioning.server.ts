@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db, pool } from "@/db/client.server";
+import { orderEsimAccessProfilesServer } from "./esim-access";
 import { fetchProviderPriceUnits, providerForPackageCode } from "./esim-provider";
 import { firstyOrderNo, placeFirstyOrder } from "./firsty-order";
 import { getBalanceSnapshot } from "./sellability.server";
@@ -214,10 +215,11 @@ async function provisionSettledTravelOrderUnlocked(
   if (items.some((item) => providerForPackageCode(item.provider_package_code) !== provider)) {
     throw new Error("order_mixed_providers");
   }
-  // Retired providers take no new purchases; an unfinished order of theirs goes to Admin review.
-  if (provider !== "firsty") throw new Error(`provider_retired:${provider}`);
-  if (items.length !== 1) throw new Error("single_item_provider_only");
-  if (Number(items[0]!.quantity) !== 1) throw new Error("firsty_single_quantity_only");
+  // IAK is retired for new sales; an unfinished order of theirs goes to Admin review.
+  if (provider === "iak") throw new Error(`provider_retired:${provider}`);
+  if (provider !== "esimaccess" && items.length !== 1) throw new Error("single_item_provider_only");
+  if (provider !== "esimaccess" && Number(items[0]!.quantity) !== 1)
+    throw new Error(`${provider}_single_quantity_only`);
   const livePrices = await fetchProviderPriceUnits(items.map((item) => item.provider_package_code));
   const packageInfoList = items.map((item) => {
     const snapshot = item.package_snapshot ?? {};
@@ -280,11 +282,11 @@ async function provisionSettledTravelOrderUnlocked(
   );
   if (isPreorder) await notifyPreorder(orderId, "processing");
   try {
-    const response = (await orderViaFirsty(
-      orderId,
-      transactionId,
-      packageInfoList[0]!,
-    )) as ProviderResponse;
+    const response = (
+      provider === "esimaccess"
+        ? await orderEsimAccessProfilesServer({ transactionId, packageInfoList })
+        : await orderViaFirsty(orderId, transactionId, packageInfoList[0]!)
+    ) as ProviderResponse;
     // The provider answers with `errorCode: null` on success, so only an explicit non-zero code
     // (or success: false) is a real failure. Reading `null` as an error discarded orders that the
     // provider had already created.

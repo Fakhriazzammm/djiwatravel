@@ -1,5 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import {
+  esimAccessQuerySchema,
+  fetchEsimAccessBalanceServer,
+  fetchEsimAccessPackagePrices,
+  queryEsimAccessPackages,
+  type ProviderBalance,
+} from "./esim-access";
 import { isIakPackageCode, isRealIccid, type IakOrder } from "./iak";
 import {
   eurToProviderUnits,
@@ -20,34 +27,18 @@ import { READY_TO_INSTALL } from "./esim-profile-state";
 import { RESELLER_CONFIG } from "./reseller-config";
 
 /**
- * Provider boundary. Firsty is the only provider for NEW sales: the catalogue, prices, balance and
- * orders all come from it. The other names exist only so an order bought earlier keeps reading its
- * own provider's status; the provider is derived from the package code stored on the order.
+ * Provider boundary. Two providers sell new packages: Firsty (codes prefixed `firsty:`) and
+ * eSIM Access (bare codes). The catalogue lists both, each priced by the same operator price rules,
+ * and every order is fulfilled by the provider its package code belongs to.
  */
-export const catalogQuerySchema = z
-  .object({
-    locationCode: z.string().trim().max(8).optional(),
-    type: z.string().trim().max(20).optional(),
-    slug: z.string().trim().max(120).optional(),
-    packageCode: z.string().trim().max(120).optional(),
-    iccid: z.string().trim().max(40).optional(),
-    dataType: z.string().trim().max(8).optional(),
-  })
-  .default({});
-
-/** Provider balance in 1/10,000 USD units (193000 = US$19.30). */
-export type ProviderBalance = {
-  balanceUnits: number;
-  usd: number;
-  idrReference: number;
-  fxRateIdr: number;
-  fetchedAt: string;
-};
+export const catalogQuerySchema = esimAccessQuerySchema;
 
 export type EsimProviderName = "esimaccess" | "iak" | "firsty";
 
+/** The provider whose wallet is the default for balance reads (ESIM_PROVIDER, default firsty). */
 export function activeEsimProvider(): EsimProviderName {
-  return "firsty";
+  const configured = process.env["ESIM_PROVIDER"]?.trim().toLowerCase() ?? "";
+  return configured === "esimaccess" ? "esimaccess" : "firsty";
 }
 
 export function providerForPackageCode(packageCode: string): EsimProviderName {
@@ -57,7 +48,7 @@ export function providerForPackageCode(packageCode: string): EsimProviderName {
 }
 
 export const PROVIDER_LABEL: Record<EsimProviderName, string> = {
-  esimaccess: "eSIM Access (lama)",
+  esimaccess: "eSIM Access",
   iak: "IAK (lama)",
   firsty: "Firsty",
 };
@@ -86,7 +77,8 @@ export const queryProviderPackages = createServerFn({ method: "POST" })
   .validator(catalogQuerySchema)
   .handler(async ({ data }) => {
     const owner = data.packageCode !== undefined ? providerForPackageCode(data.packageCode) : null;
-    if (owner !== null && owner !== "firsty") return { obj: { packageList: [] } };
+    // eSIM Access packages are listed again: both providers sell, each code answered by its owner.
+    if (owner === "iak") return { obj: { packageList: [] } };
     // Every price this module feeds out is normalised (synchronously) against the in-process price
     // rule snapshot. Load it here — this is the single choke point both the live package lookup and
     // the catalogue refresh go through — so no process can price a package at the reseller default
@@ -94,15 +86,26 @@ export const queryProviderPackages = createServerFn({ method: "POST" })
     // the already-priced cached catalogue rather than a silently lower price.
     const { ensurePriceRulesLoaded } = await import("./price-rules.server");
     await ensurePriceRulesLoaded();
-    return { obj: { packageList: await loadFirstyPackageList(data) } };
+    if (owner === "esimaccess") return queryEsimAccessPackages({ data });
+    const firsty = await loadFirstyPackageList(data);
+    if (owner === "firsty") return { obj: { packageList: firsty } };
+    // No package code given: the storefront catalogue is the union of both providers.
+    const legacy = await queryEsimAccessPackages({ data }).catch(() => null);
+    const legacyList =
+      (legacy as { obj?: { packageList?: unknown[] } } | null)?.obj?.packageList ?? [];
+    return { obj: { packageList: [...firsty, ...legacyList] } };
   });
 
 /** Live Firsty price in 1/10,000 USD units per package code; other codes keep their stored price. */
 export async function fetchProviderPriceUnits(
   packageCodes: string[],
 ): Promise<Record<string, number>> {
-  const firsty = [...new Set(packageCodes.filter((code) => isFirstyPackageCode(code)))];
   const prices: Record<string, number> = {};
+  const legacy = [
+    ...new Set(packageCodes.filter((code) => providerForPackageCode(code) === "esimaccess")),
+  ];
+  if (legacy.length > 0) Object.assign(prices, await fetchEsimAccessPackagePrices(legacy));
+  const firsty = [...new Set(packageCodes.filter((code) => isFirstyPackageCode(code)))];
   if (firsty.length === 0) return prices;
   try {
     const priceList = await fetchFirstyPriceList();
@@ -120,6 +123,9 @@ export async function fetchProviderPriceUnits(
 export async function fetchProviderBalance(
   provider: EsimProviderName = activeEsimProvider(),
 ): Promise<ProviderBalance & { provider: EsimProviderName }> {
+  if (provider === "esimaccess") {
+    return { ...(await fetchEsimAccessBalanceServer()), provider };
+  }
   if (provider !== "firsty") throw new Error("provider_retired");
   const [{ availableEur }, eurToIdr] = await Promise.all([fetchFirstyBalance(), fetchEurToIdr()]);
   const idrReference = Math.round(availableEur * eurToIdr);

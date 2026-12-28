@@ -388,23 +388,24 @@ function AdminCatalogPage() {
           ) : null}
         </div>
         <AdminStatStrip
-          columns={firstyOps ? 4 : 3}
+          columns={Math.min(6, data.balances.length + (firstyOps ? 2 : 1))}
           items={[
-            {
-              label: `Saldo ${data.provider.label}`,
-              value: idr(balance.idrReference),
-              detail: firstyOps
-                ? `€${firstyOps.availableEur.toFixed(2)} bebas · ditahan €${firstyOps.heldEur.toFixed(2)} untuk eSIM aktif`
-                : balance.usd === null
-                  ? "belum terbaca"
-                  : usd(balance.usd),
+            ...data.balances.map((item) => ({
+              label: `Saldo ${item.label ?? item.provider}`,
+              value: idr(item.idrReference),
+              detail:
+                item.provider === "firsty" && firstyOps
+                  ? `€${firstyOps.availableEur.toFixed(2)} bebas · ditahan €${firstyOps.heldEur.toFixed(2)} untuk eSIM aktif`
+                  : item.usd === null
+                    ? "belum terbaca"
+                    : usd(item.usd),
               tone:
-                balance.state === "ok"
-                  ? balance.usd !== null && balance.usd < 5
+                item.state === "ok"
+                  ? item.usd !== null && item.usd < 5
                     ? "warn"
                     : "good"
                   : "warn",
-            },
+            })),
             {
               label: "Bisa dijual",
               value: `${kpi.affordableCount.toLocaleString("id-ID")}`,
