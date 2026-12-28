@@ -105,11 +105,29 @@ describe("DestinationPlanList", () => {
             preorderAvailable: true,
           },
         ]}
+        sellerCode={undefined}
         stockPending={false}
       />,
     );
     expect(screen.getAllByText("Ready").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Dikirim 24 jam").length).toBe(1);
+  });
+
+  it("embedded: keeps the buy bar inside the sheet and closes it on navigation", () => {
+    const onNavigate = vi.fn();
+    render(
+      <DestinationPlanList
+        embedded
+        destinationName="Jepang"
+        packages={packages}
+        sellerCode="j30"
+        stockPending={false}
+        onNavigate={onNavigate}
+      />,
+    );
+    expect(screen.queryByTestId("cta")).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "Beli" }));
+    expect(onNavigate).toHaveBeenCalledTimes(1);
   });
 
   it("never selects a sold-out package", () => {

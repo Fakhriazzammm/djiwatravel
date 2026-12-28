@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { createFileRoute, notFound, useRouter } from "@tanstack/react-router";
 import { ChevronDown, ChevronLeft } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -18,6 +19,8 @@ import { travelGuides } from "@/lib/travel-guides";
 const BASE_URL = "https://djiwatravel.com";
 
 export const Route = createFileRoute("/destination/$code")({
+  // Older links carry ?availability=...; accepted and ignored (the list always shows what is buyable).
+  validateSearch: z.object({ availability: z.enum(["all", "available", "sold-out"]).optional() }),
   // Same reseller read as Explore: keep the result warm so opening a country from the
   // destination list or the home cards does not pay for it twice.
   staleTime: 0,

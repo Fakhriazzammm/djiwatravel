@@ -134,11 +134,17 @@ export function DestinationPlanList({
   packages,
   sellerCode,
   stockPending,
+  embedded = false,
+  onNavigate,
 }: {
   destinationName: string;
   packages: readonly ViewPackage[];
   sellerCode: string | undefined;
   stockPending: boolean;
+  /** Inside a bottom sheet: the list scrolls and the buy bar sits under it instead of the page bar. */
+  embedded?: boolean;
+  /** Called when a link in the buy bar leaves the sheet (so the sheet can close). */
+  onNavigate?: () => void;
 }) {
   const [scopeState, setScope] = useState<ScopeId | null>(null);
   const [filterState, setFilter] = useState<DaysFilter>("all");
@@ -197,7 +203,132 @@ export function DestinationPlanList({
     return out;
   }, [rows]);
 
-  return (
+  return embedded ? (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto pb-2">
+        {tabs.length > 0 && (
+          <div
+            role="tablist"
+            aria-label="Cakupan paket"
+            className="mt-3 flex gap-0.5 rounded-xl bg-secondary p-0.5"
+          >
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={scope === tab.id}
+                onClick={() => {
+                  setScope(tab.id);
+                  setFilter("all");
+                }}
+                className={`tap min-h-9 min-w-0 flex-1 truncate rounded-[10px] px-1 text-[12.5px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red ${
+                  scope === tab.id ? "bg-background shadow-sm" : "text-muted-foreground"
+                }`}
+              >
+                {tab.label} <span className="font-medium text-muted-foreground">{tab.count}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {scope && scope !== "own" && (
+          <p className="mt-2 px-0.5 text-[11.5px] text-muted-foreground">
+            Satu eSIM untuk beberapa negara, termasuk {destinationName}.
+          </p>
+        )}
+        {chips.length > 0 && (
+          <div
+            role="group"
+            aria-label="Lama perjalanan"
+            className="-mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {chips.map((chip) => (
+              <button
+                key={String(chip.id)}
+                type="button"
+                aria-pressed={filter === chip.id}
+                onClick={() => setFilter(chip.id)}
+                className={`tap min-h-8 shrink-0 rounded-full border px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red ${
+                  filter === chip.id
+                    ? "border-foreground bg-foreground text-background"
+                    : "border-border bg-background text-foreground/80"
+                }`}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {rows.length === 0 ? (
+          <p className="mt-3 rounded-2xl bg-surface p-3 text-center text-[13px] text-muted-foreground">
+            Belum ada paket untuk pilihan ini.
+          </p>
+        ) : (
+          groups.map((group) => (
+            <section key={group.key} className="mt-3" aria-label={group.label}>
+              <h2 className="px-1 pb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                {group.label}
+              </h2>
+              <ul className="divide-y divide-border/70 overflow-hidden rounded-2xl bg-surface">
+                {group.rows.map((pkg) => (
+                  <Row
+                    key={pkg.packageCode}
+                    pkg={pkg}
+                    selected={selected?.packageCode === pkg.packageCode}
+                    tag={tagOf(pkg)}
+                    showCoverage={scope !== null && scope !== "own"}
+                    onSelect={() => setSelectedCode(pkg.packageCode)}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))
+        )}
+        {stockPending && rows.length > 0 && (
+          <p className="mt-2 px-1 text-[11px] text-muted-foreground">Stok sedang diperbarui.</p>
+        )}
+      </div>
+      {selected && (
+        <div className="shrink-0 border-t border-border/70 pt-3">
+          {" "}
+          <div className="flex items-center gap-3 pb-2">
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-1.5 truncate text-[11.5px] text-muted-foreground">
+                <StockPill pkg={selected} />
+                <span className="truncate">{titleOf(selected)}</span>
+              </p>
+              <p className="flex items-baseline gap-2">
+                <span className="text-[17px] font-bold tracking-tight">
+                  {rupiah(selected.priceIdr)}
+                </span>
+                <Link
+                  to="/plan/$id"
+                  params={{ id: selected.packageCode }}
+                  onClick={onNavigate}
+                  className="text-[12px] font-semibold text-brand-red"
+                >
+                  Detail
+                </Link>
+              </p>
+            </div>
+            <AffiliateShareButton
+              packageCode={selected.packageCode}
+              path={`/plan/${selected.packageCode}`}
+              title={`eSIM ${destinationName} ${titleOf(selected)}`}
+            />
+            <Link
+              to="/checkout/$id"
+              params={{ id: selected.packageCode }}
+              onClick={onNavigate}
+              className="tap inline-flex min-h-11 min-w-24 shrink-0 items-center justify-center rounded-xl bg-brand-red px-4 text-[14px] font-bold text-white transition hover:brightness-95 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red focus-visible:ring-offset-2"
+            >
+              {selected.sellable ? "Beli" : "Pre-order"}
+            </Link>
+          </div>
+        </div>
+      )}
+    </div>
+  ) : (
     <>
       {tabs.length > 0 && (
         <div
@@ -297,6 +428,7 @@ export function DestinationPlanList({
                   <Link
                     to="/plan/$id"
                     params={{ id: selected.packageCode }}
+                    onClick={onNavigate}
                     className="text-[12px] font-semibold text-brand-red"
                   >
                     Detail
@@ -311,6 +443,7 @@ export function DestinationPlanList({
               <Link
                 to="/checkout/$id"
                 params={{ id: selected.packageCode }}
+                onClick={onNavigate}
                 className="tap inline-flex min-h-11 min-w-24 shrink-0 items-center justify-center rounded-xl bg-brand-red px-4 text-[14px] font-bold text-white transition hover:brightness-95 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red focus-visible:ring-offset-2"
               >
                 {selected.sellable ? "Beli" : "Pre-order"}

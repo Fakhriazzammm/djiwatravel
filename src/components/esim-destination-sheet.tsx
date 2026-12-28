@@ -1,8 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import type { ViewPackage } from "@/lib/package-view";
-import { isMultiCountry } from "@/lib/multi-country";
-import { EsimPackagePicker } from "@/components/esim-package-picker";
+import { DestinationPlanList } from "@/components/destination-plan-list";
 import {
   Sheet,
   SheetContent,
@@ -10,27 +9,17 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { getDestinationPackages } from "@/lib/destination-packages.fn";
+import { getDestinationPage } from "@/lib/destination-packages.fn";
 
 export type SheetDestination = { code: string; flag: string; nameId: string };
 
-type State =
-  | { kind: "loading" }
-  | { kind: "error" }
-  | { kind: "ready"; data: NonNullable<Awaited<ReturnType<typeof getDestinationPackages>>> };
+type PageData = NonNullable<Awaited<ReturnType<typeof getDestinationPage>>>;
 
-/** Same list as `/destination/$code`: single-country bundles only (except Regional), buyable ones. */
-function listed(data: {
-  destination: { region: string };
-  packages: ViewPackage[];
-  stockPending: boolean;
-}) {
-  const regional = data.destination.region === "Regional";
-  return data.packages.filter(
-    (pkg) =>
-      (regional || !isMultiCountry(pkg)) &&
-      (pkg.sellable || pkg.preorderAvailable || data.stockPending),
-  );
+type State = { kind: "loading" } | { kind: "error" } | { kind: "ready"; data: PageData };
+
+/** Same list as the destination page: every package that can be bought now (or is being restocked). */
+function listed(data: PageData) {
+  return data.packages.filter((pkg) => pkg.sellable || pkg.preorderAvailable || data.stockPending);
 }
 
 /** Bottom sheet that lists one destination's packages (same reader as `/destination/$code`). */
@@ -49,7 +38,7 @@ export function EsimDestinationSheet({
     if (!code) return;
     let live = true;
     setState({ kind: "loading" });
-    getDestinationPackages({ data: code }).then(
+    getDestinationPage({ data: code }).then(
       (data) => {
         if (!live) return;
         setState(data ? { kind: "ready", data } : { kind: "error" });
@@ -109,22 +98,25 @@ export function EsimDestinationSheet({
               </p>
             ) : (
               <>
-                <EsimPackagePicker
+                <DestinationPlanList
+                  embedded
+                  destinationName={state.data.destination.nameId}
                   packages={listed(state.data)}
+                  sellerCode={
+                    state.data.picks.find((pick) => pick.tag === "best_seller")?.pkg.packageCode
+                  }
                   stockPending={state.data.stockPending}
                   onNavigate={onClose}
-                  footer={
-                    <Link
-                      to="/destination/$code"
-                      params={{ code: state.data.destination.code.toLowerCase() }}
-                      search={{ availability: "all" }}
-                      onClick={onClose}
-                      className="tap mt-1 flex min-h-11 items-center justify-center text-[13px] font-semibold text-muted-foreground"
-                    >
-                      Lihat semua paket &amp; bandingkan
-                    </Link>
-                  }
                 />
+                <Link
+                  to="/destination/$code"
+                  params={{ code: state.data.destination.code.toLowerCase() }}
+                  search={{ availability: "all" }}
+                  onClick={onClose}
+                  className="tap mt-1 flex min-h-10 shrink-0 items-center justify-center text-[12.5px] font-semibold text-muted-foreground"
+                >
+                  Buka halaman lengkap
+                </Link>
               </>
             ))}
         </div>
