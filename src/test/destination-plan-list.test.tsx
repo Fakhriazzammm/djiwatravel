@@ -94,6 +94,24 @@ describe("DestinationPlanList", () => {
     expect(screen.queryByRole("button", { name: /3 GB · 30 hari/ })).toBeNull();
   });
 
+  it("marks in-stock rows Ready and pre-orders Dikirim 24 jam", () => {
+    render(
+      <DestinationPlanList
+        destinationName="Jepang"
+        packages={[
+          pkg("r1", "Japan 1GB 7Days", 1, 7, 18000),
+          {
+            ...pkg("p1", "Japan 3GB 15Days", 3, 15, 44000, ["JP"], false),
+            preorderAvailable: true,
+          },
+        ]}
+        stockPending={false}
+      />,
+    );
+    expect(screen.getAllByText("Ready").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Dikirim 24 jam").length).toBe(1);
+  });
+
   it("never selects a sold-out package", () => {
     render(
       <DestinationPlanList

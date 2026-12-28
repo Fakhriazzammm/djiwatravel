@@ -25,6 +25,17 @@ import { rowTags } from "@/lib/package-tags";
 import type { ViewPackage } from "@/lib/package-view";
 import { rupiah } from "@/lib/pricing";
 
+/** Ready = in stock now; "Dikirim 24 jam" = pre-order we fulfil within a day. */
+function StockPill({ pkg }: { pkg: ViewPackage }) {
+  if (pkg.sellable) {
+    return <span className={`${PILL} bg-emerald-100 text-emerald-700`}>Ready</span>;
+  }
+  if (pkg.preorderAvailable === true) {
+    return <span className={`${PILL} bg-amber-100 text-amber-800`}>Dikirim 24 jam</span>;
+  }
+  return null;
+}
+
 const isBuyable = (pkg: ViewPackage) => pkg.sellable || pkg.preorderAvailable === true;
 
 /** "3" + "GB" for the tile; per-day plans read as their one-day quota. */
@@ -86,8 +97,9 @@ function Row({
             {titleOf(pkg)}
           </span>
           <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground">
+            <StockPill pkg={pkg} />
             {tag === "Disarankan" && (
-              <span className={`${PILL} bg-emerald-100 text-emerald-700`}>Disarankan</span>
+              <span className={`${PILL} bg-brand-red/10 text-brand-red`}>Disarankan</span>
             )}
             {tag === "Termurah" && (
               <span className={`${PILL} bg-amber-100 text-amber-800`}>Termurah</span>
@@ -274,7 +286,10 @@ export function DestinationPlanList({
           <StickyCta compact>
             <div className="flex items-center gap-3 pb-2">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[11.5px] text-muted-foreground">{titleOf(selected)}</p>
+                <p className="flex items-center gap-1.5 truncate text-[11.5px] text-muted-foreground">
+                  <StockPill pkg={selected} />
+                  <span className="truncate">{titleOf(selected)}</span>
+                </p>
                 <p className="flex items-baseline gap-2">
                   <span className="text-[17px] font-bold tracking-tight">
                     {rupiah(selected.priceIdr)}
