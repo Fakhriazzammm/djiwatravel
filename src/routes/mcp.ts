@@ -304,17 +304,20 @@ async function createCheckoutOrder(args: Record<string, unknown>): Promise<ToolR
   const { createGuestOrderDraftInput, createGuestOrderDraftHandler } =
     await import("@/lib/guest-orders.server");
   const { createMayarInvoice } = await import("@/lib/mayar-gateway");
-  const { randomUUID, randomBytes } = await import("node:crypto");
+  const { randomUUID, createHash } = await import("node:crypto");
+  const idempotencyKey =
+    typeof args["idempotency_key"] === "string" && args["idempotency_key"].length === 36
+      ? args["idempotency_key"]
+      : randomUUID();
   const input = {
     packageCode: String(args["package_code"] ?? "").trim(),
     email: String(args["email"] ?? "").trim(),
     whatsapp: String(args["whatsapp"] ?? "").trim(),
     paymentMethod: "qris" as const,
-    idempotencyKey:
-      typeof args["idempotency_key"] === "string" && args["idempotency_key"].length === 36
-        ? args["idempotency_key"]
-        : randomUUID(),
-    accessToken: randomBytes(24).toString("base64url"),
+    idempotencyKey,
+    // Derived from the key so a retry with the same idempotency_key presents the same guest token
+    // and the server answers with the existing order instead of "Idempotency key already used".
+    accessToken: createHash("sha256").update(`djiwa-mcp-order:${idempotencyKey}`).digest("hex"),
   };
   const parsed = createGuestOrderDraftInput(input);
   const order = await createGuestOrderDraftHandler({ data: parsed });
