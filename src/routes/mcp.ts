@@ -85,6 +85,27 @@ const TOOLS = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
+    name: "create_checkout_order",
+    description:
+      "Buat pesanan tamu untuk satu paket dan kembalikan tautan bayar QRIS (Mayar) siap dibuka. " +
+      "Cukup email + nomor WhatsApp; tidak perlu akun. Pesanan yang sama dengan idempotency_key " +
+      "yang sama mengembalikan pesanan yang sudah ada (aman diulang).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        package_code: { type: "string", description: "Kode paket, mis. firsty:TKA9JJ5W7UWR4N" },
+        email: { type: "string", description: "Email pembeli untuk struk & tautan pesanan" },
+        whatsapp: { type: "string", description: "Nomor WhatsApp, mis. 08123456789" },
+        idempotency_key: {
+          type: "string",
+          description: "UUID unik per pembelian; kirim ulang nilai yang sama untuk retry",
+        },
+      },
+      required: ["package_code", "email", "whatsapp"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "order_status",
     description:
       "Status pesanan berdasarkan kode pesanan publik (bukan data pribadi): status, jumlah, dan apakah eSIM sudah siap dipasang.",
@@ -271,6 +292,76 @@ const SCOPE_BY_TOOL: Record<string, string> = {
 
 type Auth = { subject: string; clientId: string; scopes: string[] } | null;
 
+type CheckoutOrderInput = {
+  packageCode: string;
+  email: string;
+  whatsapp: string;
+  idempotencyKey?: string;
+};
+
+/** Guest order (no account) + QRIS invoice link, the same path the web checkout takes. */
+async function createCheckoutOrder(args: Record<string, unknown>): Promise<ToolResult> {
+  const { createGuestOrderDraftInput, createGuestOrderDraftHandler } =
+    await import("@/lib/guest-orders.server");
+  const { createMayarInvoice } = await import("@/lib/mayar-gateway");
+  const { randomUUID, randomBytes } = await import("node:crypto");
+  const input = {
+    packageCode: String(args["package_code"] ?? "").trim(),
+    email: String(args["email"] ?? "").trim(),
+    whatsapp: String(args["whatsapp"] ?? "").trim(),
+    paymentMethod: "qris" as const,
+    idempotencyKey:
+      typeof args["idempotency_key"] === "string" && args["idempotency_key"].length === 36
+        ? args["idempotency_key"]
+        : randomUUID(),
+    accessToken: randomBytes(24).toString("base64url"),
+  };
+  const parsed = createGuestOrderDraftInput(input);
+  const order = await createGuestOrderDraftHandler({ data: parsed });
+  let paymentUrl: string | null = null;
+  let invoiceError: string | null = null;
+  try {
+    const invoice = await createMayarInvoice({
+      data: {
+        orderId: order.id,
+        amountIdr: order.amount,
+        customerName: parsed.email.split("@")[0] || "Customer",
+        customerEmail: parsed.email,
+        customerMobile: parsed.whatsapp,
+        description: `Djiwa Travel ${order.publicOrderCode}`,
+        redirectUrl: `https://djiwatravel.com/receipt/${order.id}`,
+        accessToken: parsed.accessToken,
+      },
+    });
+    paymentUrl = invoice.paymentUrl;
+  } catch (error) {
+    invoiceError = error instanceof Error ? error.message.slice(0, 200) : "invoice_failed";
+  }
+  return {
+    content: [
+      {
+        type: "text",
+        text: JSON.stringify(
+          {
+            order_id: order.id,
+            order_code: order.publicOrderCode,
+            amount_idr: order.amount,
+            status: order.status,
+            payment_url: paymentUrl,
+            order_url: `https://djiwatravel.com/receipt/${order.id}`,
+            ...(invoiceError ? { invoice_error: invoiceError } : {}),
+            note: paymentUrl
+              ? "Buka payment_url untuk membayar QRIS. eSIM dikirim setelah pembayaran terkonfirmasi."
+              : "Pesanan sudah dibuat; tautan bayar belum tersedia — buka order_url untuk melanjutkan pembayaran.",
+          },
+          null,
+          1,
+        ),
+      },
+    ],
+  };
+}
+
 async function myOrders(auth: NonNullable<Auth>, limit: number): Promise<ToolResult> {
   const { db } = await import("@/db/client.server");
   const { sql } = await import("drizzle-orm");
@@ -393,6 +484,7 @@ async function callTool(
     if (name === "my_esims") return myEsims(auth);
     if (name === "my_quota") return myQuota(auth);
   }
+  if (name === "create_checkout_order") return createCheckoutOrder(args);
   switch (name) {
     case "search_packages":
       return search(args);
