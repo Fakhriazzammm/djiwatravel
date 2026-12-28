@@ -6,6 +6,8 @@ import {
   checkResellerSlug,
   createResellerOrder,
   getMyReseller,
+  getResellerSales,
+  requestResellerWithdrawal,
   registerReseller,
   saveResellerSettings,
   searchResellerPackages,
@@ -342,6 +344,8 @@ function Dashboard({ data }: { data: DashData }) {
           </p>
         </section>
 
+        <SalesCard />
+
         <section className={`${card} space-y-2`}>
           <h2 className="text-[15px] font-semibold">Pesan eSIM untuk pelanggan</h2>
           <div className="flex gap-2">
@@ -540,5 +544,113 @@ function PackageCard({
         {rupiah(price - p.wholesaleIdr)}
       </p>
     </li>
+  );
+}
+
+function SalesCard() {
+  const [sales, setSales] = useState<Awaited<ReturnType<typeof getResellerSales>> | null>(null);
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({
+    amountIdr: 50000,
+    bankName: "",
+    accountNumber: "",
+    accountHolder: "",
+  });
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = () =>
+    getResellerSales()
+      .then(setSales)
+      .catch(() => undefined);
+  useState(() => void load());
+  const submit = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await requestResellerWithdrawal({ data: f } as never);
+      setOpen(false);
+      setMsg("Permintaan penarikan dikirim, menunggu Admin.");
+      await load();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Gagal mengajukan penarikan.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!sales) return null;
+  return (
+    <section className={`${card} space-y-2`}>
+      <h2 className="text-[15px] font-semibold">Saldo penjualan toko</h2>
+      <p className="text-[22px] font-bold">{rupiah(sales.available)}</p>
+      <p className="text-[12px] text-muted-foreground">
+        Dari penjualan toko online yang sudah dibayar pelanggan. Bisa ditarik, minimal{" "}
+        {rupiah(sales.minWithdrawIdr)}. Deposit (saldo Djiwa Pay) tidak bisa ditarik.
+      </p>
+      {msg && (
+        <p role="status" className="text-[13px]">
+          {msg}
+        </p>
+      )}
+      {open ? (
+        <div className="space-y-2">
+          <input
+            type="number"
+            className={field}
+            value={f.amountIdr}
+            onChange={(e) => setF({ ...f, amountIdr: Number(e.target.value) })}
+            aria-label="Jumlah"
+          />
+          <input
+            className={field}
+            placeholder="Nama bank"
+            value={f.bankName}
+            onChange={(e) => setF({ ...f, bankName: e.target.value })}
+          />
+          <input
+            className={field}
+            inputMode="numeric"
+            placeholder="Nomor rekening"
+            value={f.accountNumber}
+            onChange={(e) => setF({ ...f, accountNumber: e.target.value })}
+          />
+          <input
+            className={field}
+            placeholder="Nama pemilik rekening"
+            value={f.accountHolder}
+            onChange={(e) => setF({ ...f, accountHolder: e.target.value })}
+          />
+          <button type="button" disabled={busy} onClick={submit} className={`${btnPrimary} w-full`}>
+            Ajukan penarikan
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          disabled={sales.available < sales.minWithdrawIdr}
+          onClick={() => setOpen(true)}
+          className={`${btnSoft} w-full disabled:opacity-50`}
+        >
+          Tarik saldo
+        </button>
+      )}
+      {sales.withdrawals.length > 0 && (
+        <ul className="divide-y divide-border/60 text-[12px]">
+          {sales.withdrawals.map((w) => (
+            <li key={w.id} className="flex justify-between py-1.5">
+              <span>
+                {rupiah(w.amountIdr)} · {w.bankName}
+              </span>
+              <span>
+                {w.status === "pending"
+                  ? "Menunggu"
+                  : w.status === "paid"
+                    ? "Dibayar"
+                    : `Ditolak${w.note ? `: ${w.note}` : ""}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

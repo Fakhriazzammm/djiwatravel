@@ -18,7 +18,7 @@ import {
 } from "./guest-order-access.server";
 import { normalizeWhatsapp, WHATSAPP_PATTERN } from "./phone";
 import { getResellerCatalog } from "./reseller-catalog-cache";
-import { loadLiveResellerPackage } from "./esim-access-catalog";
+import { loadLiveResellerPackage, type ResellerCatalogPackage } from "./esim-access-catalog";
 import { resolveOrderFulfillment } from "./sellability.server";
 import { sanitizeDeviceSignature } from "./device-signature.server";
 import { redeemVoucherInTx } from "./voucher.server";
@@ -76,11 +76,23 @@ const createGuestOrderSchema = z.object({
 
 export const createGuestOrderDraftInput = (data: z.input<typeof createGuestOrderSchema>) =>
   createGuestOrderSchema.parse(data);
-export const createGuestOrderDraftHandler = async ({
-  data,
-}: {
-  data: ReturnType<typeof createGuestOrderDraftInput>;
-}) => {
+export type GuestOrderOptions = {
+  /** Reseller store sale: receives the exact package and returns the price the customer pays. */
+  resolveSellIdr?: (pkg: ResellerCatalogPackage) => number;
+  onCreatedTx?: (
+    tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+    orderId: string,
+  ) => Promise<void>;
+};
+
+export const createGuestOrderDraftHandler = async (
+  {
+    data,
+  }: {
+    data: ReturnType<typeof createGuestOrderDraftInput>;
+  },
+  options: GuestOrderOptions = {},
+) => {
   const walletCustomer =
     data.paymentMethod === "djiwa_pay" ? await requireCompleteWalletCustomer() : null;
   // Members derive ownership from the verified session; true guests own the order through its
@@ -148,7 +160,20 @@ export const createGuestOrderDraftHandler = async ({
   const fulfillmentMode = await resolveOrderFulfillment(pkg, data.preorderRequested);
   if (fulfillmentMode === "preorder" && data.paymentMethod !== "qris")
     throw new Error("Pre-order wajib dibayar penuh lewat QRIS.");
-  const price = pkg.sellingPrice;
+  const sellIdr = options.resolveSellIdr?.(pkg);
+  if (
+    sellIdr !== undefined &&
+    (data.voucherCode || fulfillmentMode === "preorder" || data.paymentMethod !== "qris")
+  )
+    throw new Error("Toko reseller hanya mendukung pembayaran QRIS tanpa voucher atau pre-order.");
+  const price =
+    sellIdr === undefined
+      ? pkg.sellingPrice
+      : {
+          ...pkg.sellingPrice,
+          sellingPriceIdr: sellIdr,
+          markupIdr: sellIdr - pkg.sellingPrice.providerCostIdr,
+        };
   const id = randomUUID();
   const publicOrderCode = randomBytes(12).toString("hex").toUpperCase();
   const now = new Date();
@@ -230,6 +255,7 @@ export const createGuestOrderDraftHandler = async ({
       paymentMethod: data.paymentMethod,
       expiresAt: expiresAt.toISOString(),
     });
+    await options.onCreatedTx?.(tx, id);
   });
 
   return {
@@ -249,7 +275,7 @@ export const createGuestOrderDraftHandler = async ({
 
 export const createGuestOrderDraft = createServerFn({ method: "POST" })
   .validator(createGuestOrderSchema)
-  .handler(createGuestOrderDraftHandler);
+  .handler((ctx) => createGuestOrderDraftHandler(ctx));
 
 const getGuestOrdersSchema = z
   .array(

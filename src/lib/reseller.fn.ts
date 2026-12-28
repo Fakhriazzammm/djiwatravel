@@ -60,3 +60,29 @@ export const saveAdminResellerPricing = createServerFn({ method: "POST" })
   .handler(async ({ data }) =>
     (await import("./reseller.server")).saveResellerPricingHandler({ data }),
   );
+
+export const createStoreOrder = createServerFn({ method: "POST" })
+  .validator(passthrough)
+  .handler(async ({ data }) =>
+    (await import("./reseller.server")).createStoreOrderHandler({ data }),
+  );
+
+export const requestResellerWithdrawal = createServerFn({ method: "POST" })
+  .validator(passthrough)
+  .handler(async ({ data }) =>
+    (await import("./reseller.server")).requestWithdrawalHandler({ data }),
+  );
+
+export const processResellerWithdrawal = createServerFn({ method: "POST" })
+  .validator(passthrough)
+  .handler(async ({ data }) =>
+    (await import("./reseller.server")).processWithdrawalHandler({ data }),
+  );
+
+export const getResellerSales = createServerFn({ method: "GET" }).handler(async () =>
+  (await import("./reseller.server")).getSalesHandler(),
+);
+
+export const getAdminResellerWithdrawals = createServerFn({ method: "GET" }).handler(async () =>
+  (await import("./reseller.server")).getAdminWithdrawalsHandler(),
+);

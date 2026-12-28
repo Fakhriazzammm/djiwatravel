@@ -657,3 +657,244 @@ export async function saveResellerPricingHandler({ data }: { data: unknown }) {
     client.release();
   }
 }
+
+// ------------------------------------------------------- store checkout (customer pays us)
+
+const PAID_STATUSES = "('PAYMENT_CONFIRMED','PROVISIONING','READY','INSTALLED')";
+
+/** Sales balance = earned on paid store orders minus pending/paid withdrawals. Derived, never stored. */
+export async function salesBalance(
+  resellerId: string,
+  q: { query: typeof pool.query } = pool,
+): Promise<{ earned: number; withdrawn: number; available: number }> {
+  const r = await q.query(
+    `select
+       (select coalesce(sum(ro.sell_price_idr - ro.wholesale_idr),0)::bigint from reseller_orders ro
+          join customer_orders o on o.id = ro.order_id
+         where ro.reseller_id = $1 and ro.channel = 'store' and o.status in ${PAID_STATUSES}) earned,
+       (select coalesce(sum(amount_idr),0)::bigint from reseller_withdrawals
+         where reseller_id = $1 and status in ('pending','paid')) withdrawn`,
+    [resellerId],
+  );
+  const earned = Number(r.rows[0].earned);
+  const withdrawn = Number(r.rows[0].withdrawn);
+  return { earned, withdrawn, available: earned - withdrawn };
+}
+
+const storeOrderInput = z
+  .object({
+    slug: z.string().trim().toLowerCase().max(40),
+    packageCode: z.string().trim().min(1).max(160),
+    email: z.string().trim().email().max(254),
+    whatsapp: z.string().trim().min(9).max(32),
+    idempotencyKey: z.string().uuid(),
+  })
+  .strict();
+
+export async function createStoreOrderHandler({ data }: { data: unknown }) {
+  const input = storeOrderInput.parse(data);
+  const r = await pool.query("select * from resellers where slug = $1 and status = 'approved'", [
+    input.slug,
+  ]);
+  if (!r.rows[0]) throw new Error("Toko tidak aktif.");
+  const reseller = mapReseller(r.rows[0]);
+  const { config } = await readResellerPricing();
+  const tier = resellerTier(await orders30d(reseller.id), config);
+  const ov = await pool.query(
+    "select sell_price_idr from reseller_prices where reseller_id=$1 and package_code=$2",
+    [reseller.id, input.packageCode],
+  );
+  const override = ov.rows[0] ? Number(ov.rows[0]["sell_price_idr"]) : null;
+  const { createHash, randomBytes } = await import("node:crypto");
+  const { createGuestOrderDraftInput, createGuestOrderDraftHandler } =
+    await import("./guest-orders.server");
+  const accessToken =
+    createHash("sha256").update(`djiwa-store-order:${input.idempotencyKey}`).digest("hex") +
+    randomBytes(0).toString("hex");
+  const parsed = createGuestOrderDraftInput({
+    packageCode: input.packageCode,
+    email: input.email,
+    whatsapp: input.whatsapp,
+    paymentMethod: "qris",
+    idempotencyKey: input.idempotencyKey,
+    accessToken,
+  });
+  let cap: { cost: number; retail: number; wholesale: number; sell: number } | null = null;
+  const order = await createGuestOrderDraftHandler(
+    { data: parsed },
+    {
+      resolveSellIdr: (pkg) => {
+        const quote = quoteWholesale(
+          {
+            providerCostIdr: pkg.sellingPrice.providerCostIdr,
+            retailIdr: pkg.sellingPrice.sellingPriceIdr,
+            tier,
+          },
+          config,
+        );
+        if (!quote) throw new Error("Paket ini tidak tersedia.");
+        const sell =
+          override !== null
+            ? clampSellPrice(quote, override)
+            : defaultSellPrice(quote, reseller.markupPercent, config);
+        cap = {
+          cost: pkg.sellingPrice.providerCostIdr,
+          retail: pkg.sellingPrice.sellingPriceIdr,
+          wholesale: quote.wholesaleIdr,
+          sell,
+        };
+        return sell;
+      },
+      onCreatedTx: async (tx, orderId) => {
+        if (!cap) throw new Error("Harga toko tidak terhitung.");
+        await tx.execute(sql`
+          insert into reseller_orders
+            (order_id, reseller_id, package_code, provider_cost_idr, retail_idr, wholesale_idr, sell_price_idr,
+             tier, customer_name, customer_whatsapp, channel)
+          values (${orderId}::uuid, ${reseller.id}::uuid, ${input.packageCode}, ${cap.cost}, ${cap.retail},
+             ${cap.wholesale}, ${cap.sell}, ${tier}, ${input.email}, ${parsed.whatsapp}, 'store')
+          on conflict (order_id) do nothing`);
+      },
+    },
+  );
+  const { createMayarInvoice } = await import("./mayar-gateway");
+  const invoice = await createMayarInvoice({
+    data: {
+      orderId: order.id,
+      amountIdr: order.amount,
+      customerName: input.email.split("@")[0] || "Pelanggan",
+      customerEmail: input.email,
+      customerMobile: parsed.whatsapp,
+      description: `${reseller.name} ${order.publicOrderCode}`,
+      redirectUrl: `https://djiwatravel.com/receipt/${order.id}`,
+      accessToken,
+    },
+  } as never);
+  return { orderId: order.id, paymentUrl: (invoice as { paymentUrl: string }).paymentUrl };
+}
+
+// ------------------------------------------------------------------ withdrawals
+
+const withdrawInput = z
+  .object({
+    amountIdr: z.number().int().min(50_000).max(50_000_000),
+    bankName: z.string().trim().min(2).max(40),
+    accountNumber: z
+      .string()
+      .trim()
+      .regex(/^[0-9]{5,24}$/, "Nomor rekening hanya angka"),
+    accountHolder: z.string().trim().min(2).max(80),
+  })
+  .strict();
+
+export async function getSalesHandler() {
+  const { reseller } = await requireApprovedReseller();
+  const bal = await salesBalance(reseller.id);
+  const w = await pool.query(
+    "select id, amount_idr, bank_name, status, admin_note, created_at from reseller_withdrawals where reseller_id=$1 order by created_at desc limit 10",
+    [reseller.id],
+  );
+  return {
+    ...bal,
+    minWithdrawIdr: 50_000,
+    withdrawals: w.rows.map((x) => ({
+      id: String(x["id"]),
+      amountIdr: Number(x["amount_idr"]),
+      bankName: String(x["bank_name"]),
+      status: String(x["status"]),
+      note: (x["admin_note"] as string | null) ?? null,
+      createdAt: new Date(x["created_at"] as string).toISOString(),
+    })),
+  };
+}
+
+export async function requestWithdrawalHandler({ data }: { data: unknown }) {
+  const input = withdrawInput.parse(data);
+  const { reseller } = await requireApprovedReseller();
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    // Serialise per reseller so two requests cannot both spend the same balance.
+    await client.query("select 1 from resellers where id = $1 for update", [reseller.id]);
+    const bal = await salesBalance(reseller.id, client);
+    if (input.amountIdr > bal.available)
+      throw new Error("Melebihi saldo penjualan yang bisa ditarik.");
+    await client.query(
+      "insert into reseller_withdrawals (reseller_id, amount_idr, bank_name, account_number, account_holder) values ($1,$2,$3,$4,$5)",
+      [reseller.id, input.amountIdr, input.bankName, input.accountNumber, input.accountHolder],
+    );
+    await client.query("commit");
+    return { ok: true as const };
+  } catch (e) {
+    await client.query("rollback").catch(() => undefined);
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+export async function getAdminWithdrawalsHandler() {
+  await requireAdmin();
+  const r = await pool.query(
+    `select w.*, r.name from reseller_withdrawals w join resellers r on r.id = w.reseller_id
+      order by (w.status='pending') desc, w.created_at desc limit 100`,
+  );
+  return r.rows.map((x) => ({
+    id: String(x["id"]),
+    reseller: String(x["name"]),
+    amountIdr: Number(x["amount_idr"]),
+    bankName: String(x["bank_name"]),
+    accountNumber: String(x["account_number"]),
+    accountHolder: String(x["account_holder"]),
+    status: String(x["status"]),
+    createdAt: new Date(x["created_at"] as string).toISOString(),
+  }));
+}
+
+export async function processWithdrawalHandler({ data }: { data: unknown }) {
+  const input = z
+    .object({
+      id: z.string().uuid(),
+      decision: z.enum(["paid", "rejected"]),
+      note: z.string().trim().max(300).default(""),
+    })
+    .strict()
+    .parse(data);
+  if (input.decision === "rejected" && input.note.length < 3)
+    throw new Error("Alasan penolakan wajib diisi.");
+  await requireAdmin();
+  const actor = (await getAdminEmailHandler()) ?? "admin";
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const cur = await client.query(
+      "select status, amount_idr from reseller_withdrawals where id=$1 for update",
+      [input.id],
+    );
+    if (!cur.rows[0] || cur.rows[0]["status"] !== "pending")
+      throw new Error("Penarikan sudah diproses.");
+    await client.query(
+      "update reseller_withdrawals set status=$2, admin_note=$3, processed_at=now() where id=$1",
+      [input.id, input.decision, input.note || null],
+    );
+    await recordAdminAction(
+      {
+        actor,
+        action: `reseller.withdrawal.${input.decision}`,
+        entityType: "reseller_withdrawal",
+        entityId: input.id,
+        reason: input.note || null,
+        before: cur.rows[0],
+        after: input,
+      },
+      client,
+    );
+    await client.query("commit");
+    return { ok: true as const };
+  } catch (e) {
+    await client.query("rollback").catch(() => undefined);
+    throw e;
+  } finally {
+    client.release();
+  }
+}

@@ -3,6 +3,8 @@ import { useState } from "react";
 import { requireAdmin } from "@/lib/admin-guard";
 import {
   getAdminResellers,
+  getAdminResellerWithdrawals,
+  processResellerWithdrawal,
   mutateAdminReseller,
   saveAdminResellerPricing,
 } from "@/lib/reseller.fn";
@@ -12,7 +14,10 @@ import { rupiah } from "@/lib/pricing";
 export const Route = createFileRoute("/admin/resellers")({
   beforeLoad: () => requireAdmin(),
   head: () => ({ meta: [{ name: "robots", content: "noindex" }] }),
-  loader: () => getAdminResellers(),
+  loader: async () => ({
+    ...(await getAdminResellers()),
+    withdrawals: await getAdminResellerWithdrawals(),
+  }),
   component: AdminResellers,
 });
 
@@ -151,6 +156,63 @@ function AdminResellers() {
                     }
                   >
                     Konfirmasi
+                  </button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      </AdminSurface>
+
+      <AdminSurface className="mt-4 p-4">
+        <SectionHeading title="Penarikan saldo penjualan" />
+        {data.withdrawals.length === 0 && (
+          <p className="mt-2 text-sm text-muted-foreground">Belum ada permintaan.</p>
+        )}
+        <ul className="mt-2 divide-y divide-border/60 text-[13px]">
+          {data.withdrawals.map((w) => (
+            <li key={w.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <div>
+                <p className="font-semibold">
+                  {w.reseller} · {rupiah(w.amountIdr)}
+                </p>
+                <p className="text-[12px] text-muted-foreground">
+                  {w.bankName} {w.accountNumber} a.n. {w.accountHolder} · {w.status}
+                </p>
+              </div>
+              {w.status === "pending" && (
+                <div className="flex gap-2">
+                  <button
+                    className={btn}
+                    disabled={busy}
+                    onClick={() =>
+                      run(
+                        () =>
+                          processResellerWithdrawal({
+                            data: { id: w.id, decision: "paid" },
+                          } as never),
+                        "Ditandai sudah ditransfer.",
+                      )
+                    }
+                  >
+                    Sudah transfer
+                  </button>
+                  <button
+                    className={btn}
+                    disabled={busy}
+                    onClick={() => {
+                      const note = window.prompt("Alasan penolakan");
+                      if (note)
+                        void run(
+                          () =>
+                            processResellerWithdrawal({
+                              data: { id: w.id, decision: "rejected", note },
+                            } as never),
+                          "Penarikan ditolak.",
+                        );
+                    }}
+                  >
+                    Tolak
                   </button>
                 </div>
               )}

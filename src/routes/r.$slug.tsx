@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useState } from "react";
-import { getPublicStore } from "@/lib/reseller.fn";
+import { createStoreOrder, getPublicStore } from "@/lib/reseller.fn";
 import { rupiah } from "@/lib/pricing";
 
 const COUNTRIES = [
@@ -58,6 +58,24 @@ function StorePage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const [shown, setShown] = useState(12);
+  const [buying, setBuying] = useState<string | null>(null);
+  const [form, setForm] = useState({ email: "", whatsapp: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [key] = useState(() => crypto.randomUUID());
+  const checkout = async (packageCode: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await createStoreOrder({
+        data: { slug: store.slug, packageCode, ...form, idempotencyKey: key },
+      } as never);
+      window.location.href = r.paymentUrl;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Pesanan gagal. Coba lagi.");
+      setBusy(false);
+    }
+  };
   const country = search.country || "JP";
   const wa = store.whatsapp.replace(/^0/, "62").replace(/[^0-9]/g, "");
   return (
@@ -92,7 +110,7 @@ function StorePage() {
         {packages.slice(0, shown).map((p) => (
           <li
             key={p.packageCode}
-            className="flex items-center justify-between gap-3 rounded-2xl border border-border/60 bg-card p-3"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/60 bg-card p-3"
           >
             <div className="min-w-0">
               <p className="text-[14px] font-semibold leading-snug">{p.name}</p>
@@ -101,15 +119,46 @@ function StorePage() {
               </p>
               <p className="mt-1 text-[16px] font-bold">{rupiah(p.priceIdr)}</p>
             </div>
-            <a
-              href={`https://wa.me/${wa}?text=${encodeURIComponent(`Halo ${store.name}, saya mau pesan eSIM: ${p.name} (${rupiah(p.priceIdr)})`)}`}
-              target="_blank"
-              rel="noopener noreferrer"
+            <button
+              type="button"
+              onClick={() => setBuying(buying === p.packageCode ? null : p.packageCode)}
               className="inline-flex min-h-11 shrink-0 items-center rounded-xl px-4 text-[14px] font-semibold text-white"
               style={{ backgroundColor: store.brandColor }}
             >
-              Pesan
-            </a>
+              Beli
+            </button>
+            {buying === p.packageCode && (
+              <div className="mt-3 w-full space-y-2 basis-full">
+                <input
+                  className="min-h-11 w-full rounded-xl border border-border px-3 text-[14px]"
+                  type="email"
+                  placeholder="Email (eSIM dikirim ke sini)"
+                  value={form.email}
+                  onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                />
+                <input
+                  className="min-h-11 w-full rounded-xl border border-border px-3 text-[14px]"
+                  inputMode="tel"
+                  placeholder="Nomor WhatsApp"
+                  value={form.whatsapp}
+                  onChange={(e) => setForm((f) => ({ ...f, whatsapp: e.target.value }))}
+                />
+                {error && (
+                  <p role="alert" className="text-[13px] text-red-700">
+                    {error}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  disabled={busy || !form.email || !form.whatsapp}
+                  onClick={() => checkout(p.packageCode)}
+                  className="min-h-12 w-full rounded-xl text-[15px] font-semibold text-white disabled:opacity-50"
+                  style={{ backgroundColor: store.brandColor }}
+                >
+                  {busy ? "Memproses…" : `Bayar ${rupiah(p.priceIdr)} dengan QRIS`}
+                </button>
+              </div>
+            )}
           </li>
         ))}
         {packages.length > shown && (
@@ -125,7 +174,13 @@ function StorePage() {
         )}
       </ul>
       <footer className="border-t border-border/60 px-4 py-3 text-[12px] text-muted-foreground">
-        <p>Pesan lewat WhatsApp penjual. Pembayaran langsung ke {store.name}.</p>
+        <p>
+          Bayar aman dengan QRIS. Butuh bantuan?{" "}
+          <a className="underline" href={`https://wa.me/${wa}`}>
+            WhatsApp {store.name}
+          </a>
+          .
+        </p>
         <p>eSIM diterbitkan oleh Djiwa Travel.</p>
       </footer>
     </main>
