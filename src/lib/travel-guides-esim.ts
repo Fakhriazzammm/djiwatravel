@@ -98,6 +98,83 @@ export const esimExplainerGuides: readonly TravelGuide[] = [
     relatedLinks: [
       { guide: "cara-cek-hp-kompatibel-esim", label: "Cek HP kompatibel eSIM" },
       { guide: "cara-memasang-esim-sebelum-berangkat", label: "Cara memasang eSIM" },
+      {
+        guide: "arti-esim-kepanjangan-dan-bedanya-dengan-sim-biasa",
+        label: "Arti eSIM dan bedanya dengan SIM biasa",
+      },
+    ],
+  },
+  {
+    slug: "arti-esim-kepanjangan-dan-bedanya-dengan-sim-biasa",
+    title: "Arti eSIM: Kepanjangan, Maksud, dan Bedanya dengan SIM Biasa",
+    description:
+      "Arti eSIM dalam bahasa sederhana: kepanjangan embedded SIM, apa maksudnya, apa bedanya dengan kartu SIM fisik, dan apakah eSIM mengganti nomor teleponmu.",
+    eyebrow: "PANDUAN eSIM",
+    heading: "eSIM artinya apa, dan apa bedanya dengan kartu SIM yang biasa kita pakai",
+    publishedAt: PUBLISHED,
+    updatedAt: PUBLISHED,
+    readTime: "3 menit baca",
+    image: "/assets/guides/cek-kompatibilitas-esim.jpg",
+    imageAlt: "Ponsel yang menampilkan pengaturan eSIM",
+    keywords: [
+      "arti eSIM",
+      "eSIM artinya",
+      "kepanjangan eSIM",
+      "eSIM adalah",
+      "beda eSIM dan SIM biasa",
+    ],
+    summary:
+      "eSIM adalah kependekan dari embedded SIM, yaitu SIM yang sudah tertanam di dalam ponsel. Artinya kamu tidak memasang kartu plastik; profil operator dipasang secara digital lewat QR code atau tautan. Fungsinya sama dengan kartu SIM biasa, yaitu menghubungkan ponsel ke jaringan seluler, hanya bentuknya digital.",
+    paragraphs: [
+      "Kata eSIM berasal dari embedded SIM. SIM sendiri singkatan dari Subscriber Identity Module, yaitu modul yang memberi tahu jaringan seluler siapa pelanggannya. Huruf e menandakan modul itu sudah menyatu di dalam ponsel, bukan kartu kecil yang kamu masukkan ke slot.",
+      "Karena sudah tertanam, yang berpindah bukan lagi kartu, melainkan profilnya. Operator mengirim profil digital, lalu kamu memasangnya dengan memindai QR code, membuka tautan, atau memasukkan kode manual. Setelah terpasang, ponsel menganggapnya seperti kartu SIM biasa.",
+      "Perbedaan paling terasa ada pada cara memakainya. Kartu SIM fisik harus dibeli, diambil, dan dimasukkan ke slot, sedangkan eSIM bisa dibeli dan dipasang dari rumah tanpa membongkar ponsel. Di luar negeri ini praktis: kamu bisa menyiapkan paket data negara tujuan sebelum berangkat dan tetap memakai SIM utama untuk nomor sehari-hari.",
+      "Ada batasnya. Ponsel harus mendukung eSIM dan tidak terkunci operator, dan banyak paket eSIM wisata hanya berisi data tanpa nomor telepon baru. Jadi eSIM tidak otomatis mengganti nomormu; ia menambah satu jalur koneksi. Untuk penjelasan lengkap cara kerja, kelebihan, dan kapan cocok dipakai, baca panduan Apa Itu eSIM.",
+    ],
+    steps: [
+      {
+        title: "Cek apakah ponselmu mendukung eSIM",
+        body: "Buka menu Seluler atau Koneksi dan cari opsi tambah eSIM. Pastikan ponsel tidak terkunci operator.",
+      },
+      {
+        title: "Pilih paket sesuai negara tujuan",
+        body: "Samakan negara, masa aktif, dan kuota dengan rencana perjalananmu sebelum membeli.",
+      },
+      {
+        title: "Pasang profil lewat QR code",
+        body: "Pindai QR code saat tersambung Wi-Fi, lalu aktifkan eSIM sebagai jalur data saat tiba.",
+      },
+    ],
+    faqs: [
+      {
+        question: "eSIM artinya apa?",
+        answer:
+          "eSIM adalah kependekan dari embedded SIM, yaitu SIM digital yang sudah tertanam di ponsel sehingga tidak perlu kartu plastik.",
+      },
+      {
+        question: "Apa bedanya eSIM dengan SIM biasa?",
+        answer:
+          "Fungsinya sama, yaitu menghubungkan ponsel ke jaringan seluler. Bedanya, SIM biasa berupa kartu fisik yang dimasukkan ke slot, sedangkan eSIM dipasang secara digital lewat QR code atau tautan.",
+      },
+      {
+        question: "Apakah eSIM mengganti nomor telepon saya?",
+        answer:
+          "Tidak. Untuk traveler, eSIM paket data biasanya dipakai berdampingan dengan SIM utama, sehingga nomor utama tetap bisa dipakai.",
+      },
+      {
+        question: "Apakah semua ponsel bisa memakai eSIM?",
+        answer:
+          "Tidak. Ponsel harus mendukung eSIM dan tidak terkunci operator. Periksa menu Seluler atau Koneksi di pengaturan.",
+      },
+    ],
+    sources: [APPLE_SETUP, SAMSUNG_ESIM],
+    relatedDestinations: [
+      { code: "jp", label: "Lihat paket eSIM Jepang" },
+      { code: "sg", label: "Lihat paket eSIM Singapura" },
+    ],
+    relatedLinks: [
+      { guide: "apa-itu-esim-panduan-lengkap-traveler", label: "Apa itu eSIM: panduan lengkap" },
+      { guide: "cara-cek-hp-kompatibel-esim", label: "Cek HP kompatibel eSIM" },
     ],
   },
   {
