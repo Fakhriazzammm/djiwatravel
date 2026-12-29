@@ -2,7 +2,9 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { requireAdmin } from "@/lib/admin-guard";
 import {
+  getAdminDomainOrders,
   getAdminResellers,
+  processDomainOrder,
   getAdminResellerWithdrawals,
   processResellerWithdrawal,
   mutateAdminReseller,
@@ -23,6 +25,7 @@ export const Route = createFileRoute("/admin/resellers")({
   loader: async () => ({
     ...(await getAdminResellers()),
     withdrawals: await getAdminResellerWithdrawals(),
+    domainOrders: await getAdminDomainOrders(),
   }),
   component: AdminResellers,
 });
@@ -194,6 +197,67 @@ function AdminResellers() {
                     }
                   >
                     Konfirmasi
+                  </button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      </AdminSurface>
+
+      <AdminSurface className="mt-4 p-4">
+        <SectionHeading
+          title="Pembelian domain"
+          detail={
+            data.domainOrders.configured
+              ? "Beli di Helipod setelah reseller membayar. DNS diarahkan ke server otomatis."
+              : "HELIPOD_API_KEY belum dipasang di server: pembelian belum aktif."
+          }
+        />
+        {data.domainOrders.orders.length === 0 && (
+          <p className="mt-2 text-sm text-muted-foreground">Belum ada permintaan.</p>
+        )}
+        <ul className="mt-2 divide-y divide-border/60 text-[13px]">
+          {data.domainOrders.orders.map((o) => (
+            <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <div>
+                <p className="font-semibold">
+                  {o.domain}{" "}
+                  <span className="font-normal text-muted-foreground">· {o.reseller}</span>
+                </p>
+                <p className="text-[12px] text-muted-foreground">
+                  Jual {rupiah(o.priceIdr)} · biaya {rupiah(o.costIdr)} · untung{" "}
+                  {rupiah(o.priceIdr - o.costIdr)} · {o.status}
+                  {o.note ? ` · ${o.note}` : ""}
+                </p>
+                {o.error && <p className="text-[12px] text-red-700">Gagal: {o.error}</p>}
+              </div>
+              {o.status === "requested" && (
+                <div className="flex gap-2">
+                  <button
+                    className={btn}
+                    disabled={busy || !data.domainOrders.configured}
+                    onClick={() =>
+                      run(
+                        () =>
+                          processDomainOrder({ data: { id: o.id, action: "purchase" } } as never),
+                        "Domain dibeli.",
+                      )
+                    }
+                  >
+                    Sudah dibayar, beli
+                  </button>
+                  <button
+                    className={btn}
+                    disabled={busy}
+                    onClick={() =>
+                      run(
+                        () => processDomainOrder({ data: { id: o.id, action: "cancel" } } as never),
+                        "Dibatalkan.",
+                      )
+                    }
+                  >
+                    Batalkan
                   </button>
                 </div>
               )}

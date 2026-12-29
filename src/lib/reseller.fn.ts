@@ -116,3 +116,27 @@ export const getResellerReport = createServerFn({ method: "POST" })
 export const getResellerLedger = createServerFn({ method: "GET" }).handler(async () =>
   (await import("./reseller.server")).getLedgerHandler(),
 );
+
+export const quoteResellerDomain = createServerFn({ method: "POST" })
+  .validator(passthrough)
+  .handler(async ({ data }) => (await import("./reseller.server")).quoteDomainHandler({ data }));
+
+export const requestDomainPurchase = createServerFn({ method: "POST" })
+  .validator(passthrough)
+  .handler(async ({ data }) =>
+    (await import("./reseller.server")).requestDomainPurchaseHandler({ data }),
+  );
+
+export const getMyDomainOrders = createServerFn({ method: "GET" }).handler(async () =>
+  (await import("./reseller.server")).getMyDomainOrdersHandler(),
+);
+
+export const getAdminDomainOrders = createServerFn({ method: "GET" }).handler(async () =>
+  (await import("./reseller.server")).getAdminDomainOrdersHandler(),
+);
+
+export const processDomainOrder = createServerFn({ method: "POST" })
+  .validator(passthrough)
+  .handler(async ({ data }) =>
+    (await import("./reseller.server")).processDomainOrderHandler({ data }),
+  );

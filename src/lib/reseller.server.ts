@@ -4,6 +4,14 @@ import { pool } from "../db/client.server";
 import { requireAdmin } from "./admin-guard";
 import { getAdminEmailHandler } from "./admin-guard.server";
 import { recordAdminAction } from "./admin-audit.server";
+import {
+  HelipodNotConfigured,
+  helipodConfigured,
+  pointDomainAt,
+  quoteDomain,
+  registerDomain,
+} from "./helipod-domain.server";
+import { TRAVEL_VPS_IP } from "./reseller-host.server";
 import { getAuthenticatedUser } from "./customer-session.fn";
 import { createAuthenticatedOrderDraftHandler } from "./customer-orders.server";
 import { getResellerCatalog } from "./reseller-catalog-cache";
@@ -1132,4 +1140,150 @@ export async function getLedgerHandler() {
     });
   entries.sort((a, b) => b.at.localeCompare(a.at));
   return { entries: entries.slice(0, 120) };
+}
+
+// ------------------------------------------------------------------ buy a domain via Helipod
+
+const domainName = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9][a-z0-9-]{0,60}(\.[a-z0-9-]{2,24}){1,2}$/, "Nama domain tidak valid.");
+
+export async function quoteDomainHandler({ data }: { data: unknown }) {
+  const { domain } = z.object({ domain: domainName }).strict().parse(data);
+  await requireApprovedReseller();
+  if (!helipodConfigured()) return { configured: false as const };
+  const q = await quoteDomain(domain);
+  // The wholesale cost never leaves the server.
+  return {
+    configured: true as const,
+    domain: q.domain,
+    available: q.available,
+    priceIdr: "priceIdr" in q ? q.priceIdr : null,
+    reason: "reason" in q ? q.reason : null,
+  };
+}
+
+export async function requestDomainPurchaseHandler({ data }: { data: unknown }) {
+  const { domain } = z.object({ domain: domainName }).strict().parse(data);
+  const { reseller } = await requireApprovedReseller();
+  let q;
+  try {
+    q = await quoteDomain(domain);
+  } catch (e) {
+    if (e instanceof HelipodNotConfigured) throw e;
+    throw new Error("Gagal mengecek domain, coba lagi.");
+  }
+  if (!q.available || !("priceIdr" in q)) throw new Error("Domain tidak tersedia.");
+  try {
+    await pool.query(
+      `insert into reseller_domain_orders (reseller_id, domain, cost_idr, price_idr) values ($1,$2,$3,$4)`,
+      [reseller.id, q.domain, q.costIdr, q.priceIdr],
+    );
+  } catch (e) {
+    if ((e as { code?: string }).code === "23505") throw new Error("Domain itu sudah diajukan.");
+    throw e;
+  }
+  return { ok: true as const, priceIdr: q.priceIdr };
+}
+
+export async function getMyDomainOrdersHandler() {
+  const { reseller } = await requireApprovedReseller();
+  const r = await pool.query(
+    `select id, domain, price_idr, status, dns_note, error from reseller_domain_orders
+      where reseller_id = $1 order by created_at desc limit 20`,
+    [reseller.id],
+  );
+  return {
+    configured: helipodConfigured(),
+    orders: r.rows.map((x) => ({
+      id: String(x["id"]),
+      domain: String(x["domain"]),
+      priceIdr: Number(x["price_idr"]),
+      status: String(x["status"]),
+      note: (x["dns_note"] as string | null) ?? null,
+    })),
+  };
+}
+
+export async function getAdminDomainOrdersHandler() {
+  await requireAdmin();
+  const r = await pool.query(
+    `select o.id, o.domain, o.cost_idr, o.price_idr, o.status, o.dns_note, o.error, s.name reseller
+       from reseller_domain_orders o join resellers s on s.id = o.reseller_id
+      order by (o.status = 'requested') desc, o.created_at desc limit 100`,
+  );
+  return {
+    configured: helipodConfigured(),
+    orders: r.rows.map((x) => ({
+      id: String(x["id"]),
+      domain: String(x["domain"]),
+      costIdr: Number(x["cost_idr"]),
+      priceIdr: Number(x["price_idr"]),
+      status: String(x["status"]),
+      note: (x["dns_note"] as string | null) ?? null,
+      error: (x["error"] as string | null) ?? null,
+      reseller: String(x["reseller"]),
+    })),
+  };
+}
+
+export async function processDomainOrderHandler({ data }: { data: unknown }) {
+  const input = z
+    .object({ id: z.string().uuid(), action: z.enum(["purchase", "cancel"]) })
+    .strict()
+    .parse(data);
+  await requireAdmin();
+  const actor = (await getAdminEmailHandler()) ?? "admin";
+  // Claim first so two clicks can never register (and bill) the same domain twice.
+  const claimed = await pool.query(
+    `update reseller_domain_orders set status = $2, processed_at = now()
+      where id = $1 and status = 'requested' returning reseller_id, domain`,
+    [input.id, input.action === "cancel" ? "cancelled" : "purchased"],
+  );
+  const row = claimed.rows[0];
+  if (!row) throw new Error("Permintaan tidak ada atau sudah diproses.");
+  const domain = String(row["domain"]);
+  const resellerId = String(row["reseller_id"]);
+  let note: string | null = null;
+  if (input.action === "purchase") {
+    try {
+      const reg = await registerDomain(domain);
+      let dns = "DNS belum diatur: arahkan A @ dan www ke " + TRAVEL_VPS_IP + ".";
+      if (reg.id) {
+        try {
+          await pointDomainAt(reg.id, TRAVEL_VPS_IP);
+          dns = "DNS sudah mengarah ke server.";
+        } catch {
+          /* purchase succeeded; Admin fixes DNS by hand */
+        }
+      }
+      note = dns;
+      await pool.query(
+        "update reseller_domain_orders set helipod_domain_id=$2, dns_note=$3 where id=$1",
+        [input.id, reg.id, dns],
+      );
+      await pool.query(
+        "update resellers set custom_domain=$2, custom_domain_status='pending', updated_at=now() where id=$1",
+        [resellerId, domain],
+      );
+    } catch (e) {
+      // Registration failed: release the claim so it can be retried or cancelled.
+      await pool.query(
+        "update reseller_domain_orders set status='requested', processed_at=null, error=$2 where id=$1",
+        [input.id, e instanceof Error ? e.message.slice(0, 300) : "gagal"],
+      );
+      throw e;
+    }
+  }
+  await recordAdminAction({
+    actor,
+    action: `reseller.domain_${input.action}`,
+    entityType: "reseller_domain_order",
+    entityId: input.id,
+    reason: domain,
+    after: { note },
+  });
+  return { ok: true as const, note };
 }

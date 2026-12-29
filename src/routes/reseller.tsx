@@ -8,6 +8,9 @@ import {
   createResellerOrder,
   getMyReseller,
   getResellerSales,
+  getMyDomainOrders,
+  quoteResellerDomain,
+  requestDomainPurchase,
   requestResellerDomain,
   requestResellerWithdrawal,
   registerReseller,
@@ -779,6 +782,114 @@ function DomainCard({ current, status }: { current: string | null; status: strin
           {msg}
         </p>
       )}
+      <BuyDomain />
     </section>
+  );
+}
+
+function BuyDomain() {
+  const [name, setName] = useState("");
+  const [quote, setQuote] = useState<Awaited<ReturnType<typeof quoteResellerDomain>> | null>(null);
+  const [orders, setOrders] = useState<Awaited<ReturnType<typeof getMyDomainOrders>> | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = () =>
+    getMyDomainOrders()
+      .then(setOrders)
+      .catch(() => undefined);
+  useEffect(() => void load(), []);
+  const run = async (task: () => Promise<void>) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await task();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Gagal.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (orders && !orders.configured && orders.orders.length === 0) return null;
+  const label = {
+    requested: "Menunggu pembayaran dan pembelian",
+    purchased: "Dibeli",
+    failed: "Gagal",
+    cancelled: "Dibatalkan",
+  } as Record<string, string>;
+  return (
+    <div className="space-y-2 border-t border-border/60 pt-3">
+      <h3 className="text-[13px] font-semibold">Beli domain lewat kami</h3>
+      <p className="text-[12px] text-muted-foreground">
+        Cari nama domain baru. Harga sudah termasuk biaya pendaftaran 1 tahun; DNS diatur otomatis.
+      </p>
+      <div className="flex gap-2">
+        <input
+          className={field}
+          placeholder="tokoanda.web.id"
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value.toLowerCase());
+            setQuote(null);
+          }}
+        />
+        <button
+          type="button"
+          disabled={busy || name.length < 4}
+          className={`${btnSoft} shrink-0 px-4`}
+          onClick={() =>
+            run(async () =>
+              setQuote(await quoteResellerDomain({ data: { domain: name } } as never)),
+            )
+          }
+        >
+          Cek
+        </button>
+      </div>
+      {quote && quote.configured && (
+        <div className="rounded-xl bg-secondary p-3 text-[13px]">
+          {quote.available && quote.priceIdr ? (
+            <>
+              <p>
+                <b>{quote.domain}</b> tersedia: <b>{rupiah(quote.priceIdr)}</b> / tahun.
+              </p>
+              <button
+                type="button"
+                disabled={busy}
+                className={`${btnPrimary} mt-2 w-full`}
+                onClick={() =>
+                  run(async () => {
+                    await requestDomainPurchase({ data: { domain: quote.domain } } as never);
+                    setMsg(
+                      "Permintaan dikirim. Admin menghubungi Anda lewat WhatsApp untuk pembayaran, lalu domain dibeli dan DNS diatur.",
+                    );
+                    setQuote(null);
+                    setName("");
+                    await load();
+                  })
+                }
+              >
+                Ajukan pembelian
+              </button>
+            </>
+          ) : (
+            <p>{quote.reason ?? "Domain tidak tersedia."}</p>
+          )}
+        </div>
+      )}
+      {quote && !quote.configured && (
+        <p className="text-[12px]">Pembelian domain belum diaktifkan.</p>
+      )}
+      {msg && (
+        <p role="status" className="text-[12px]">
+          {msg}
+        </p>
+      )}
+      {orders?.orders.map((o) => (
+        <p key={o.id} className="text-[12px] text-muted-foreground">
+          {o.domain} · {rupiah(o.priceIdr)} · {label[o.status] ?? o.status}
+          {o.note ? ` · ${o.note}` : ""}
+        </p>
+      ))}
+    </div>
   );
 }
