@@ -36,8 +36,11 @@ export const BUNDLE_GROUP_ORDER: BundleGroupCode[] = [
   "AFRIKA",
 ];
 
-/** A bundle this wide, or spanning this many regions, is "Global" regardless of its home region. */
+/** A bundle this wide, or spanning this many regions, is "Global" unless one region dominates it. */
 export const GLOBAL_MIN_COUNTRIES = 30;
+
+/** Share of a wide bundle's countries one region needs to keep the bundle in that region. */
+const REGION_DOMINANCE = 0.8;
 export const GLOBAL_MIN_REGIONS = 3;
 
 const GROUP_BY_REGION_LABEL = new Map(
@@ -62,8 +65,13 @@ export function classifyBundle(locationCodes: readonly string[]): BundleGroupCod
     const region = regionForCountry(code);
     tally.set(region, (tally.get(region) ?? 0) + 1);
   }
-  if (codes.length >= GLOBAL_MIN_COUNTRIES || tally.size >= GLOBAL_MIN_REGIONS) return "GLOBAL";
   const [top] = [...tally.entries()].sort((a, b) => b[1] - a[1]);
+  // A wide bundle is Global only when no single region dominates it: "Europe (33 areas)" is
+  // Europe, not Global, while a 141-country bundle spreads across every region.
+  const dominated = top !== undefined && top[1] / codes.length >= REGION_DOMINANCE;
+  if (tally.size >= GLOBAL_MIN_REGIONS || (codes.length >= GLOBAL_MIN_COUNTRIES && !dominated)) {
+    return "GLOBAL";
+  }
   return (top && GROUP_BY_REGION_LABEL.get(top[0])) || "GLOBAL";
 }
 

@@ -12,7 +12,7 @@ function planLine(plan: ViewPackage) {
     : plan.durationDays >= 180
       ? " (bonus masa aktif)"
       : "";
-  return `- ${plan.name}: ${packageDataLabel(plan)}, aktif ${plan.durationDays} hari${note}, ${formatFlightPrice(plan.priceIdr)} IDR. Beli (checkout): ${SEO_BASE_URL}/checkout/${encodeURIComponent(plan.packageCode)}`;
+  return `- ${plan.name}: ${packageDataLabel(plan)}${plan.locationCodes.length > 1 ? `, cakupan ${packageCoverageLabel(plan)}` : ""}, aktif ${plan.durationDays} hari${note}, ${formatFlightPrice(plan.priceIdr)} IDR. Beli (checkout): ${SEO_BASE_URL}/checkout/${encodeURIComponent(plan.packageCode)}`;
 }
 
 /**
@@ -23,6 +23,8 @@ function planLine(plan: ViewPackage) {
 export function buildEsimCatalogLines(
   esim: { syncedAt: number; packages: ViewPackage[] } | null,
   onlyCode?: string,
+  /** Name of a regional destination: every package then sits in one block and states its coverage. */
+  regionName?: string,
 ): string[] {
   const code = onlyCode?.toUpperCase();
   const packages = (esim?.packages ?? []).filter(
@@ -32,9 +34,11 @@ export function buildEsimCatalogLines(
   const groups = new Map<string, ViewPackage[]>();
   for (const plan of packages) {
     const single = plan.locationCodes.length === 1;
-    const key = single
-      ? (packageDestinationLabel(plan) ?? plan.name)
-      : `Paket regional dan global (${packageCoverageLabel(plan)})`;
+    const key = regionName
+      ? regionName
+      : single
+        ? (packageDestinationLabel(plan) ?? plan.name)
+        : `Paket regional dan global (${packageCoverageLabel(plan)})`;
     groups.set(key, [...(groups.get(key) ?? []), plan]);
   }
   const lines = [`Katalog dibaca dari pembaruan ${new Date(esim.syncedAt).toISOString()}.`];

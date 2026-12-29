@@ -18,6 +18,44 @@ describe("provider multi-country bundles", () => {
     expect(classifyBundle(["DE", "FR", "IT"])).toBe("EU");
     expect(classifyBundle(["JP", "DE", "US"])).toBe("GLOBAL");
     expect(classifyBundle(Array.from({ length: 40 }, (_, i) => `X${i}`))).toBe("GLOBAL");
+    // 33-country "Europe" bundle: wide, but Europe dominates, so it stays Europe.
+    const europe = [
+      "DE",
+      "FR",
+      "IT",
+      "ES",
+      "NL",
+      "BE",
+      "AT",
+      "PT",
+      "SE",
+      "NO",
+      "DK",
+      "FI",
+      "PL",
+      "CZ",
+      "HU",
+      "GR",
+      "IE",
+      "CH",
+      "RO",
+      "BG",
+      "HR",
+      "SK",
+      "SI",
+      "LT",
+      "LV",
+      "EE",
+      "LU",
+      "MT",
+      "CY",
+      "IS",
+      "LI",
+      "GB",
+      "AL",
+    ];
+    expect(classifyBundle(europe)).toBe("EU");
+    expect(classifyBundle([...europe, "JP", "US", "BR", "ZA"])).toBe("GLOBAL");
   });
   it("groups, counts and prices bundles, skipping single-country packages", () => {
     const groups = summarizeBundleGroups([

@@ -1,11 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { readGeoConfig } from "@/lib/geo-config.server";
+import { destinations } from "@/lib/catalog";
 import { localizedCountryName } from "@/lib/package-copy";
 import { buildEsimCatalogLines } from "@/lib/public-prices-text";
 import { isCatalogPriceCurrent } from "@/lib/reseller-catalog-cache";
 import { SEO_BASE_URL } from "@/lib/seo";
 import { getPublicEsimCatalog } from "@/lib/seo-indexability.server";
+
+const isRegionalDestination = (code: string) =>
+  destinations.some((d) => d.region === "Regional" && d.code.toUpperCase() === code);
 
 function textResponse(body: string) {
   return new Response(body, {
@@ -30,7 +34,11 @@ async function regionalResponse(code: string) {
       "",
       `Semua paket eSIM yang bisa dibeli untuk ${name}, dalam Rupiah (IDR). Pilih masa aktif yang diinginkan lalu buka tautan checkout (bayar QRIS, tanpa akun). Halaman destinasi: ${SEO_BASE_URL}/destination/${code.toLowerCase()}`,
       "",
-      ...buildEsimCatalogLines({ syncedAt: data.syncedAt ?? Date.now(), packages: data.packages }),
+      ...buildEsimCatalogLines(
+        { syncedAt: data.syncedAt ?? Date.now(), packages: data.packages },
+        undefined,
+        `${name} (paket multi-negara)`,
+      ),
       "",
     ].join("\n"),
   );
@@ -48,7 +56,7 @@ export const Route = createFileRoute("/llms/esim/$code.txt")({
         if (!config.aiSearchEnabled || !/^[A-Z][A-Z0-9-]{1,15}$/.test(code)) {
           return new Response("Not found", { status: 404 });
         }
-        if (code.length > 2) return regionalResponse(code);
+        if (isRegionalDestination(code)) return regionalResponse(code);
         const catalog = await getPublicEsimCatalog(9_000).catch(() => null);
         const esim =
           catalog?.syncedAt && isCatalogPriceCurrent(catalog.syncedAt)
