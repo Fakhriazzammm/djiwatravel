@@ -19,7 +19,7 @@ import {
   searchResellerPackages,
   setResellerPrice,
 } from "@/lib/reseller.fn";
-import { slugify } from "@/lib/reseller-wholesale";
+import { DEFAULT_RESELLER_PRICING as PRICING, slugify } from "@/lib/reseller-wholesale";
 import { rupiah } from "@/lib/pricing";
 
 export const Route = createFileRoute("/reseller")({
@@ -60,10 +60,12 @@ function ResellerPage() {
     return (
       <Page>
         <BackBar title="Reseller" fallbackTo="/profile" />
-        <div className={`${card} mt-4 space-y-3 text-center`}>
-          <h1 className="text-[20px] font-bold">Jual eSIM dengan merek sendiri</h1>
-          <p className="text-[14px] text-muted-foreground">
-            Masuk dulu untuk mendaftar sebagai reseller.
+        <Landing />
+        <div id="mulai" className={`${card} mt-3 space-y-3 text-center`}>
+          <h2 className="text-[17px] font-bold">Mulai sekarang</h2>
+          <p className="text-[13px] text-muted-foreground">
+            Masuk atau buat akun gratis, lalu isi nama toko. Langsung aktif tanpa menunggu
+            persetujuan.
           </p>
           <CustomerAuth />
         </div>
@@ -138,8 +140,9 @@ function Signup({ onDone }: { onDone: () => void }) {
   return (
     <Page>
       <BackBar title="Daftar reseller" fallbackTo="/profile" />
-      <section className={`${card} space-y-3`}>
-        <h1 className="text-[20px] font-bold">Jual eSIM dengan merek sendiri</h1>
+      <Landing />
+      <section id="mulai" className={`${card} mt-3 space-y-3`}>
+        <h2 className="text-[20px] font-bold">Buat toko Anda</h2>
         <p className="text-[13px] text-muted-foreground">
           Harga grosir otomatis, toko siap pakai di djiwatravel.com/r/alamat-anda. Pesanan dibayar
           dari saldo Djiwa Pay Anda.
@@ -886,6 +889,123 @@ function BuyDomain() {
           {o.note ? ` · ${o.note}` : ""}
         </p>
       ))}
+    </div>
+  );
+}
+
+function Landing() {
+  const tiers = [
+    ["Awal", "mulai", PRICING.tiers.awal],
+    ["Menengah", `${PRICING.volume.menengah}+ eSIM / 30 hari`, PRICING.tiers.menengah],
+    ["Tinggi", `${PRICING.volume.tinggi}+ eSIM / 30 hari`, PRICING.tiers.tinggi],
+  ] as const;
+  const steps = [
+    ["Daftar", "Pilih nama dan alamat toko. Toko langsung aktif."],
+    ["Isi saldo", `Deposit mulai ${rupiah(PRICING.minTopupIdr)} lewat QRIS untuk pesanan manual.`],
+    ["Atur harga", "Tentukan harga jual sendiri atau pakai markup massal."],
+    ["Jualan", "Bagikan tautan toko. Pelanggan bayar QRIS, eSIM terkirim otomatis."],
+  ];
+  const perks = [
+    "Ribuan paket eSIM ke ratusan negara, termasuk regional",
+    "Merek dan warna toko Anda sendiri",
+    "Domain sendiri atau beli lewat kami",
+    "Kode promo, laporan, dan tarik untung ke rekening",
+  ];
+  return (
+    <div className="space-y-3">
+      <section className="space-y-3 rounded-2xl bg-brand-red p-4 text-white">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] opacity-85">
+          Untuk penjual eSIM
+        </p>
+        <h1 className="text-[24px] font-bold leading-tight tracking-tight">
+          Jual eSIM dengan merek dan harga Anda sendiri.
+        </h1>
+        <p className="text-[13px] leading-snug opacity-95">
+          Daftar, atur harga jual, lalu bagikan tautan toko. eSIM diterbitkan otomatis dari katalog
+          Djiwa Travel, tanpa stok dan tanpa modal besar.
+        </p>
+        <a
+          href="#mulai"
+          className="inline-flex min-h-11 items-center rounded-xl bg-white px-5 text-[14px] font-semibold text-brand-red"
+        >
+          Buat toko sekarang
+        </a>
+      </section>
+
+      <section className={`${card} space-y-2`}>
+        <h2 className="text-[15px] font-semibold">Harga grosir bertingkat</h2>
+        <p className="text-[12px] text-muted-foreground">
+          Makin banyak terjual, makin murah harga grosirnya (pengali dari biaya provider).
+        </p>
+        <div className="grid grid-cols-3 gap-2">
+          {tiers.map(([name, note, mult]) => (
+            <div key={name} className="rounded-xl bg-secondary p-2.5 text-center">
+              <p className="text-[11px] text-muted-foreground">{name}</p>
+              <p className="text-[18px] font-bold">×{String(mult).replace(".", ",")}</p>
+              <p className="text-[10px] leading-tight text-muted-foreground">{note}</p>
+            </div>
+          ))}
+        </div>
+        <p className="text-[11px] text-muted-foreground">
+          Harga jual bebas Anda tentukan dalam batas wajar. Selisihnya adalah untung Anda.
+        </p>
+      </section>
+
+      <section className={`${card} space-y-2.5`}>
+        <h2 className="text-[15px] font-semibold">Cara kerja</h2>
+        <ol className="space-y-2.5">
+          {steps.map(([t, d], i) => (
+            <li key={t} className="flex gap-3">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-red-50 text-[13px] font-bold text-brand-red">
+                {i + 1}
+              </span>
+              <div>
+                <p className="text-[14px] font-semibold">{t}</p>
+                <p className="text-[12px] text-muted-foreground">{d}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className={`${card} space-y-2`}>
+        <h2 className="text-[15px] font-semibold">Yang Anda dapat</h2>
+        <ul className="space-y-1.5 text-[13px]">
+          {perks.map((p) => (
+            <li key={p} className="flex gap-2">
+              <span className="text-emerald-700" aria-hidden="true">
+                ✓
+              </span>
+              {p}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className={`${card} space-y-2`}>
+        <h2 className="text-[15px] font-semibold">Pertanyaan umum</h2>
+        {(
+          [
+            [
+              "Apakah perlu modal?",
+              `Tidak ada biaya daftar. Pesanan manual memakai deposit mulai ${rupiah(PRICING.minTopupIdr)}; penjualan lewat toko dibayar langsung oleh pelanggan.`,
+            ],
+            [
+              "Kapan untung bisa ditarik?",
+              "Untung dari toko masuk ke Saldo penjualan. Bisa ditarik ke rekening bank, minimal Rp50.000, diproses Admin.",
+            ],
+            [
+              "Apakah deposit bisa ditarik?",
+              "Tidak. Deposit hanya untuk membayar pesanan eSIM dan domain.",
+            ],
+          ] as const
+        ).map(([q, a]) => (
+          <details key={q} className="border-b border-border/50 pb-2 last:border-b-0">
+            <summary className="min-h-9 cursor-pointer text-[13px] font-semibold">{q}</summary>
+            <p className="pt-1 text-[12px] text-muted-foreground">{a}</p>
+          </details>
+        ))}
+      </section>
     </div>
   );
 }
