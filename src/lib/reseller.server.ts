@@ -1569,3 +1569,53 @@ export async function getDashboardStatsHandler() {
     },
   };
 }
+
+export async function getNotificationsHandler() {
+  const { reseller } = await requireApprovedReseller();
+  const [list, unread] = await Promise.all([
+    pool.query(
+      `select id, kind, title, body, href, created_at, read_at from reseller_notifications
+        where reseller_id = $1 order by created_at desc limit 50`,
+      [reseller.id],
+    ),
+    pool.query(
+      "select count(*)::int n from reseller_notifications where reseller_id = $1 and read_at is null",
+      [reseller.id],
+    ),
+  ]);
+  return {
+    unread: Number(unread.rows[0]["n"]),
+    items: list.rows.map((x) => ({
+      id: String(x["id"]),
+      kind: String(x["kind"]),
+      title: String(x["title"]),
+      body: String(x["body"]),
+      href: (x["href"] as string | null) ?? null,
+      at: (x["created_at"] as Date).toISOString(),
+      read: x["read_at"] != null,
+    })),
+  };
+}
+
+export async function getNotificationCountHandler() {
+  const { reseller } = await requireApprovedReseller();
+  const r = await pool.query(
+    "select count(*)::int n from reseller_notifications where reseller_id = $1 and read_at is null",
+    [reseller.id],
+  );
+  return { unread: Number(r.rows[0]["n"]) };
+}
+
+export async function markNotificationsReadHandler({ data }: { data: unknown }) {
+  const input = z
+    .object({ ids: z.array(z.string().uuid()).max(100).optional() })
+    .strict()
+    .parse(data);
+  const { reseller } = await requireApprovedReseller();
+  await pool.query(
+    `update reseller_notifications set read_at = now()
+      where reseller_id = $1 and read_at is null and ($2::uuid[] is null or id = any($2::uuid[]))`,
+    [reseller.id, input.ids ?? null],
+  );
+  return { ok: true as const };
+}

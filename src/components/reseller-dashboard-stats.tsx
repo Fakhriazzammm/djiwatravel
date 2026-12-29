@@ -163,9 +163,13 @@ export function ResellerStats({ markupPercent }: { markupPercent: number }) {
   return (
     <div className="space-y-3">
       {stats.pendingStore > 0 && (
-        <p className="rounded-xl bg-amber-50 p-3 text-[12px] text-amber-900">
-          {stats.pendingStore} pesanan toko menunggu pembayaran pelanggan.
-        </p>
+        <Link
+          to="/reseller/notifikasi"
+          className="block rounded-xl bg-amber-50 p-3 text-[12px] text-amber-900"
+        >
+          {stats.pendingStore} pesanan toko menunggu pembayaran pelanggan.{" "}
+          <span className="font-semibold underline">Lihat notifikasi</span>
+        </Link>
       )}
       <div className="flex items-center justify-between px-1">
         <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">

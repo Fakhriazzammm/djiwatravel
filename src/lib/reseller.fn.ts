@@ -150,3 +150,17 @@ export const applyBulkMarkup = createServerFn({ method: "POST" })
 export const getResellerDashboardStats = createServerFn({ method: "GET" }).handler(async () =>
   (await import("./reseller.server")).getDashboardStatsHandler(),
 );
+
+export const getResellerNotifications = createServerFn({ method: "GET" }).handler(async () =>
+  (await import("./reseller.server")).getNotificationsHandler(),
+);
+
+export const getResellerNotificationCount = createServerFn({ method: "GET" }).handler(async () =>
+  (await import("./reseller.server")).getNotificationCountHandler(),
+);
+
+export const markResellerNotificationsRead = createServerFn({ method: "POST" })
+  .validator(passthrough)
+  .handler(async ({ data }) =>
+    (await import("./reseller.server")).markNotificationsReadHandler({ data }),
+  );

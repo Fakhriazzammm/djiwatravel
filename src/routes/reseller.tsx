@@ -1,3 +1,4 @@
+import { ResellerBell } from "@/components/reseller-bell";
 import { errorMessage } from "@/lib/error-message";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -330,14 +331,19 @@ function Dashboard({ data }: { data: DashData }) {
         </p>
       )}
       <div className="space-y-3">
-        <header className="px-1">
-          <h1 className="truncate text-[22px] font-bold leading-tight tracking-tight">{r.name}</h1>
-          <p className="text-[12px] text-muted-foreground">
-            <a href={storeUrl} className="underline">
-              {storeUrl.replace(/^https?:\/\//, "")}
-            </a>{" "}
-            · <span className="font-semibold text-emerald-700">Aktif</span>
-          </p>
+        <header className="flex items-center justify-between gap-3 px-1">
+          <div className="min-w-0">
+            <h1 className="truncate text-[22px] font-bold leading-tight tracking-tight">
+              {r.name}
+            </h1>
+            <p className="text-[12px] text-muted-foreground">
+              <a href={storeUrl} className="underline">
+                {storeUrl.replace(/^https?:\/\//, "")}
+              </a>{" "}
+              · <span className="font-semibold text-emerald-700">Aktif</span>
+            </p>
+          </div>
+          <ResellerBell />
         </header>
 
         <div className="grid grid-cols-2 gap-2.5">
