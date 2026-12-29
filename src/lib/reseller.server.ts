@@ -1391,3 +1391,29 @@ export async function processDomainOrderHandler({ data }: { data: unknown }) {
   });
   return { ok: true as const, note };
 }
+
+/** Bulk pricing: set the default markup and (optionally) drop every per-package override so it applies everywhere. */
+export async function applyBulkMarkupHandler({ data }: { data: unknown }) {
+  const input = z
+    .object({ markupPercent: z.number().int().min(0).max(100), clearOverrides: z.boolean() })
+    .strict()
+    .parse(data);
+  const { reseller } = await requireApprovedReseller();
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    await client.query("update resellers set markup_percent=$2, updated_at=now() where id=$1", [
+      reseller.id,
+      input.markupPercent,
+    ]);
+    if (input.clearOverrides)
+      await client.query("delete from reseller_prices where reseller_id=$1", [reseller.id]);
+    await client.query("commit");
+  } catch (e) {
+    await client.query("rollback").catch(() => undefined);
+    throw e;
+  } finally {
+    client.release();
+  }
+  return { ok: true as const };
+}

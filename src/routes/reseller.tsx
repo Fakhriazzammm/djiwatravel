@@ -343,7 +343,7 @@ function Dashboard({ data }: { data: DashData }) {
             </p>
             <p className="mb-2 text-[11px] text-muted-foreground">Untuk pesanan dan domain</p>
             <Link
-              to="/wallet"
+              to="/reseller/isi-saldo"
               className="flex min-h-9 items-center justify-center rounded-[10px] bg-brand-red text-[13px] font-semibold text-white"
             >
               Isi saldo
@@ -394,7 +394,7 @@ function Dashboard({ data }: { data: DashData }) {
           {(
             [
               ["#pesan", "Pesan eSIM manual"],
-              ["#harga", "Atur harga jual"],
+              ["/reseller/harga", "Atur harga jual"],
               ["#domain", "Domain toko"],
               ["/reseller/bagikan", "Bagikan toko dan kode promo"],
               ["/reseller/mutasi", "Mutasi saldo"],

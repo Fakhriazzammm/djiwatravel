@@ -140,3 +140,9 @@ export const processDomainOrder = createServerFn({ method: "POST" })
   .handler(async ({ data }) =>
     (await import("./reseller.server")).processDomainOrderHandler({ data }),
   );
+
+export const applyBulkMarkup = createServerFn({ method: "POST" })
+  .validator(passthrough)
+  .handler(async ({ data }) =>
+    (await import("./reseller.server")).applyBulkMarkupHandler({ data }),
+  );
