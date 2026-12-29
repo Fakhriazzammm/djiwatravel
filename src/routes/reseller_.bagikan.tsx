@@ -14,14 +14,26 @@ export const Route = createFileRoute("/reseller_/bagikan")({
   head: () => ({
     meta: [{ title: "Bagikan toko — Djiwa Travel" }, { name: "robots", content: "noindex" }],
   }),
-  loader: async () => ({ me: await getMyReseller(), promos: await getResellerPromos() }),
+  loader: async () => ({
+    me: await getMyReseller().catch(() => ({ reseller: null })),
+    promos: await getResellerPromos().catch(() => ({ minMarginIdr: 5000, promos: [] })),
+  }),
   component: SharePage,
 });
 
 function SharePage() {
   const { me, promos } = Route.useLoaderData();
   const router = useRouter();
-  const r = me.reseller;
+  const r = (
+    me as {
+      reseller?: {
+        name: string;
+        slug: string;
+        customDomain: string | null;
+        customDomainStatus: string;
+      } | null;
+    }
+  ).reseller;
   const [code, setCode] = useState("");
   const [off, setOff] = useState(10000);
   const [busy, setBusy] = useState(false);

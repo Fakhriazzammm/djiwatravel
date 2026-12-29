@@ -8,7 +8,16 @@ export const Route = createFileRoute("/reseller_/mutasi")({
   head: () => ({
     meta: [{ title: "Mutasi reseller — Djiwa Travel" }, { name: "robots", content: "noindex" }],
   }),
-  loader: () => getResellerLedger(),
+  loader: () =>
+    getResellerLedger().catch(() => ({
+      entries: [] as {
+        at: string;
+        kind: "sale" | "manual" | "withdrawal";
+        title: string;
+        amountIdr: number;
+        note: string;
+      }[],
+    })),
   component: LedgerPage,
 });
 
