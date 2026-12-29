@@ -11,6 +11,7 @@ import {
   quoteDomain,
   registerDomain,
 } from "./helipod-domain.server";
+import { BUNDLE_GROUPS, BUNDLE_GROUP_ORDER, classifyBundle } from "./multi-country";
 import { TRAVEL_VPS_IP } from "./reseller-host.server";
 import { getAuthenticatedUser } from "./customer-session.fn";
 import { createAuthenticatedOrderDraftHandler } from "./customer-orders.server";
@@ -369,15 +370,67 @@ export async function setResellerPriceHandler({ data }: { data: unknown }) {
 
 // ----------------------------------------------------------------- public shop
 
+const storeQuery = z
+  .object({
+    slug: z.string().trim().toLowerCase().max(40),
+    q: z.string().trim().max(60).default(""),
+    /** "" = semua, "R:ASIA" = regional, "JP" = negara */
+    scope: z.string().trim().toUpperCase().max(8).default(""),
+    days: z.enum(["", "short", "week", "two", "month"]).default(""),
+    data: z.enum(["", "small", "mid", "big", "unlimited"]).default(""),
+    sort: z.enum(["price", "data", "days"]).default("price"),
+    limit: z.number().int().min(12).max(120).default(24),
+  })
+  .strict();
+
+const POPULAR = [
+  "JP",
+  "KR",
+  "TH",
+  "SG",
+  "MY",
+  "VN",
+  "CN",
+  "HK",
+  "TW",
+  "AU",
+  "TR",
+  "AE",
+  "SA",
+  "US",
+];
+const GB = 1024 ** 3;
+
+function countryName(code: string) {
+  try {
+    return new Intl.DisplayNames(["id"], { type: "region" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+function matchesDays(d: number, f: string) {
+  return (
+    !f ||
+    (f === "short" && d <= 3) ||
+    (f === "week" && d >= 4 && d <= 10) ||
+    (f === "two" && d >= 11 && d <= 20) ||
+    (f === "month" && d >= 21)
+  );
+}
+
+function matchesData(p: { volumeBytes: number; unlimited?: boolean }, f: string) {
+  if (!f) return true;
+  if (f === "unlimited") return Boolean(p.unlimited);
+  if (p.unlimited) return false;
+  const g = p.volumeBytes / GB;
+  return (
+    (f === "small" && g <= 1.5) || (f === "mid" && g > 1.5 && g <= 6) || (f === "big" && g > 6)
+  );
+}
+
 export async function getPublicStoreHandler({ data }: { data: unknown }) {
-  const input = z
-    .object({
-      slug: z.string().trim().toLowerCase().max(40),
-      q: z.string().trim().max(60).default(""),
-      country: z.string().trim().toUpperCase().max(3).default(""),
-    })
-    .strict()
-    .parse(data);
+  const input = storeQuery.parse(data);
   const r = await pool.query("select * from resellers where slug = $1 and status = 'approved'", [
     input.slug,
   ]);
@@ -385,13 +438,50 @@ export async function getPublicStoreHandler({ data }: { data: unknown }) {
   const reseller = mapReseller(r.rows[0]);
   const { config } = await readResellerPricing();
   const tier = resellerTier(await orders30d(reseller.id), config);
-  const catalog = await getResellerCatalog(input.country || undefined);
-  const rows = await priceRows(
-    selectPackages(catalog.packages, input.q, input.country),
-    reseller,
-    tier,
-    config,
+  const catalog = await getResellerCatalog();
+  const all = catalog.packages.filter((p) => p.available !== false && isRecommendablePackage(p));
+
+  // Facets come from the whole sellable catalogue so the chips never lie about what exists.
+  const countryCount = new Map<string, number>();
+  const groupCount = new Map<string, number>();
+  for (const p of all) {
+    const codes = [...new Set(p.locationCodes.map((c) => c.trim().toUpperCase()).filter(Boolean))];
+    if (codes.length === 1) countryCount.set(codes[0]!, (countryCount.get(codes[0]!) ?? 0) + 1);
+    else if (codes.length > 1) {
+      const g = classifyBundle(codes);
+      groupCount.set(g, (groupCount.get(g) ?? 0) + 1);
+    }
+  }
+  const countries = [...countryCount.entries()]
+    .map(([code, count]) => ({ code, name: countryName(code), count }))
+    .sort((a, b) => a.name.localeCompare(b.name, "id"));
+  const popular = POPULAR.filter((c) => countryCount.has(c));
+  const groups = BUNDLE_GROUP_ORDER.filter((g) => groupCount.has(g)).map((g) => ({
+    code: g,
+    label: BUNDLE_GROUPS[g].label,
+    flag: BUNDLE_GROUPS[g].flag,
+    count: groupCount.get(g) ?? 0,
+  }));
+
+  const needle = input.q.toLowerCase();
+  const filtered = all
+    .filter((p) => {
+      const codes = p.locationCodes.map((c) => c.trim().toUpperCase());
+      if (input.scope.startsWith("R:"))
+        return new Set(codes).size > 1 && classifyBundle(codes) === input.scope.slice(2);
+      if (input.scope) return codes.includes(input.scope);
+      return true;
+    })
+    .filter((p) => matchesDays(p.durationDays, input.days) && matchesData(p, input.data))
+    .filter((p) => !needle || p.name.toLowerCase().includes(needle));
+  filtered.sort((a, b) =>
+    input.sort === "data"
+      ? Number(b.unlimited ?? false) - Number(a.unlimited ?? false) || b.volumeBytes - a.volumeBytes
+      : input.sort === "days"
+        ? b.durationDays - a.durationDays
+        : a.sellingPrice.sellingPriceIdr - b.sellingPrice.sellingPriceIdr,
   );
+  const rows = await priceRows(filtered.slice(0, input.limit), reseller, tier, config);
   return {
     store: {
       name: reseller.name,
@@ -399,6 +489,8 @@ export async function getPublicStoreHandler({ data }: { data: unknown }) {
       whatsapp: reseller.whatsapp,
       brandColor: reseller.brandColor,
     },
+    facets: { countries, popular, groups },
+    total: filtered.length,
     packages: rows.map((p) => ({
       packageCode: p.packageCode,
       name: p.name,
@@ -406,6 +498,7 @@ export async function getPublicStoreHandler({ data }: { data: unknown }) {
       durationDays: p.durationDays,
       unlimited: p.unlimited,
       priceIdr: p.sellPriceIdr,
+      regional: new Set(p.locationCodes.map((c) => c.toUpperCase())).size > 1,
     })),
   };
 }
