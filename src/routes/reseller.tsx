@@ -346,7 +346,9 @@ function Dashboard({ data }: { data: DashData }) {
           <ResellerBell />
         </header>
 
-        <div className="grid grid-cols-2 gap-2.5">
+        <div
+          className={`grid gap-2.5 ${sales && (sales.available > 0 || sales.withdrawals.length > 0) ? "grid-cols-2" : "grid-cols-1"}`}
+        >
           <div className="rounded-2xl bg-card p-3">
             <p className="text-[11px] font-medium text-muted-foreground">Deposit</p>
             <p className="text-[18px] font-bold tracking-tight">
@@ -360,19 +362,21 @@ function Dashboard({ data }: { data: DashData }) {
               Isi saldo
             </Link>
           </div>
-          <div className="rounded-2xl bg-card p-3">
-            <p className="text-[11px] font-medium text-muted-foreground">Saldo penjualan</p>
-            <p className="text-[18px] font-bold tracking-tight text-emerald-700">
-              {sales ? rupiah(sales.available) : "—"}
-            </p>
-            <p className="mb-2 text-[11px] text-muted-foreground">Bisa ditarik</p>
-            <a
-              href="/reseller/tarik"
-              className="flex min-h-9 items-center justify-center rounded-[10px] bg-secondary text-[13px] font-semibold"
-            >
-              Tarik
-            </a>
-          </div>
+          {sales && (sales.available > 0 || sales.withdrawals.length > 0) && (
+            <div className="rounded-2xl bg-card p-3">
+              <p className="text-[11px] font-medium text-muted-foreground">Saldo penjualan</p>
+              <p className="text-[18px] font-bold tracking-tight text-emerald-700">
+                {sales ? rupiah(sales.available) : "—"}
+              </p>
+              <p className="mb-2 text-[11px] text-muted-foreground">Bisa ditarik</p>
+              <a
+                href="/reseller/tarik"
+                className="flex min-h-9 items-center justify-center rounded-[10px] bg-secondary text-[13px] font-semibold"
+              >
+                Tarik
+              </a>
+            </div>
+          )}
         </div>
 
         <section className="space-y-2 rounded-2xl bg-card p-3">

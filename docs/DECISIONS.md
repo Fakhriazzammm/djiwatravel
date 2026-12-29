@@ -2,6 +2,14 @@
 
 > One entry per significant decision. Newest on top.
 
+## ADR-0003 — Reseller store sales debit the reseller's deposit (supersedes the store-checkout part of ADR-0002)
+
+- **Date:** 2026-12-29
+- **Status:** accepted
+- **Context:** Resellers wanted the eSIM-Access/Firsty model: prepay a deposit, each customer order debits it. The earlier store flow charged the end customer by Mayar QRIS and credited a "sales balance".
+- **Decision:** `/r/<slug>` checkout debits the wholesale price from the reseller's Djiwa Pay balance at order time (`reseller_orders.channel='deposit'`, signed Travel→Pay bridge `travel-reseller-payment`, idempotent per order, refunded on failure). The eSIM is provisioned immediately; the customer pays the reseller directly via the reseller's WhatsApp. Domain purchases use the same deposit through `travel-domain-payment`. Ledger stays in Djiwa Pay. Reseller notifications live in `reseller_notifications` (DB triggers + app code). Custom domains get HTTPS through a systemd timer (`djiwatravel-reseller-domains`).
+- **Consequences:** Legacy `channel='store'` sales balance and withdrawals stay readable; new orders add nothing to it, so the dashboard hides that card when empty. An order with insufficient deposit is rejected and the reseller is notified.
+
 ## ADR-0002 — Reseller program: wholesale orders paid from the member's Djiwa Pay wallet
 
 - **Date:** 2026-12-29

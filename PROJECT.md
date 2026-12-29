@@ -387,5 +387,6 @@ sell prices, and shares a public store `/r/<slug>` that routes buyers to the res
   `src/lib/reseller.server.ts` (RPC `reseller.fn.ts`); the order hook is `resolveWholesaleIdr` /
   `onCreatedTx` in `customer-orders.server.ts`.
 - **Config:** Admin setting `reseller_pricing` (versioned, audited), defaults in `DEFAULT_RESELLER_PRICING`.
-- **Not built yet:** custom-domain DNS automation, wildcard subdomains, Helipod domain purchase, checkout for
-  store buyers.
+- **Store checkout:** debits the reseller's deposit per order (ADR-0003); notifications in `/reseller/notifikasi`;
+  domain purchase is paid from deposit and HTTPS is issued by a timer on the Travel VPS.
+- **Not built yet:** wildcard subdomains, WhatsApp/push notifications.
