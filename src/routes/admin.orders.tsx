@@ -15,6 +15,7 @@ import {
   sendAdminInstallReminder,
 } from "@/lib/admin-email.fn";
 import { EMAIL_TEMPLATES } from "@/lib/email-templates";
+import { OrderDeleteBar, RowDeleteButton, useOrderDelete } from "@/components/admin-order-delete";
 import { requireAdmin } from "@/lib/admin-guard";
 import { getAdminOrders, getAdminOrdersSummary } from "@/lib/admin-read-model.fn";
 import {
@@ -122,6 +123,7 @@ function AdminOrdersList() {
   const [draft, setDraft] = useState(search.q);
   const [privateMode, setPrivateMode] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const del = useOrderDelete();
   const go = (patch: Partial<typeof search>) =>
     void router.navigate({ to: "/admin/orders", search: { ...search, ...patch } } as never);
   const hasMore = orders.length === ADMIN_ORDERS_PAGE_SIZE;
@@ -509,10 +511,26 @@ function AdminOrdersList() {
         />
         <div className="flex items-start gap-3">
           <AdminSurface className="min-w-0 flex-1 p-3">
+            <OrderDeleteBar state={del} />
             <div className="overflow-auto">
               <table className="w-full min-w-[860px] text-xs">
                 <thead className="border-b text-left text-muted-foreground">
                   <tr>
+                    <th className="w-8 px-2.5 py-2">
+                      <input
+                        type="checkbox"
+                        aria-label="Pilih semua"
+                        checked={orders.length > 0 && del.count === orders.length}
+                        onChange={() =>
+                          del.toggleAll(
+                            orders.map((o) => ({
+                              kind: "esim" as const,
+                              code: o.displayIdentifier,
+                            })),
+                          )
+                        }
+                      />
+                    </th>
                     {[
                       "Order",
                       "Pembeli",
@@ -525,6 +543,7 @@ function AdminOrdersList() {
                         {x}
                       </th>
                     ))}
+                    <th className="w-8" />
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -544,6 +563,19 @@ function AdminOrdersList() {
                         }}
                         className="cursor-pointer outline-none hover:bg-secondary focus-visible:bg-secondary"
                       >
+                        <td className="px-2.5 py-2" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            aria-label={`Pilih ${order.displayIdentifier}`}
+                            checked={del.isSelected({
+                              kind: "esim",
+                              code: order.displayIdentifier,
+                            })}
+                            onChange={() =>
+                              del.toggle({ kind: "esim", code: order.displayIdentifier })
+                            }
+                          />
+                        </td>
                         <td className="px-2.5 py-2">
                           <Link
                             className="font-semibold text-brand-red"
@@ -613,6 +645,14 @@ function AdminOrdersList() {
                         <td className="px-2.5 py-2 text-muted-foreground">
                           {formatAdminDateTime(order.createdAt)}
                           <div>Update {formatAdminDateTime(order.updatedAt)}</div>
+                        </td>
+                        <td className="px-1">
+                          <RowDeleteButton
+                            disabled={del.busy}
+                            onClick={() =>
+                              void del.remove([{ kind: "esim", code: order.displayIdentifier }])
+                            }
+                          />
                         </td>
                       </tr>
                     );

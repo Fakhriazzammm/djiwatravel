@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
 import { AdminShell, AdminSurface, StatusPill } from "@/components/admin-shell";
+import { OrderDeleteBar, RowDeleteButton, useOrderDelete } from "@/components/admin-order-delete";
 import { requireAdmin } from "@/lib/admin-guard";
 import { getAdminAllOrders } from "@/lib/admin-today.fn";
 import { formatAdminDateTime, humanizeAdminStatus } from "@/lib/admin-display";
@@ -36,6 +37,8 @@ function AdminAllOrders() {
   const { orders, counts } = Route.useLoaderData();
   const search = Route.useSearch();
   const navigate = useNavigate();
+  const del = useOrderDelete();
+  const refs = orders.map((o) => ({ kind: o.kind, code: o.code }));
   return (
     <AdminShell
       title="Semua pesanan"
@@ -72,27 +75,45 @@ function AdminAllOrders() {
             </button>
           )}
         </div>
+        <OrderDeleteBar state={del} />
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-[13px]">
             <thead>
               <tr>
+                <th className="w-8 pl-4">
+                  <input
+                    type="checkbox"
+                    aria-label="Pilih semua"
+                    checked={orders.length > 0 && del.count === orders.length}
+                    onChange={() => del.toggleAll(refs)}
+                  />
+                </th>
                 <th className="px-4 py-2.5">Order</th>
                 <th>Pembeli</th>
                 <th>Rincian</th>
                 <th>Total</th>
-                <th className="pr-4">Status</th>
+                <th>Status</th>
+                <th className="pr-4" />
               </tr>
             </thead>
             <tbody>
               {orders.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">
+                  <td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">
                     Tidak ada pesanan yang cocok.
                   </td>
                 </tr>
               )}
               {orders.map((o) => (
                 <tr key={`${o.kind}-${o.code}`} className="border-t border-border/60">
+                  <td className="pl-4">
+                    <input
+                      type="checkbox"
+                      aria-label={`Pilih ${o.code}`}
+                      checked={del.isSelected(o)}
+                      onChange={() => del.toggle(o)}
+                    />
+                  </td>
                   <td className="px-4 py-3">
                     <Link to={o.href as never} className="font-bold text-brand-red">
                       {o.code}
@@ -106,8 +127,14 @@ function AdminAllOrders() {
                   <td className="font-semibold tabular-nums">
                     {o.total ? `Rp ${o.total.toLocaleString("id-ID")}` : "—"}
                   </td>
-                  <td className="pr-4">
+                  <td>
                     <StatusPill tone={tone(o.status)}>{humanizeAdminStatus(o.status)}</StatusPill>
+                  </td>
+                  <td className="pr-4 text-right">
+                    <RowDeleteButton
+                      disabled={del.busy}
+                      onClick={() => void del.remove([{ kind: o.kind, code: o.code }])}
+                    />
                   </td>
                 </tr>
               ))}
