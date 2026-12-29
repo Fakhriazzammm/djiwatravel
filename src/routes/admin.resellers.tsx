@@ -8,7 +8,13 @@ import {
   mutateAdminReseller,
   saveAdminResellerPricing,
 } from "@/lib/reseller.fn";
-import { AdminShell, AdminSurface, SectionHeading, StatusPill } from "@/components/admin-shell";
+import {
+  AdminShell,
+  AdminStatStrip,
+  AdminSurface,
+  SectionHeading,
+  StatusPill,
+} from "@/components/admin-shell";
 import { rupiah } from "@/lib/pricing";
 
 export const Route = createFileRoute("/admin/resellers")({
@@ -65,14 +71,43 @@ function AdminResellers() {
         </p>
       )}
 
+      <AdminStatStrip
+        className="mt-4"
+        columns={4}
+        items={[
+          {
+            label: "Reseller aktif",
+            value: data.resellers.filter((r) => r.status === "approved").length,
+          },
+          {
+            label: "Ditangguhkan",
+            value: data.resellers.filter((r) => r.status === "suspended").length,
+            tone: data.resellers.some((r) => r.status === "suspended") ? "warn" : "neutral",
+          },
+          {
+            label: "Penarikan menunggu",
+            value: data.withdrawals.filter((w) => w.status === "pending").length,
+            tone: data.withdrawals.some((w) => w.status === "pending") ? "warn" : "neutral",
+          },
+          {
+            label: "Margin kami",
+            value: rupiah(data.resellers.reduce((n, r) => n + r.ourMarginIdr, 0)),
+            tone: "good",
+          },
+        ]}
+      />
+
       <AdminSurface className="mt-4 p-4">
-        <SectionHeading title="Daftar reseller" />
+        <SectionHeading
+          title="Daftar reseller"
+          detail="Pendaftar langsung aktif; tangguhkan bila perlu."
+        />
         {data.resellers.length === 0 && (
           <p className="mt-2 text-sm text-muted-foreground">Belum ada reseller.</p>
         )}
-        <ul className="mt-2 divide-y divide-border/60">
+        <ul className="mt-3 divide-y divide-border/60">
           {data.resellers.map((r) => (
-            <li key={r.id} className="space-y-2 py-3 text-[13px]">
+            <li key={r.id} className="space-y-3 py-4 text-[13px]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-semibold">
@@ -130,6 +165,9 @@ function AdminResellers() {
                   </button>
                 )}
               </div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Domain sendiri
+              </p>
               <DomainEditor
                 reseller={r}
                 busy={busy}
@@ -177,7 +215,10 @@ function AdminResellers() {
                   {w.reseller} · {rupiah(w.amountIdr)}
                 </p>
                 <p className="text-[12px] text-muted-foreground">
-                  {w.bankName} {w.accountNumber} a.n. {w.accountHolder} · {w.status}
+                  {w.bankName} {w.accountNumber} a.n. {w.accountHolder} ·{" "}
+                  {{ pending: "menunggu", paid: "sudah ditransfer", rejected: "ditolak" }[
+                    w.status
+                  ] ?? w.status}
                 </p>
               </div>
               {w.status === "pending" && (
@@ -222,12 +263,12 @@ function AdminResellers() {
       </AdminSurface>
 
       <AdminSurface className="mt-4 p-4">
-        <SectionHeading title="Harga grosir dan batas" />
+        <SectionHeading title="Harga grosir dan batas" detail="Berlaku untuk semua reseller" />
         <p className="mt-1 text-[12px] text-muted-foreground">
           Harga grosir = biaya provider × pengali tingkat, tidak di bawah lantai dan tidak di atas
           harga retail kami. Setiap perubahan tercatat di log audit.
         </p>
-        <div className="mt-3 grid grid-cols-2 gap-3 text-[12px] md:grid-cols-4">
+        <div className="mt-3 grid grid-cols-2 gap-3 text-[12px] lg:grid-cols-4">
           {(
             [
               [
@@ -351,7 +392,19 @@ function DomainEditor({
         Tandai terverifikasi
       </button>
       <span className="text-[12px] text-muted-foreground">
-        Status: {reseller.customDomainStatus}
+        <StatusPill
+          tone={
+            reseller.customDomainStatus === "verified"
+              ? "good"
+              : reseller.customDomainStatus === "pending"
+                ? "warn"
+                : "neutral"
+          }
+        >
+          {{ none: "Belum ada", pending: "Menunggu verifikasi", verified: "Terverifikasi" }[
+            reseller.customDomainStatus
+          ] ?? reseller.customDomainStatus}
+        </StatusPill>
       </span>
     </div>
   );
