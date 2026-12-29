@@ -20,7 +20,8 @@ while IFS= read -r file; do
   if [ "${name}" = "index" ]; then
     echo "/"
   else
-    echo "/$(printf '%s' "${name%.index}" | tr '.' '/')"
+    # TanStack: a trailing "_" on a segment (reseller_.laporan) opts out of layout nesting only; the URL has no "_".
+    echo "/$(printf '%s' "${name%.index}" | tr '.' '/' | sed -E 's#_(/|$)#\1#g')"
   fi
 done < <(find "${PROJECT_DIR}/src/routes" -maxdepth 1 -name '*.tsx' | sort)
 
