@@ -352,7 +352,7 @@ function Dashboard({ data }: { data: DashData }) {
             <p className="text-[18px] font-bold tracking-tight">
               {deposit === null ? "—" : rupiah(deposit)}
             </p>
-            <p className="mb-2 text-[11px] text-muted-foreground">Untuk pesanan dan domain</p>
+            <p className="mb-2 text-[11px] text-muted-foreground">Dipotong tiap pesanan</p>
             <Link
               to="/reseller/isi-saldo"
               className="flex min-h-9 items-center justify-center rounded-[10px] bg-brand-red text-[13px] font-semibold text-white"
@@ -914,9 +914,15 @@ function Landing() {
   ] as const;
   const steps = [
     ["Daftar", "Pilih nama dan alamat toko. Toko langsung aktif."],
-    ["Isi saldo", `Deposit mulai ${rupiah(PRICING.minTopupIdr)} lewat QRIS untuk pesanan manual.`],
+    [
+      "Isi saldo",
+      `Deposit mulai ${rupiah(PRICING.minTopupIdr)} lewat QRIS. Dipotong tiap pesanan toko atau manual.`,
+    ],
     ["Atur harga", "Tentukan harga jual sendiri atau pakai markup massal."],
-    ["Jualan", "Bagikan tautan toko. Pelanggan bayar QRIS, eSIM terkirim otomatis."],
+    [
+      "Jualan",
+      "Bagikan tautan toko. Pelanggan memesan, eSIM terkirim otomatis dan deposit Anda terpotong harga grosir.",
+    ],
   ];
   const perks = [
     "Ribuan paket eSIM ke ratusan negara, termasuk regional",
@@ -1001,7 +1007,7 @@ function Landing() {
           [
             [
               "Apakah perlu modal?",
-              `Tidak ada biaya daftar. Pesanan manual memakai deposit mulai ${rupiah(PRICING.minTopupIdr)}; penjualan lewat toko dibayar langsung oleh pelanggan.`,
+              `Tidak ada biaya daftar. Pesanan manual memakai deposit mulai ${rupiah(PRICING.minTopupIdr)}; pesanan toko juga memotong deposit, dan pelanggan membayar langsung ke Anda.`,
             ],
             [
               "Kapan untung bisa ditarik?",

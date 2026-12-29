@@ -11,7 +11,12 @@ import {
   quoteDomain,
   registerDomain,
 } from "./helipod-domain.server";
-import { chargeDomainOrder, refundDomainOrder } from "./djiwa-pay-domain.server";
+import {
+  chargeDomainOrder,
+  chargeResellerStoreOrder,
+  refundDomainOrder,
+  refundResellerStoreOrder,
+} from "./djiwa-pay-domain.server";
 import { BUNDLE_GROUPS, BUNDLE_GROUP_ORDER, classifyBundle } from "./multi-country";
 import { TRAVEL_VPS_IP } from "./reseller-host.server";
 import { getAuthenticatedUser } from "./customer-session.fn";
@@ -34,6 +39,7 @@ const SETTING_KEY = "reseller_pricing";
 
 export type ResellerRow = {
   id: string;
+  authSubject: string;
   name: string;
   slug: string;
   whatsapp: string;
@@ -49,6 +55,7 @@ type DbRow = Record<string, unknown>;
 
 const mapReseller = (r: DbRow): ResellerRow => ({
   id: String(r["id"]),
+  authSubject: String(r["auth_subject"]),
   name: String(r["name"]),
   slug: String(r["slug"]),
   whatsapp: String(r["whatsapp"]),
@@ -830,6 +837,15 @@ export async function createStoreOrderHandler({ data }: { data: unknown }) {
     if (!pc.rows[0]) throw new Error("Kode promo tidak ditemukan atau sudah tidak aktif.");
     promo = { code: String(pc.rows[0]["code"]), off: Number(pc.rows[0]["off_idr"]) };
   }
+  // The deposit pays for each order, so cap how fast anyone can spend it.
+  const burst = await pool.query(
+    `select count(*) filter (where created_at > now() - interval '1 hour')::int per_hour,
+            count(*) filter (where customer_whatsapp = $2 and created_at > now() - interval '1 day')::int per_phone
+       from reseller_orders where reseller_id = $1 and channel = 'deposit' and created_at > now() - interval '1 day'`,
+    [reseller.id, input.whatsapp.replace(/[^0-9]/g, "").replace(/^0/, "62")],
+  );
+  if (Number(burst.rows[0]["per_hour"]) >= 30 || Number(burst.rows[0]["per_phone"]) >= 5)
+    throw new Error("Terlalu banyak pesanan. Coba lagi nanti atau hubungi penjual.");
   let discount = 0;
   const { createHash, randomBytes } = await import("node:crypto");
   const { createGuestOrderDraftInput, createGuestOrderDraftHandler } =
@@ -884,26 +900,79 @@ export async function createStoreOrderHandler({ data }: { data: unknown }) {
             (order_id, reseller_id, package_code, provider_cost_idr, retail_idr, wholesale_idr, sell_price_idr,
              tier, customer_name, customer_whatsapp, channel, promo_code, discount_idr)
           values (${orderId}::uuid, ${reseller.id}::uuid, ${input.packageCode}, ${cap.cost}, ${cap.retail},
-             ${cap.wholesale}, ${cap.sell}, ${tier}, ${input.email}, ${parsed.whatsapp}, 'store',
+             ${cap.wholesale}, ${cap.sell}, ${tier}, ${input.email}, ${parsed.whatsapp}, 'deposit',
              ${promo?.code ?? null}, ${discount})
           on conflict (order_id) do nothing`);
       },
     },
   );
-  const { createMayarInvoice } = await import("./mayar-gateway");
-  const invoice = await createMayarInvoice({
-    data: {
-      orderId: order.id,
-      amountIdr: order.amount,
-      customerName: input.email.split("@")[0] || "Pelanggan",
-      customerEmail: input.email,
-      customerMobile: parsed.whatsapp,
-      description: `${reseller.name} ${order.publicOrderCode}`,
-      redirectUrl: `https://djiwatravel.com/receipt/${order.id}`,
-      accessToken,
-    },
-  } as never);
-  return { orderId: order.id, paymentUrl: (invoice as { paymentUrl: string }).paymentUrl };
+  if (!cap) throw new Error("Harga toko tidak terhitung.");
+  const wholesale = (cap as { wholesale: number }).wholesale;
+  const sell = (cap as { sell: number }).sell;
+  const orderId = order.id;
+  const cancel = async () => {
+    await pool.query(
+      "update customer_orders set status='CANCELLED', updated_at=now() where id=$1 and status in ('ORDER_CREATED','PAYMENT_PENDING')",
+      [orderId],
+    );
+    await pool.query("delete from reseller_orders where order_id=$1", [orderId]);
+  };
+  const notify = (kind: string, title: string, body: string, key: string) =>
+    pool
+      .query(
+        `insert into reseller_notifications (reseller_id, kind, title, body, href, dedupe_key)
+         values ($1,$2,$3,$4,'/reseller/isi-saldo',$5) on conflict (reseller_id, dedupe_key) do nothing`,
+        [reseller.id, kind, title, body, key],
+      )
+      .catch(() => undefined);
+
+  const fulfil = await pool.query("select fulfillment_mode from customer_orders where id=$1", [
+    orderId,
+  ]);
+  if (fulfil.rows[0]?.["fulfillment_mode"] === "preorder") {
+    await cancel();
+    throw new Error("Paket ini sedang tidak bisa dikirim langsung. Pilih paket lain.");
+  }
+
+  // Idempotent per order id: a retry of the same request never debits twice.
+  const paid = await chargeResellerStoreOrder(orderId, reseller.authSubject, wholesale);
+  if (paid.kind !== "ok") {
+    if (paid.kind === "unknown") await refundResellerStoreOrder(orderId).catch(() => undefined);
+    await cancel();
+    if (paid.kind === "insufficient_balance")
+      await notify(
+        "deposit_low",
+        "Pesanan toko ditolak: deposit kurang",
+        `Seorang pelanggan mencoba membeli (harga grosir ${wholesale.toLocaleString("id-ID")}) tetapi deposit Anda tidak cukup. Isi saldo agar toko tetap bisa menjual.`,
+        `deposit_low:${new Date().toISOString().slice(0, 13)}`,
+      );
+    throw new Error(
+      "Toko ini sedang tidak bisa memproses pesanan. Silakan hubungi penjual lewat WhatsApp.",
+    );
+  }
+  await pool.query(
+    `update customer_orders
+        SET status='PAYMENT_CONFIRMED', payment_provider='djiwa_pay', payment_reference=$2,
+            paid_at=now(), updated_at=now()
+      where id=$1 and status in ('ORDER_CREATED','PAYMENT_PENDING')`,
+    [orderId, paid.transactionId],
+  );
+  await notify(
+    "store_order",
+    "Pesanan toko masuk",
+    `${input.email} membeli paket seharga ${sell.toLocaleString("id-ID")}. Deposit terpotong ${wholesale.toLocaleString("id-ID")}; tagih pelanggan ${sell.toLocaleString("id-ID")} langsung (untung ${(sell - wholesale).toLocaleString("id-ID")}).`,
+    `store_order:${orderId}`,
+  );
+  // Provisioning failures are retried by the existing settlement sweep; the order is already paid.
+  const { provisionSettledTravelOrder } = await import("./mayar-provisioning.server");
+  await provisionSettledTravelOrder(orderId).catch(() => undefined);
+  return {
+    orderId,
+    accessToken,
+    amountIdr: sell,
+    sellerWhatsapp: reseller.whatsapp,
+    sellerName: reseller.name,
+  };
 }
 
 // ------------------------------------------------------------------ withdrawals
@@ -1217,13 +1286,16 @@ export async function getLedgerHandler() {
   const entries: Entry[] = [];
   for (const x of sales.rows) {
     const at = new Date(x["at"] as string).toISOString();
-    if (x["channel"] === "store")
+    if (x["channel"] === "store" || x["channel"] === "deposit")
       entries.push({
         at,
         kind: "sale",
         title: `Penjualan toko: ${String(x["name"])}`,
         amountIdr: Number(x["sell_price_idr"]) - Number(x["wholesale_idr"]),
-        note: "Untung masuk saldo penjualan",
+        note:
+          x["channel"] === "deposit"
+            ? "Dibayar pelanggan langsung ke Anda"
+            : "Untung masuk saldo penjualan",
       });
     else
       entries.push({
@@ -1550,7 +1622,7 @@ export async function getDashboardStatsHandler() {
       sales: os.reduce((n, x) => n + Number(x["sales"]), 0),
       profit: os.reduce((n, x) => n + Number(x["profit"]), 0),
       storeOrders: os
-        .filter((x) => x["channel"] === "store")
+        .filter((x) => x["channel"] === "store" || x["channel"] === "deposit")
         .reduce((n, x) => n + Number(x["n"]), 0),
     };
   });

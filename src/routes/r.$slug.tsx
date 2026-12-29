@@ -1,6 +1,7 @@
 import { errorMessage } from "@/lib/error-message";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useState } from "react";
+import { saveGuestAccess } from "@/lib/orders";
 import { checkStorePromo, createStoreOrder, getPublicStore } from "@/lib/reseller.fn";
 import { rupiah } from "@/lib/pricing";
 
@@ -86,6 +87,11 @@ function StorePage() {
   const [promoOff, setPromoOff] = useState<number | null>(null);
   const [form, setForm] = useState({ email: "", whatsapp: "" });
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{
+    orderId: string;
+    amountIdr: number;
+    sellerWhatsapp: string;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [key] = useState(() => crypto.randomUUID());
   const checkout = async (packageCode: string) => {
@@ -101,7 +107,8 @@ function StorePage() {
           promoCode: promoOff ? promo : undefined,
         },
       } as never);
-      window.location.href = r.paymentUrl;
+      saveGuestAccess(r.orderId, r.accessToken);
+      setDone({ orderId: r.orderId, amountIdr: r.amountIdr, sellerWhatsapp: r.sellerWhatsapp });
     } catch (e) {
       setError(errorMessage(e, "Pesanan gagal. Coba lagi."));
       setBusy(false);
@@ -124,7 +131,7 @@ function StorePage() {
         </p>
         <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[12px] font-medium opacity-95">
           <li>✓ Dikirim ke email</li>
-          <li>✓ Bayar QRIS</li>
+          <li>✓ Langsung dikirim</li>
           <li>✓ Tanpa roaming mahal</li>
         </ul>
       </header>
@@ -258,7 +265,7 @@ function StorePage() {
       </ul>
       <footer className="border-t border-border/60 bg-background px-4 py-4 text-[12px] text-muted-foreground">
         <p>
-          Bayar aman dengan QRIS. Butuh bantuan?{" "}
+          Pembayaran langsung ke penjual. Butuh bantuan?{" "}
           <a className="font-semibold underline" href={`https://wa.me/${wa}`}>
             WhatsApp {store.name}
           </a>
@@ -311,7 +318,38 @@ function StorePage() {
         </div>
       )}
 
-      {chosen && (
+      {done && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40">
+          <div
+            role="dialog"
+            aria-label="Pesanan berhasil"
+            className="w-full max-w-md space-y-3 rounded-t-3xl bg-background p-4 pb-6"
+          >
+            <p className="text-[17px] font-bold">Pesanan diterima</p>
+            <p className="text-[13px] text-muted-foreground">
+              eSIM sedang disiapkan dan dikirim ke email Anda. Selesaikan pembayaran{" "}
+              <b>{rupiah(done.amountIdr)}</b> langsung ke penjual.
+            </p>
+            <a
+              href={`https://wa.me/${done.sellerWhatsapp.replace(/^0/, "62").replace(/[^0-9]/g, "")}?text=${encodeURIComponent(
+                `Halo, saya sudah memesan eSIM di toko ${store.name}. Saya mau bayar ${rupiah(done.amountIdr)}. Kode pesanan: ${done.orderId.slice(0, 8).toUpperCase()}`,
+              )}`}
+              className="block min-h-12 w-full rounded-xl py-3 text-center text-[15px] font-semibold text-white"
+              style={{ backgroundColor: brand }}
+            >
+              Bayar lewat WhatsApp penjual
+            </a>
+            <a
+              href={`/receipt/${done.orderId}`}
+              className="block w-full rounded-xl bg-muted py-3 text-center text-[14px] font-semibold"
+            >
+              Lihat eSIM saya
+            </a>
+          </div>
+        </div>
+      )}
+
+      {chosen && !done && (
         <div
           className="fixed inset-0 z-40 flex items-end justify-center bg-black/40"
           onClick={() => setBuying(null)}
@@ -389,10 +427,11 @@ function StorePage() {
               className="min-h-12 w-full rounded-xl text-[15px] font-semibold text-white disabled:opacity-50"
               style={{ backgroundColor: brand }}
             >
-              {busy ? "Memproses…" : `Bayar ${rupiah(chosen.priceIdr)} dengan QRIS`}
+              {busy ? "Memproses…" : `Pesan sekarang ${rupiah(chosen.priceIdr)}`}
             </button>
             <p className="text-center text-[11px] text-muted-foreground">
-              eSIM dikirim otomatis setelah pembayaran terkonfirmasi.
+              eSIM langsung dikirim ke email Anda. Pembayaran dilakukan langsung ke penjual lewat
+              WhatsApp setelah memesan.
             </p>
           </div>
         </div>

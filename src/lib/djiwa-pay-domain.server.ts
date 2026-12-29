@@ -1,6 +1,8 @@
 import { createHmac } from "node:crypto";
 
-const ENDPOINT = "https://api.djiwatentram.web.id/api/customer/travel-domain-payment";
+const BASE = "https://api.djiwatentram.web.id/api/customer";
+const ENDPOINT = `${BASE}/travel-domain-payment`;
+const RESELLER_ENDPOINT = `${BASE}/travel-reseller-payment`;
 
 export type DomainPayOutcome =
   | { kind: "ok"; transactionId: string }
@@ -9,14 +11,18 @@ export type DomainPayOutcome =
   | { kind: "unauthorized" }
   | { kind: "unknown" };
 
-async function call(body: Record<string, unknown>, cookie: string): Promise<DomainPayOutcome> {
+async function call(
+  body: Record<string, unknown>,
+  cookie: string,
+  endpoint: string = ENDPOINT,
+): Promise<DomainPayOutcome> {
   const secret = process.env["DJIWA_TRAVEL_WALLET_PAYMENT_SECRET"]?.trim() ?? "";
   if (Buffer.byteLength(secret, "utf8") < 32) return { kind: "unknown" };
   const raw = JSON.stringify(body);
   const timestamp = String(Date.now());
   const signature = createHmac("sha256", secret).update(`${timestamp}.${raw}`).digest("hex");
   try {
-    const res = await fetch(ENDPOINT, {
+    const res = await fetch(endpoint, {
       method: "POST",
       headers: {
         accept: "application/json",
@@ -48,3 +54,10 @@ export const chargeDomainOrder = (domainOrderId: string, amount: number, cookie:
 /** Return exactly the original debit. Signed server-to-server; idempotent. */
 export const refundDomainOrder = (domainOrderId: string) =>
   call({ action: "refund", domainOrderId }, "");
+
+/** Debit the reseller's deposit for a store sale. Server-signed: the buyer is a guest with no session. */
+export const chargeResellerStoreOrder = (orderId: string, customerId: string, amount: number) =>
+  call({ action: "charge", orderId, customerId, amount }, "", RESELLER_ENDPOINT);
+
+export const refundResellerStoreOrder = (orderId: string) =>
+  call({ action: "refund", orderId }, "", RESELLER_ENDPOINT);
