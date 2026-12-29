@@ -180,7 +180,7 @@ export async function getTrafficDashboardHandler(
       q(`${sales} select coalesce(e.path, 'Tidak terlacak') as label, sum(s.amount)::numeric as value, count(*)::int as orders
            from sales s left join site_events e on e.event_name='order_start' and e.target = s.id
           where s.at >= ${SINCE} and s.at < ${UNTIL} group by 1 order by value desc limit 6`),
-      q(`${sales} select s.at::text as at, s.label, s.status, s.amount::numeric as amount,
+      q(`${sales} select to_char(s.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, s.label, s.status, s.amount::numeric as amount,
                 coalesce(nullif(e.utm_source,''), nullif(e.referrer_host,''), case when e.id is null then 'Tidak terlacak' else '(langsung)' end) as source
            from sales s left join site_events e on e.event_name='order_start' and e.target = s.id
           order by s.at desc limit 8`),

@@ -73,7 +73,7 @@ export async function trafficInsight(r: ResolvedRange): Promise<TrafficInsight> 
            from site_events where ${pv} and ${inRange} group by 1`),
       q(`select extract(hour from created_at at time zone '${TZ}')::int as label, count(distinct session_id)::int as value
            from site_events where ${pv} and ${inRange} group by 1`),
-      q(`select created_at::text as at, path, coalesce(device,'other') as device, coalesce(browser,'Lainnya') as browser,
+      q(`select to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, path, coalesce(device,'other') as device, coalesce(browser,'Lainnya') as browser,
                 coalesce(standalone, false) as app, left(md5(${visitor}), 6) as visitor
            from site_events where ${pv} order by created_at desc limit 30`),
     ]);
