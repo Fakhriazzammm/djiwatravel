@@ -123,8 +123,8 @@ export async function registerResellerHandler({ data }: { data: unknown }) {
   if (await findReseller(user.id)) throw new Error("Anda sudah mendaftar sebagai reseller.");
   try {
     const r = await pool.query(
-      `insert into resellers (auth_subject, name, slug, whatsapp, brand_color)
-       values ($1,$2,$3,$4,$5) returning *`,
+      `insert into resellers (auth_subject, name, slug, whatsapp, brand_color, status, approved_at)
+       values ($1,$2,$3,$4,$5,'approved',now()) returning *`,
       [user.id, input.name, slug, input.whatsapp.replace(/[^0-9+]/g, ""), input.brandColor],
     );
     return mapReseller(r.rows[0]);
