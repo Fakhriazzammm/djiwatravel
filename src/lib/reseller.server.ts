@@ -11,6 +11,7 @@ import {
   quoteDomain,
   registerDomain,
 } from "./helipod-domain.server";
+import { chargeDomainOrder, refundDomainOrder } from "./djiwa-pay-domain.server";
 import { BUNDLE_GROUPS, BUNDLE_GROUP_ORDER, classifyBundle } from "./multi-country";
 import { TRAVEL_VPS_IP } from "./reseller-host.server";
 import { getAuthenticatedUser } from "./customer-session.fn";
@@ -1282,16 +1283,46 @@ export async function requestDomainPurchaseHandler({ data }: { data: unknown }) 
     throw new Error("Gagal mengecek domain, coba lagi.");
   }
   if (!q.available || !("priceIdr" in q)) throw new Error("Domain tidak tersedia.");
+  let orderId: string;
   try {
-    await pool.query(
-      `insert into reseller_domain_orders (reseller_id, domain, cost_idr, price_idr) values ($1,$2,$3,$4)`,
+    const ins = await pool.query(
+      `insert into reseller_domain_orders (reseller_id, domain, cost_idr, price_idr) values ($1,$2,$3,$4) returning id`,
       [reseller.id, q.domain, q.costIdr, q.priceIdr],
     );
+    orderId = String(ins.rows[0]["id"]);
   } catch (e) {
     if ((e as { code?: string }).code === "23505") throw new Error("Domain itu sudah diajukan.");
     throw e;
   }
-  return { ok: true as const, priceIdr: q.priceIdr };
+  // Pay the price from the reseller's Djiwa Pay deposit first; nothing is bought without payment.
+  const { getRequestHeader } = await import("@tanstack/react-start/server");
+  const paid = await chargeDomainOrder(orderId, q.priceIdr, getRequestHeader("cookie") ?? "");
+  if (paid.kind !== "ok") {
+    await pool.query("delete from reseller_domain_orders where id = $1 and paid_at is null", [
+      orderId,
+    ]);
+    if (paid.kind === "insufficient_balance")
+      throw new Error("Saldo deposit kurang. Isi saldo dulu, lalu ajukan lagi.");
+    if (paid.kind === "blocked") throw new Error("Dompet Djiwa Pay Anda sedang dibatasi.");
+    if (paid.kind === "unauthorized")
+      throw new Error("Sesi Djiwa Pay berakhir. Masuk ulang lalu coba lagi.");
+    throw new Error(
+      "Pembayaran dari deposit belum bisa dipastikan. Saldo tidak dipotong, coba lagi.",
+    );
+  }
+  await pool.query(
+    "update reseller_domain_orders set pay_ref = $2, paid_at = now() where id = $1",
+    [orderId, paid.transactionId],
+  );
+  // Buy right away. If Helipod fails the order stays paid and waiting; Admin can retry or cancel (refund).
+  let purchased = false;
+  try {
+    await fulfillDomainOrder(orderId);
+    purchased = true;
+  } catch {
+    /* error is stored on the order */
+  }
+  return { ok: true as const, priceIdr: q.priceIdr, purchased };
 }
 
 export async function getMyDomainOrdersHandler() {
@@ -1335,6 +1366,47 @@ export async function getAdminDomainOrdersHandler() {
   };
 }
 
+/** Claim a paid order, register the domain at Helipod, point DNS and queue HTTPS. */
+async function fulfillDomainOrder(id: string) {
+  // Claim first so two clicks can never register (and bill) the same domain twice.
+  const claimed = await pool.query(
+    `update reseller_domain_orders set status = 'purchased', processed_at = now()
+      where id = $1 and status = 'requested' and paid_at is not null returning reseller_id, domain`,
+    [id],
+  );
+  const row = claimed.rows[0];
+  if (!row) throw new Error("Permintaan tidak ada, belum dibayar, atau sudah diproses.");
+  const domain = String(row["domain"]);
+  try {
+    const reg = await registerDomain(domain);
+    let dns = "DNS belum diatur: arahkan A @ dan www ke " + TRAVEL_VPS_IP + ".";
+    if (reg.id) {
+      try {
+        await pointDomainAt(reg.id, TRAVEL_VPS_IP);
+        dns = "DNS sudah mengarah ke server. HTTPS dipasang otomatis dalam beberapa menit.";
+      } catch {
+        /* purchase succeeded; Admin fixes DNS by hand */
+      }
+    }
+    await pool.query(
+      "update reseller_domain_orders set helipod_domain_id=$2, dns_note=$3, error=null where id=$1",
+      [id, reg.id, dns],
+    );
+    await pool.query(
+      "update resellers set custom_domain=$2, custom_domain_status='pending', updated_at=now() where id=$1",
+      [String(row["reseller_id"]), domain],
+    );
+    return { domain, note: dns };
+  } catch (e) {
+    // Registration failed: release the claim so it can be retried or cancelled (with refund).
+    await pool.query(
+      "update reseller_domain_orders set status='requested', processed_at=null, error=$2 where id=$1",
+      [id, e instanceof Error ? e.message.slice(0, 300) : "gagal"],
+    );
+    throw e;
+  }
+}
+
 export async function processDomainOrderHandler({ data }: { data: unknown }) {
   const input = z
     .object({ id: z.string().uuid(), action: z.enum(["purchase", "cancel"]) })
@@ -1342,45 +1414,34 @@ export async function processDomainOrderHandler({ data }: { data: unknown }) {
     .parse(data);
   await requireAdmin();
   const actor = (await getAdminEmailHandler()) ?? "admin";
-  // Claim first so two clicks can never register (and bill) the same domain twice.
-  const claimed = await pool.query(
-    `update reseller_domain_orders set status = $2, processed_at = now()
-      where id = $1 and status = 'requested' returning reseller_id, domain`,
-    [input.id, input.action === "cancel" ? "cancelled" : "purchased"],
-  );
-  const row = claimed.rows[0];
-  if (!row) throw new Error("Permintaan tidak ada atau sudah diproses.");
-  const domain = String(row["domain"]);
-  const resellerId = String(row["reseller_id"]);
   let note: string | null = null;
+  let domain = "";
   if (input.action === "purchase") {
-    try {
-      const reg = await registerDomain(domain);
-      let dns = "DNS belum diatur: arahkan A @ dan www ke " + TRAVEL_VPS_IP + ".";
-      if (reg.id) {
-        try {
-          await pointDomainAt(reg.id, TRAVEL_VPS_IP);
-          dns = "DNS sudah mengarah ke server.";
-        } catch {
-          /* purchase succeeded; Admin fixes DNS by hand */
-        }
+    const r = await fulfillDomainOrder(input.id);
+    domain = r.domain;
+    note = r.note;
+  } else {
+    const claimed = await pool.query(
+      `update reseller_domain_orders set status = 'cancelled', processed_at = now()
+        where id = $1 and status = 'requested' returning domain, paid_at, refunded_at`,
+      [input.id],
+    );
+    const row = claimed.rows[0];
+    if (!row) throw new Error("Permintaan tidak ada atau sudah diproses.");
+    domain = String(row["domain"]);
+    if (row["paid_at"] && !row["refunded_at"]) {
+      const refund = await refundDomainOrder(input.id);
+      if (refund.kind !== "ok") {
+        await pool.query(
+          "update reseller_domain_orders set status='requested', processed_at=null where id=$1",
+          [input.id],
+        );
+        throw new Error("Refund ke deposit reseller gagal, pembatalan dibatalkan. Coba lagi.");
       }
-      note = dns;
-      await pool.query(
-        "update reseller_domain_orders set helipod_domain_id=$2, dns_note=$3 where id=$1",
-        [input.id, reg.id, dns],
-      );
-      await pool.query(
-        "update resellers set custom_domain=$2, custom_domain_status='pending', updated_at=now() where id=$1",
-        [resellerId, domain],
-      );
-    } catch (e) {
-      // Registration failed: release the claim so it can be retried or cancelled.
-      await pool.query(
-        "update reseller_domain_orders set status='requested', processed_at=null, error=$2 where id=$1",
-        [input.id, e instanceof Error ? e.message.slice(0, 300) : "gagal"],
-      );
-      throw e;
+      await pool.query("update reseller_domain_orders set refunded_at = now() where id = $1", [
+        input.id,
+      ]);
+      note = "Dana dikembalikan ke deposit reseller.";
     }
   }
   await recordAdminAction({

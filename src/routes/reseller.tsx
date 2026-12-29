@@ -813,7 +813,7 @@ function BuyDomain() {
   };
   if (orders && !orders.configured && orders.orders.length === 0) return null;
   const label = {
-    requested: "Menunggu pembayaran dan pembelian",
+    requested: "Dibayar, menunggu pembelian",
     purchased: "Dibeli",
     failed: "Gagal",
     cancelled: "Dibatalkan",
@@ -860,9 +860,13 @@ function BuyDomain() {
                 className={`${btnPrimary} mt-2 w-full`}
                 onClick={() =>
                   run(async () => {
-                    await requestDomainPurchase({ data: { domain: quote.domain } } as never);
+                    const res = await requestDomainPurchase({
+                      data: { domain: quote.domain },
+                    } as never);
                     setMsg(
-                      "Permintaan dikirim. Admin menghubungi Anda lewat WhatsApp untuk pembayaran, lalu domain dibeli dan DNS diatur.",
+                      res.purchased
+                        ? "Domain dibeli dan dibayar dari deposit. DNS diatur otomatis dan HTTPS aktif dalam beberapa menit."
+                        : "Pembayaran dari deposit berhasil. Pembelian domain sedang diproses Admin; jika dibatalkan, dana kembali ke deposit.",
                     );
                     setQuote(null);
                     setName("");
@@ -870,7 +874,7 @@ function BuyDomain() {
                   })
                 }
               >
-                Ajukan pembelian
+                Beli dengan saldo deposit
               </button>
             </>
           ) : (

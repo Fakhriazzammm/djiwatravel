@@ -246,7 +246,7 @@ function AdminResellers() {
                       )
                     }
                   >
-                    Sudah dibayar, beli
+                    Coba beli lagi
                   </button>
                   <button
                     className={btn}
@@ -254,7 +254,7 @@ function AdminResellers() {
                     onClick={() =>
                       run(
                         () => processDomainOrder({ data: { id: o.id, action: "cancel" } } as never),
-                        "Dibatalkan.",
+                        "Dibatalkan, dana dikembalikan ke deposit.",
                       )
                     }
                   >
