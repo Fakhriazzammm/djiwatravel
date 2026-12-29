@@ -192,6 +192,18 @@ function TravelGuideDetail() {
             </p>
           </section>
         )}
+        {guide.relatedDestinations[0] && (
+          <Link
+            to="/destination/$code"
+            params={{ code: guide.relatedDestinations[0].code }}
+            className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-brand-red px-4 py-3 text-white"
+          >
+            <span className="text-sm font-semibold leading-snug">
+              Perlu internet saat di sana? {guide.relatedDestinations[0].label}
+            </span>
+            <span className="shrink-0 text-xs font-bold">Pilih paket ›</span>
+          </Link>
+        )}
         <div className="mt-4 space-y-3 text-[15px] leading-7 text-foreground">
           {guide.paragraphs.map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>
