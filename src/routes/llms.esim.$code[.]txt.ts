@@ -11,9 +11,11 @@ import { getPublicEsimCatalog } from "@/lib/seo-indexability.server";
 export const Route = createFileRoute("/llms/esim/$code.txt")({
   server: {
     handlers: {
-      GET: async ({ params }) => {
+      GET: async ({ request }) => {
         const { config } = await readGeoConfig();
-        const code = params.code.toUpperCase();
+        const code = (
+          new URL(request.url).pathname.match(/\/llms\/esim\/([^/]+?)(?:\.txt)?$/)?.[1] ?? ""
+        ).toUpperCase();
         if (!config.aiSearchEnabled || !/^[A-Z]{2}$/.test(code)) {
           return new Response("Not found", { status: 404 });
         }
