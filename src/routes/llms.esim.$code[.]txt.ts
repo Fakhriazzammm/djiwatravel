@@ -24,6 +24,12 @@ export const Route = createFileRoute("/llms/esim/$code.txt")({
           catalog?.syncedAt && isCatalogPriceCurrent(catalog.syncedAt)
             ? { syncedAt: catalog.syncedAt, packages: catalog.plans.map(({ package: p }) => p) }
             : null;
+        if (
+          esim &&
+          !esim.packages.some((p) => p.locationCodes.some((c) => c.toUpperCase() === code))
+        ) {
+          return new Response("Not found", { status: 404 });
+        }
         const name = localizedCountryName(code, code);
         const body = [
           `# Paket eSIM ${name} — Djiwa Travel`,
