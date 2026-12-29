@@ -357,7 +357,7 @@ function Dashboard({ data }: { data: DashData }) {
             </p>
             <p className="mb-2 text-[11px] text-muted-foreground">Bisa ditarik</p>
             <a
-              href="#tarik"
+              href="/reseller/tarik"
               className="flex min-h-9 items-center justify-center rounded-[10px] bg-secondary text-[13px] font-semibold"
             >
               Tarik
@@ -395,8 +395,10 @@ function Dashboard({ data }: { data: DashData }) {
           {(
             [
               ["#pesan", "Pesan eSIM manual"],
+              ["/reseller/isi-saldo", "Isi saldo deposit"],
+              ["/reseller/tarik", "Tarik saldo penjualan"],
               ["/reseller/harga", "Atur harga jual"],
-              ["#domain", "Domain toko"],
+              ["/reseller/domain", "Domain toko (sendiri atau beli)"],
               ["/reseller/bagikan", "Bagikan toko dan kode promo"],
               ["/reseller/mutasi", "Mutasi saldo"],
               ["/reseller/laporan", "Laporan penjualan"],
@@ -421,9 +423,6 @@ function Dashboard({ data }: { data: DashData }) {
             );
           })}
         </nav>
-
-        <div id="tarik" />
-        <SalesCard />
 
         <section id="pesan" className={`${card} space-y-2`}>
           <h2 className="text-[15px] font-semibold">Pesan eSIM untuk pelanggan</h2>
@@ -517,9 +516,6 @@ function Dashboard({ data }: { data: DashData }) {
             </button>
           </div>
         </section>
-
-        <div id="domain" />
-        <DomainCard current={r.customDomain} status={r.customDomainStatus} />
 
         <section className={card}>
           <h2 className="text-[15px] font-semibold">Pesanan terbaru</h2>
@@ -623,7 +619,7 @@ function PackageCard({
   );
 }
 
-function SalesCard() {
+export function SalesCard() {
   const [sales, setSales] = useState<Awaited<ReturnType<typeof getResellerSales>> | null>(null);
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({
@@ -731,7 +727,7 @@ function SalesCard() {
   );
 }
 
-function DomainCard({ current, status }: { current: string | null; status: string }) {
+export function DomainCard({ current, status }: { current: string | null; status: string }) {
   const [domain, setDomain] = useState(current ?? "");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
