@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-r
 import { useEffect, useState } from "react";
 import { getCustomerWallet } from "@/lib/customer-wallet.fn";
 import { BackBar, Page, btnPrimary, btnSoft } from "@/components/shell";
+import { ResellerStats } from "@/components/reseller-dashboard-stats";
 import { CustomerAuth } from "@/components/customer-auth";
 import {
   checkResellerSlug,
@@ -391,10 +392,12 @@ function Dashboard({ data }: { data: DashData }) {
           </p>
         </section>
 
+        <ResellerStats markupPercent={r.markupPercent} />
+
         <p className="px-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
           Aksi cepat
         </p>
-        <nav className="flex flex-col rounded-2xl bg-card">
+        <nav className="grid grid-cols-2 gap-2.5">
           {(
             [
               ["#pesan", "Pesan eSIM manual"],
@@ -408,7 +411,7 @@ function Dashboard({ data }: { data: DashData }) {
             ] as const
           ).map(([to, label]) => {
             const cls =
-              "flex min-h-11 items-center justify-between border-b border-border/50 px-3 text-[14px] last:border-b-0";
+              "flex min-h-14 items-center justify-between gap-2 rounded-2xl bg-card px-3 text-[13px] font-semibold leading-tight";
             return to.startsWith("#") ? (
               <a key={to} href={to} className={cls}>
                 <span>{label}</span>

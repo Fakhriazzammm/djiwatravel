@@ -438,6 +438,7 @@ export async function getPublicStoreHandler({ data }: { data: unknown }) {
   const reseller = mapReseller(r.rows[0]);
   const { config } = await readResellerPricing();
   const tier = resellerTier(await orders30d(reseller.id), config);
+  void bumpTraffic(reseller.id, "views");
   const catalog = await getResellerCatalog();
   const all = catalog.packages.filter((p) => p.available !== false && isRecommendablePackage(p));
 
@@ -811,6 +812,7 @@ export async function createStoreOrderHandler({ data }: { data: unknown }) {
   ]);
   if (!r.rows[0]) throw new Error("Toko tidak aktif.");
   const reseller = mapReseller(r.rows[0]);
+  void bumpTraffic(reseller.id, "checkouts");
   const { config } = await readResellerPricing();
   const tier = resellerTier(await orders30d(reseller.id), config);
   const ov = await pool.query(
@@ -1416,4 +1418,93 @@ export async function applyBulkMarkupHandler({ data }: { data: unknown }) {
     client.release();
   }
   return { ok: true as const };
+}
+
+// ------------------------------------------------------------------ dashboard analytics
+
+/** Fire-and-forget counter; analytics must never break the shop. */
+async function bumpTraffic(resellerId: string, col: "views" | "checkouts") {
+  try {
+    await pool.query(
+      `insert into reseller_store_traffic (reseller_id, day, ${col}) values ($1, (now() at time zone 'Asia/Jakarta')::date, 1)
+       on conflict (reseller_id, day) do update set ${col} = reseller_store_traffic.${col} + 1`,
+      [resellerId],
+    );
+  } catch {
+    /* ignore */
+  }
+}
+
+export async function getDashboardStatsHandler() {
+  const { reseller } = await requireApprovedReseller();
+  const id = reseller.id;
+  const [traffic, orders, top, pending, prices, promos] = await Promise.all([
+    pool.query(
+      `select day::text d, views, checkouts from reseller_store_traffic
+        where reseller_id=$1 and day > (now() at time zone 'Asia/Jakarta')::date - 28`,
+      [id],
+    ),
+    pool.query(
+      `select (o.created_at at time zone 'Asia/Jakarta')::date::text d, ro.channel,
+              count(*)::int n, coalesce(sum(ro.sell_price_idr),0)::bigint sales,
+              coalesce(sum(ro.sell_price_idr - ro.wholesale_idr),0)::bigint profit
+         from reseller_orders ro join customer_orders o on o.id = ro.order_id
+        where ro.reseller_id=$1 and o.status in ${PAID_STATUSES}
+          and o.created_at > now() - interval '28 days' group by 1,2`,
+      [id],
+    ),
+    pool.query(
+      `select coalesce(max(i.package_name_snapshot), ro.package_code) name, count(*)::int n,
+              coalesce(sum(ro.sell_price_idr - ro.wholesale_idr),0)::bigint profit
+         from reseller_orders ro join customer_orders o on o.id = ro.order_id
+         left join customer_order_items i on i.order_id = o.id
+        where ro.reseller_id=$1 and o.status in ${PAID_STATUSES} and o.created_at > now() - interval '28 days'
+        group by ro.package_code order by n desc, profit desc limit 5`,
+      [id],
+    ),
+    pool.query(
+      `select count(*)::int n from reseller_orders ro join customer_orders o on o.id = ro.order_id
+        where ro.reseller_id=$1 and ro.channel='store' and o.status in ('PAYMENT_PENDING','ORDER_CREATED')`,
+      [id],
+    ),
+    pool.query("select count(*)::int n from reseller_prices where reseller_id=$1", [id]),
+    pool.query("select count(*)::int n from reseller_promo_codes where reseller_id=$1 and active", [
+      id,
+    ]),
+  ]);
+  const days: string[] = [];
+  for (let i = 27; i >= 0; i--) {
+    const d = new Date(Date.now() + 7 * 3600_000 - i * 86400_000);
+    days.push(d.toISOString().slice(0, 10));
+  }
+  const t = new Map(traffic.rows.map((x) => [String(x["d"]), x] as const));
+  const series = days.map((d) => {
+    const tr = t.get(d);
+    const os = orders.rows.filter((x) => String(x["d"]) === d);
+    return {
+      day: d,
+      views: Number(tr?.["views"] ?? 0),
+      checkouts: Number(tr?.["checkouts"] ?? 0),
+      orders: os.reduce((n, x) => n + Number(x["n"]), 0),
+      sales: os.reduce((n, x) => n + Number(x["sales"]), 0),
+      profit: os.reduce((n, x) => n + Number(x["profit"]), 0),
+      storeOrders: os
+        .filter((x) => x["channel"] === "store")
+        .reduce((n, x) => n + Number(x["n"]), 0),
+    };
+  });
+  return {
+    series,
+    top: top.rows.map((x) => ({
+      name: String(x["name"]),
+      n: Number(x["n"]),
+      profitIdr: Number(x["profit"]),
+    })),
+    pendingStore: Number(pending.rows[0]?.["n"] ?? 0),
+    setup: {
+      pricesSet: Number(prices.rows[0]?.["n"] ?? 0) > 0,
+      hasPromo: Number(promos.rows[0]?.["n"] ?? 0) > 0,
+      hasDomain: Boolean(reseller.customDomain),
+    },
+  };
 }

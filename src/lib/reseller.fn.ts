@@ -146,3 +146,7 @@ export const applyBulkMarkup = createServerFn({ method: "POST" })
   .handler(async ({ data }) =>
     (await import("./reseller.server")).applyBulkMarkupHandler({ data }),
   );
+
+export const getResellerDashboardStats = createServerFn({ method: "GET" }).handler(async () =>
+  (await import("./reseller.server")).getDashboardStatsHandler(),
+);
