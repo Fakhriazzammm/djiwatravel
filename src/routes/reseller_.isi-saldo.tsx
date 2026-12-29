@@ -2,7 +2,7 @@ import { errorMessage } from "@/lib/error-message";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { BackBar, Page } from "@/components/shell";
-import { beginDjiwaPayTopup } from "@/lib/djiwa-pay-topup-client";
+import { beginDjiwaPayTopup, resetDjiwaPayTopupIdempotency } from "@/lib/djiwa-pay-topup-client";
 import { getCustomerWallet } from "@/lib/customer-wallet.fn";
 import { useBetterAuthUser } from "@/lib/use-better-auth-user";
 import { rupiah } from "@/lib/pricing";
@@ -38,6 +38,8 @@ function TopupPage() {
     setBusy(true);
     setError(null);
     try {
+      // Every click is a new invoice; a stored key from an earlier attempt is rejected as a duplicate.
+      resetDjiwaPayTopupIdempotency(user.id);
       const t = await beginDjiwaPayTopup(amount, user.id);
       window.location.href = t.invoice_url;
     } catch (e) {

@@ -123,10 +123,14 @@ async function createDjiwaPayTopupForAuthenticatedUser(
   });
   const raw = await response.json().catch(() => null);
   if (!response.ok) {
+    // Pay answers either {error: "text"} or {error: {code, message}}.
+    const err = raw && typeof raw === "object" && "error" in raw ? raw.error : null;
     const message =
-      raw && typeof raw === "object" && "error" in raw && typeof raw.error === "string"
-        ? raw.error
-        : "Top up belum dapat dibuat. Coba lagi.";
+      typeof err === "string"
+        ? err
+        : err && typeof err === "object" && "message" in err && typeof err.message === "string"
+          ? err.message
+          : "Top up belum dapat dibuat. Coba lagi.";
     throw new Error(message);
   }
   return parseCanonicalTopupResponse(raw);
