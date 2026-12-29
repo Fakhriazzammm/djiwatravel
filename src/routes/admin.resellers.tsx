@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { requireAdmin } from "@/lib/admin-guard";
@@ -54,7 +55,7 @@ function AdminResellers() {
       setSuspending(null);
       await router.invalidate();
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : "Terjadi kesalahan.");
+      setNotice(errorMessage(e, "Terjadi kesalahan."));
     } finally {
       setBusy(false);
     }

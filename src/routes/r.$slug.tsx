@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useState } from "react";
 import { checkStorePromo, createStoreOrder, getPublicStore } from "@/lib/reseller.fn";
@@ -102,7 +103,7 @@ function StorePage() {
       } as never);
       window.location.href = r.paymentUrl;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Pesanan gagal. Coba lagi.");
+      setError(errorMessage(e, "Pesanan gagal. Coba lagi."));
       setBusy(false);
     }
   };

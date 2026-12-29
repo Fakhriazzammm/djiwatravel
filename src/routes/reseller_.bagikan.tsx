@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
@@ -57,7 +58,7 @@ function SharePage() {
       setMsg(ok);
       await router.invalidate();
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Gagal.");
+      setMsg(errorMessage(e, "Gagal."));
     } finally {
       setBusy(false);
     }

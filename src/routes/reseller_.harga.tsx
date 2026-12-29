@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { BackBar, Page } from "@/components/shell";
@@ -28,7 +29,7 @@ function PricePage() {
       setMsg("Harga disimpan. Pesanan yang sudah masuk tidak berubah.");
       await router.invalidate();
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Gagal menyimpan.");
+      setMsg(errorMessage(e, "Gagal menyimpan."));
     } finally {
       setBusy(false);
     }

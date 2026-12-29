@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { getCustomerWallet } from "@/lib/customer-wallet.fn";
@@ -128,7 +129,7 @@ function Signup({ onDone }: { onDone: () => void }) {
       await registerReseller({ data: { ...form, slug: slugify(form.slug) } } as never);
       onDone();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Pendaftaran gagal. Coba lagi.");
+      setError(errorMessage(e, "Pendaftaran gagal. Coba lagi."));
     } finally {
       setBusy(false);
     }
@@ -267,7 +268,7 @@ function Dashboard({ data }: { data: DashData }) {
     try {
       await task();
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : "Terjadi kesalahan, coba lagi.");
+      setNotice(errorMessage(e, "Terjadi kesalahan, coba lagi."));
     } finally {
       setBusy(false);
     }
@@ -647,7 +648,7 @@ function SalesCard() {
       setMsg("Permintaan penarikan dikirim, menunggu Admin.");
       await load();
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Gagal mengajukan penarikan.");
+      setMsg(errorMessage(e, "Gagal mengajukan penarikan."));
     } finally {
       setBusy(false);
     }
@@ -743,7 +744,7 @@ function DomainCard({ current, status }: { current: string | null; status: strin
         `Terkirim. Arahkan A record domain ke ${r.ip}. Admin akan memverifikasi dan memasang sertifikat HTTPS.`,
       );
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Gagal.");
+      setMsg(errorMessage(e, "Gagal."));
     } finally {
       setBusy(false);
     }
@@ -803,7 +804,7 @@ function BuyDomain() {
     try {
       await task();
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Gagal.");
+      setMsg(errorMessage(e, "Gagal."));
     } finally {
       setBusy(false);
     }

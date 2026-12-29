@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { BackBar, Page } from "@/components/shell";
@@ -40,7 +41,7 @@ function TopupPage() {
       const t = await beginDjiwaPayTopup(amount, user.id);
       window.location.href = t.invoice_url;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Top up gagal. Coba lagi.");
+      setError(errorMessage(e, "Top up gagal. Coba lagi."));
       setBusy(false);
     }
   };

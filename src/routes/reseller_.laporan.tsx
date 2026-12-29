@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { BackBar, Page } from "@/components/shell";
@@ -23,7 +24,7 @@ function ReportPage() {
     setError(null);
     getResellerReport({ data: { days } } as never)
       .then(setData)
-      .catch((e) => setError(e instanceof Error ? e.message : "Gagal memuat laporan."));
+      .catch((e) => setError(errorMessage(e, "Gagal memuat laporan.")));
   }, [days]);
   const max = Math.max(1, ...(data?.bars ?? [0]));
   const unit = days === 7 ? "hr" : days === 30 ? "mg" : "bln";
