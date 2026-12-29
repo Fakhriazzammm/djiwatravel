@@ -57,15 +57,18 @@ export function splitDomain(domain: string) {
   return { domain: d, ext: `.${ext}` };
 }
 
+type PriceRow = {
+  domain_extension: { extension: string };
+  registration: Record<string, number>;
+};
+
 export async function quoteDomain(domain: string) {
   const { domain: d, ext } = splitDomain(domain);
   const found = await call<{ available?: number | boolean; name?: string }>(
     `/domains/search?domain=${encodeURIComponent(d)}`,
   );
-  const prices =
-    await call<{ domain_extension: { extension: string }; registration: Record<string, number> }[]>(
-      "/domains/prices",
-    );
+  const raw = await call<PriceRow[] | { data?: PriceRow[] }>("/domains/prices");
+  const prices = Array.isArray(raw) ? raw : (raw.data ?? []);
   const row = prices.find((p) => p.domain_extension.extension === ext);
   const cost = row?.registration["1"];
   const available = Boolean(found.available);
