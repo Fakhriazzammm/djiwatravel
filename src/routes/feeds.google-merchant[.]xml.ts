@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { dailyPlanFundedGbLabel, isDailyPlanName } from "@/lib/daily-plan-cap";
 import { destinationOgImage } from "@/lib/destination-artwork";
 import { readGeoConfig } from "@/lib/geo-config.server";
 import {
@@ -35,7 +36,13 @@ export const Route = createFileRoute("/feeds/google-merchant.xml")({
             const place = single
               ? (packageDestinationLabel(pkg) ?? pkg.name)
               : packageCoverageLabel(pkg);
-            const title = `eSIM ${place} ${packageDataLabel(pkg)} ${pkg.durationDays} hari`;
+            // Daily-quota plans renew their data every day but are funded for a few days only, so the
+            // listing must say so instead of presenting "N days" of validity.
+            const daily = isDailyPlanName(pkg.name);
+            const quota = daily
+              ? `${packageDataLabel(pkg)} per hari (kuota harian, total ${dailyPlanFundedGbLabel(pkg.volumeBytes)})`
+              : `${packageDataLabel(pkg)} ${pkg.durationDays} hari`;
+            const title = `eSIM ${place} ${quota}`;
             const image = destinationOgImage(
               single ? (pkg.locationCodes[0] ?? "") : "",
               SEO_BASE_URL,
@@ -44,7 +51,7 @@ export const Route = createFileRoute("/feeds/google-merchant.xml")({
               "    <item>",
               `      <g:id>${xml(pkg.packageCode)}</g:id>`,
               `      <title>${xml(title)}</title>`,
-              `      <description>${xml(`${pkg.name}: paket data eSIM untuk ${place}, ${packageDataLabel(pkg)}, aktif ${pkg.durationDays} hari. Dikirim digital setelah pembayaran QRIS, tanpa SIM fisik.`)}</description>`,
+              `      <description>${xml(`${pkg.name}: paket data eSIM untuk ${place}, ${quota}. Dikirim digital setelah pembayaran QRIS, tanpa SIM fisik.`)}</description>`,
               `      <link>${SEO_BASE_URL}/plan/${encodeURIComponent(pkg.packageCode)}</link>`,
               `      <g:image_link>${xml(image)}</g:image_link>`,
               "      <g:availability>in_stock</g:availability>",
