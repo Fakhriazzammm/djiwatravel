@@ -1,0 +1,9 @@
+[Unit]
+Description=Run Djiwa Travel reseller domain HTTPS every 2 minutes
+
+[Timer]
+OnBootSec=4min
+OnUnitActiveSec=2min
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,9 @@
+[Unit]
+Description=Djiwa Travel reseller custom domain HTTPS
+After=djiwatravel.service nginx.service
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=/etc/djiwatravel-task.env
+ExecStart=/home/ubuntu/djiwatravel/scripts/reseller-domain-sync.sh
