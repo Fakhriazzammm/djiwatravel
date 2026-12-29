@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getCustomerWallet } from "@/lib/customer-wallet.fn";
 import { BackBar, Page, btnPrimary, btnSoft } from "@/components/shell";
 import { CustomerAuth } from "@/components/customer-auth";
 import {
@@ -237,6 +238,20 @@ function Dashboard({ data }: { data: DashData }) {
   const [buying, setBuying] = useState<Pkg | null>(null);
   const [cust, setCust] = useState({ name: "", wa: "" });
   const [markup, setMarkup] = useState(r.markupPercent);
+  const [deposit, setDeposit] = useState<number | null>(null);
+  const [sales, setSales] = useState<Awaited<ReturnType<typeof getResellerSales>> | null>(null);
+  useEffect(() => {
+    getCustomerWallet({ data: { scope: "all" } } as never)
+      .then((w) =>
+        setDeposit(
+          Number((w as { wallet?: { available_balance?: number } }).wallet?.available_balance ?? 0),
+        ),
+      )
+      .catch(() => undefined);
+    getResellerSales()
+      .then(setSales)
+      .catch(() => undefined);
+  }, []);
   const origin = typeof window !== "undefined" ? window.location.origin : "https://djiwatravel.com";
   const storeUrl = `${origin}/r/${r.slug}`;
 
@@ -304,62 +319,108 @@ function Dashboard({ data }: { data: DashData }) {
         </p>
       )}
       <div className="space-y-3">
-        <section className={card}>
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="truncate text-[20px] font-bold">{r.name}</h1>
-              <a href={storeUrl} className="truncate text-[12px] text-brand-red underline">
-                {storeUrl.replace(/^https?:\/\//, "")}
-              </a>
-            </div>
-            <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
-              Aktif
-            </span>
-          </div>
-          <dl className="mt-3 grid grid-cols-2 gap-2 text-[12px]">
-            <div className="rounded-xl bg-secondary p-3">
-              <dt className="text-muted-foreground">Tingkat harga</dt>
-              <dd className="text-[16px] font-bold">{TIER_LABEL[data.tier]}</dd>
-            </div>
-            <div className="rounded-xl bg-secondary p-3">
-              <dt className="text-muted-foreground">Untung dari pesanan</dt>
-              <dd className="text-[16px] font-bold">{rupiah(data.profitIdr)}</dd>
-            </div>
-          </dl>
-          <p className="mt-2 text-[12px] text-muted-foreground">
-            {data.orders30d} eSIM dibayar dalam 30 hari.
-            {data.nextTierAt
-              ? ` Capai ${data.nextTierAt} eSIM untuk harga grosir lebih murah.`
-              : " Anda di tingkat harga terbaik."}
+        <header className="px-1">
+          <h1 className="truncate text-[22px] font-bold leading-tight tracking-tight">{r.name}</h1>
+          <p className="text-[12px] text-muted-foreground">
+            <a href={storeUrl} className="underline">
+              {storeUrl.replace(/^https?:\/\//, "")}
+            </a>{" "}
+            · <span className="font-semibold text-emerald-700">Aktif</span>
           </p>
-          <div className="mt-3 flex gap-2">
-            <Link to="/wallet" className={`${btnSoft} flex-1`}>
+        </header>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="rounded-2xl bg-card p-3">
+            <p className="text-[11px] font-medium text-muted-foreground">Deposit</p>
+            <p className="text-[18px] font-bold tracking-tight">
+              {deposit === null ? "—" : rupiah(deposit)}
+            </p>
+            <p className="mb-2 text-[11px] text-muted-foreground">Untuk pesanan dan domain</p>
+            <Link
+              to="/wallet"
+              className="flex min-h-9 items-center justify-center rounded-[10px] bg-brand-red text-[13px] font-semibold text-white"
+            >
               Isi saldo
             </Link>
-            <Link to="/my-esim" className={`${btnSoft} flex-1`}>
-              eSIM saya
-            </Link>
           </div>
-          <div className="mt-2 grid grid-cols-3 gap-2">
-            <Link to="/reseller/laporan" className={btnSoft}>
-              Laporan
-            </Link>
-            <Link to="/reseller/mutasi" className={btnSoft}>
-              Mutasi
-            </Link>
-            <Link to="/reseller/bagikan" className={btnSoft}>
-              Bagikan
-            </Link>
+          <div className="rounded-2xl bg-card p-3">
+            <p className="text-[11px] font-medium text-muted-foreground">Saldo penjualan</p>
+            <p className="text-[18px] font-bold tracking-tight text-emerald-700">
+              {sales ? rupiah(sales.available) : "—"}
+            </p>
+            <p className="mb-2 text-[11px] text-muted-foreground">Bisa ditarik</p>
+            <a
+              href="#tarik"
+              className="flex min-h-9 items-center justify-center rounded-[10px] bg-secondary text-[13px] font-semibold"
+            >
+              Tarik
+            </a>
           </div>
-          <p className="mt-2 text-[11px] text-muted-foreground">
-            Saldo Djiwa Pay dipakai membayar pesanan. Isi saldo minimal {rupiah(data.minTopupIdr)}.
+        </div>
+
+        <section className="space-y-2 rounded-2xl bg-card p-3">
+          <div className="flex items-center justify-between">
+            <p className="text-[13px] font-semibold">Tingkat harga grosir</p>
+            <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-brand-red">
+              {TIER_LABEL[data.tier]}
+            </span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-border">
+            <div
+              className="h-full bg-brand-red"
+              style={{
+                width: `${data.nextTierAt ? Math.min(100, Math.round((data.orders30d / data.nextTierAt) * 100)) : 100}%`,
+              }}
+            />
+          </div>
+          <p className="text-[11px] leading-snug text-muted-foreground">
+            {data.orders30d} eSIM dibayar dalam 30 hari.
+            {data.nextTierAt
+              ? ` Capai ${data.nextTierAt} eSIM untuk naik ke tingkat berikutnya otomatis.`
+              : " Anda di tingkat harga terbaik."}
           </p>
         </section>
 
+        <p className="px-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          Aksi cepat
+        </p>
+        <nav className="flex flex-col rounded-2xl bg-card">
+          {(
+            [
+              ["#pesan", "Pesan eSIM manual"],
+              ["#harga", "Atur harga jual"],
+              ["#domain", "Domain toko"],
+              ["/reseller/bagikan", "Bagikan toko dan kode promo"],
+              ["/reseller/mutasi", "Mutasi saldo"],
+              ["/reseller/laporan", "Laporan penjualan"],
+            ] as const
+          ).map(([to, label]) => {
+            const cls =
+              "flex min-h-11 items-center justify-between border-b border-border/50 px-3 text-[14px] last:border-b-0";
+            return to.startsWith("#") ? (
+              <a key={to} href={to} className={cls}>
+                <span>{label}</span>
+                <span className="text-muted-foreground" aria-hidden="true">
+                  ›
+                </span>
+              </a>
+            ) : (
+              <Link key={to} to={to} className={cls}>
+                <span>{label}</span>
+                <span className="text-muted-foreground" aria-hidden="true">
+                  ›
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div id="tarik" />
         <SalesCard />
+        <div id="domain" />
         <DomainCard current={r.customDomain} status={r.customDomainStatus} />
 
-        <section className={`${card} space-y-2`}>
+        <section id="pesan" className={`${card} space-y-2`}>
           <h2 className="text-[15px] font-semibold">Pesan eSIM untuk pelanggan</h2>
           <div className="flex gap-2">
             <input
@@ -430,7 +491,7 @@ function Dashboard({ data }: { data: DashData }) {
           </section>
         )}
 
-        <section className={`${card} space-y-2`}>
+        <section id="harga" className={`${card} space-y-2`}>
           <h2 className="text-[15px] font-semibold">Markup default toko</h2>
           <p className="text-[12px] text-muted-foreground">
             Dipakai untuk paket yang harganya belum Anda atur sendiri. Selalu di dalam batas harga.
@@ -481,12 +542,11 @@ function Dashboard({ data }: { data: DashData }) {
                         : "Dibayar"}
                     </p>
                   </div>
-                  <Link
-                    to="/order/$id"
-                    params={{ id: o.orderId }}
-                    className="shrink-0 text-[12px] font-semibold text-brand-red"
-                  >
-                    Buka
+                  <Link to="/order/$id" params={{ id: o.orderId }} className="shrink-0 text-right">
+                    <span className="block text-[13px] font-bold text-emerald-700">
+                      +{rupiah(o.sellPriceIdr - o.wholesaleIdr)}
+                    </span>
+                    <span className="block text-[11px] text-muted-foreground">Manual · Buka</span>
                   </Link>
                 </li>
               ))}
