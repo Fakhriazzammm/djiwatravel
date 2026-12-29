@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useState } from "react";
-import { createStoreOrder, getPublicStore } from "@/lib/reseller.fn";
+import { checkStorePromo, createStoreOrder, getPublicStore } from "@/lib/reseller.fn";
 import { rupiah } from "@/lib/pricing";
 
 const COUNTRIES = [
@@ -17,7 +17,7 @@ const COUNTRIES = [
 
 export const Route = createFileRoute("/r/$slug")({
   validateSearch: (s: Record<string, unknown>) => ({
-    country: typeof s.country === "string" ? s.country.toUpperCase().slice(0, 3) : "",
+    country: typeof s["country"] === "string" ? s["country"].toUpperCase().slice(0, 3) : "",
   }),
   loaderDeps: ({ search }) => ({ country: search.country }),
   loader: async ({ params, deps }) => {
@@ -60,6 +60,8 @@ function StorePage() {
   const [shown, setShown] = useState(12);
   const [buying, setBuying] = useState<string | null>(null);
   const [q, setQ] = useState("");
+  const [promo, setPromo] = useState("");
+  const [promoOff, setPromoOff] = useState<number | null>(null);
   const [form, setForm] = useState({ email: "", whatsapp: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,7 +71,13 @@ function StorePage() {
     setError(null);
     try {
       const r = await createStoreOrder({
-        data: { slug: store.slug, packageCode, ...form, idempotencyKey: key },
+        data: {
+          slug: store.slug,
+          packageCode,
+          ...form,
+          idempotencyKey: key,
+          promoCode: promoOff ? promo : undefined,
+        },
       } as never);
       window.location.href = r.paymentUrl;
     } catch (e) {
@@ -223,6 +231,37 @@ function StorePage() {
               value={form.whatsapp}
               onChange={(e) => setForm((f) => ({ ...f, whatsapp: e.target.value }))}
             />
+            <div className="flex gap-2">
+              <input
+                className="min-h-12 min-w-0 flex-1 rounded-xl border border-border px-3.5 text-[15px] uppercase"
+                placeholder="Kode promo (opsional)"
+                value={promo}
+                onChange={(e) => {
+                  setPromo(e.target.value.toUpperCase());
+                  setPromoOff(null);
+                }}
+              />
+              <button
+                type="button"
+                disabled={!promo}
+                className="min-h-12 rounded-xl border border-border px-4 text-[14px] font-semibold disabled:opacity-50"
+                onClick={async () => {
+                  setError(null);
+                  const r = await checkStorePromo({
+                    data: { slug: store.slug, code: promo },
+                  } as never);
+                  if (r.offIdr) setPromoOff(r.offIdr);
+                  else setError("Kode promo tidak ditemukan.");
+                }}
+              >
+                Pakai
+              </button>
+            </div>
+            {promoOff && (
+              <p className="text-[12px] text-emerald-700">
+                Kode dipakai: potongan hingga {rupiah(promoOff)} (dihitung saat bayar).
+              </p>
+            )}
             {error && (
               <p role="alert" className="text-[13px] text-red-700">
                 {error}

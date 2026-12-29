@@ -92,3 +92,27 @@ export const requestResellerDomain = createServerFn({ method: "POST" })
   .handler(async ({ data }) =>
     (await import("./reseller.server")).requestCustomDomainHandler({ data }),
   );
+
+export const checkStorePromo = createServerFn({ method: "POST" })
+  .validator(passthrough)
+  .handler(async ({ data }) => (await import("./reseller.server")).checkPromoHandler({ data }));
+
+export const getResellerPromos = createServerFn({ method: "GET" }).handler(async () =>
+  (await import("./reseller.server")).getPromosHandler(),
+);
+
+export const createResellerPromo = createServerFn({ method: "POST" })
+  .validator(passthrough)
+  .handler(async ({ data }) => (await import("./reseller.server")).createPromoHandler({ data }));
+
+export const toggleResellerPromo = createServerFn({ method: "POST" })
+  .validator(passthrough)
+  .handler(async ({ data }) => (await import("./reseller.server")).togglePromoHandler({ data }));
+
+export const getResellerReport = createServerFn({ method: "POST" })
+  .validator(passthrough)
+  .handler(async ({ data }) => (await import("./reseller.server")).getReportHandler({ data }));
+
+export const getResellerLedger = createServerFn({ method: "GET" }).handler(async () =>
+  (await import("./reseller.server")).getLedgerHandler(),
+);

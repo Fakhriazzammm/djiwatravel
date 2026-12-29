@@ -688,6 +688,7 @@ const storeOrderInput = z
     email: z.string().trim().email().max(254),
     whatsapp: z.string().trim().min(9).max(32),
     idempotencyKey: z.string().uuid(),
+    promoCode: z.string().trim().toUpperCase().max(16).optional(),
   })
   .strict();
 
@@ -705,6 +706,16 @@ export async function createStoreOrderHandler({ data }: { data: unknown }) {
     [reseller.id, input.packageCode],
   );
   const override = ov.rows[0] ? Number(ov.rows[0]["sell_price_idr"]) : null;
+  let promo: { code: string; off: number } | null = null;
+  if (input.promoCode) {
+    const pc = await pool.query(
+      "select code, off_idr from reseller_promo_codes where reseller_id=$1 and code=$2 and active",
+      [reseller.id, input.promoCode],
+    );
+    if (!pc.rows[0]) throw new Error("Kode promo tidak ditemukan atau sudah tidak aktif.");
+    promo = { code: String(pc.rows[0]["code"]), off: Number(pc.rows[0]["off_idr"]) };
+  }
+  let discount = 0;
   const { createHash, randomBytes } = await import("node:crypto");
   const { createGuestOrderDraftInput, createGuestOrderDraftHandler } =
     await import("./guest-orders.server");
@@ -737,22 +748,29 @@ export async function createStoreOrderHandler({ data }: { data: unknown }) {
           override !== null
             ? clampSellPrice(quote, override)
             : defaultSellPrice(quote, reseller.markupPercent, config);
+        if (promo) {
+          // Discount only comes out of the reseller's margin and must leave the minimum profit.
+          discount = Math.min(promo.off, sell - quote.wholesaleIdr - config.minMarginIdr);
+          if (discount <= 0) throw new Error("Kode promo tidak berlaku untuk paket ini.");
+        }
+        const finalSell = sell - discount;
         cap = {
           cost: pkg.sellingPrice.providerCostIdr,
           retail: pkg.sellingPrice.sellingPriceIdr,
           wholesale: quote.wholesaleIdr,
-          sell,
+          sell: finalSell,
         };
-        return sell;
+        return finalSell;
       },
       onCreatedTx: async (tx, orderId) => {
         if (!cap) throw new Error("Harga toko tidak terhitung.");
         await tx.execute(sql`
           insert into reseller_orders
             (order_id, reseller_id, package_code, provider_cost_idr, retail_idr, wholesale_idr, sell_price_idr,
-             tier, customer_name, customer_whatsapp, channel)
+             tier, customer_name, customer_whatsapp, channel, promo_code, discount_idr)
           values (${orderId}::uuid, ${reseller.id}::uuid, ${input.packageCode}, ${cap.cost}, ${cap.retail},
-             ${cap.wholesale}, ${cap.sell}, ${tier}, ${input.email}, ${parsed.whatsapp}, 'store')
+             ${cap.wholesale}, ${cap.sell}, ${tier}, ${input.email}, ${parsed.whatsapp}, 'store',
+             ${promo?.code ?? null}, ${discount})
           on conflict (order_id) do nothing`);
       },
     },
@@ -921,4 +939,197 @@ export async function requestCustomDomainHandler({ data }: { data: unknown }) {
     throw e;
   }
   return { ok: true as const, ip: "43.173.37.168" };
+}
+
+// ------------------------------------------------------------------ promo codes
+
+export async function checkPromoHandler({ data }: { data: unknown }) {
+  const input = z
+    .object({
+      slug: z.string().trim().toLowerCase().max(40),
+      code: z.string().trim().toUpperCase().max(16),
+    })
+    .strict()
+    .parse(data);
+  const r = await pool.query(
+    `select p.off_idr from reseller_promo_codes p join resellers s on s.id = p.reseller_id
+      where s.slug = $1 and s.status = 'approved' and p.code = $2 and p.active`,
+    [input.slug, input.code],
+  );
+  return { offIdr: r.rows[0] ? Number(r.rows[0]["off_idr"]) : null };
+}
+
+export async function getPromosHandler() {
+  const { reseller } = await requireApprovedReseller();
+  const r = await pool.query(
+    `select p.id, p.code, p.off_idr, p.active,
+            (select count(*)::int from reseller_orders ro where ro.reseller_id = p.reseller_id and ro.promo_code = p.code) used
+       from reseller_promo_codes p where p.reseller_id = $1 order by p.created_at desc limit 50`,
+    [reseller.id],
+  );
+  const { config } = await readResellerPricing();
+  return {
+    minMarginIdr: config.minMarginIdr,
+    promos: r.rows.map((x) => ({
+      id: String(x["id"]),
+      code: String(x["code"]),
+      offIdr: Number(x["off_idr"]),
+      active: Boolean(x["active"]),
+      used: Number(x["used"]),
+    })),
+  };
+}
+
+export async function createPromoHandler({ data }: { data: unknown }) {
+  const input = z
+    .object({
+      code: z
+        .string()
+        .trim()
+        .toUpperCase()
+        .regex(/^[A-Z0-9]{3,16}$/, "Kode 3-16 huruf/angka"),
+      offIdr: z.number().int().min(2500).max(15000),
+    })
+    .strict()
+    .parse(data);
+  const { reseller } = await requireApprovedReseller();
+  try {
+    await pool.query(
+      "insert into reseller_promo_codes (reseller_id, code, off_idr) values ($1,$2,$3)",
+      [reseller.id, input.code, input.offIdr],
+    );
+  } catch (e) {
+    if ((e as { code?: string }).code === "23505") throw new Error("Kode itu sudah Anda pakai.");
+    throw e;
+  }
+  return { ok: true };
+}
+
+export async function togglePromoHandler({ data }: { data: unknown }) {
+  const input = z.object({ id: z.string().uuid(), active: z.boolean() }).strict().parse(data);
+  const { reseller } = await requireApprovedReseller();
+  await pool.query("update reseller_promo_codes set active=$3 where id=$1 and reseller_id=$2", [
+    input.id,
+    reseller.id,
+    input.active,
+  ]);
+  return { ok: true };
+}
+
+// ------------------------------------------------------------------ report + ledger
+
+export async function getReportHandler({ data }: { data: unknown }) {
+  const { days } = z
+    .object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]) })
+    .strict()
+    .parse(data);
+  const { reseller } = await requireApprovedReseller();
+  const bucketDays = days === 7 ? 1 : days === 30 ? 7 : 30;
+  const buckets = Math.ceil(days / bucketDays);
+  const base = `from reseller_orders ro join customer_orders o on o.id = ro.order_id
+      where ro.reseller_id = $1 and o.status in ${PAID_STATUSES}
+        and o.created_at > now() - ($2 || ' days')::interval`;
+  const [tot, bars, top, cnt] = await Promise.all([
+    pool.query(
+      `select coalesce(sum(ro.sell_price_idr),0)::bigint sales,
+              coalesce(sum(ro.sell_price_idr - ro.wholesale_idr),0)::bigint profit, count(*)::int n ${base}`,
+      [reseller.id, String(days)],
+    ),
+    pool.query(
+      `select floor(extract(epoch from (now() - o.created_at)) / 86400 / ${bucketDays})::int b,
+              coalesce(sum(ro.sell_price_idr - ro.wholesale_idr),0)::bigint profit ${base} group by 1`,
+      [reseller.id, String(days)],
+    ),
+    pool.query(
+      `select coalesce(max(i.package_name_snapshot), ro.package_code) name, count(*)::int n
+         from reseller_orders ro join customer_orders o on o.id = ro.order_id
+         left join customer_order_items i on i.order_id = o.id
+        where ro.reseller_id = $1 and o.status in ${PAID_STATUSES}
+          and o.created_at > now() - ($2 || ' days')::interval
+        group by ro.package_code order by n desc limit 5`,
+      [reseller.id, String(days)],
+    ),
+    orders30d(reseller.id),
+  ]);
+  const byBucket = new Map<number, number>(
+    bars.rows.map((x) => [Number(x["b"]), Number(x["profit"])] as [number, number]),
+  );
+  const { config } = await readResellerPricing();
+  const tier = resellerTier(cnt, config);
+  const nextTierAt =
+    tier === "awal" ? config.volume.menengah : tier === "menengah" ? config.volume.tinggi : null;
+  const n = Number(tot.rows[0]["n"]);
+  const profit = Number(tot.rows[0]["profit"]);
+  return {
+    days,
+    bucketDays,
+    salesIdr: Number(tot.rows[0]["sales"]),
+    profitIdr: profit,
+    count: n,
+    avgProfitIdr: n ? Math.round(profit / n) : 0,
+    // oldest first
+    bars: Array.from({ length: buckets }, (_, i) => byBucket.get(buckets - 1 - i) ?? 0),
+    top: top.rows.map((x) => ({ name: String(x["name"]), n: Number(x["n"]) })),
+    toNextTier: nextTierAt ? Math.max(0, nextTierAt - cnt) : null,
+  };
+}
+
+export async function getLedgerHandler() {
+  const { reseller } = await requireApprovedReseller();
+  const [sales, wd] = await Promise.all([
+    pool.query(
+      `select o.created_at at, ro.channel, ro.wholesale_idr, ro.sell_price_idr,
+              coalesce(i.package_name_snapshot, ro.package_code) name, o.status
+         from reseller_orders ro join customer_orders o on o.id = ro.order_id
+         left join lateral (select package_name_snapshot from customer_order_items where order_id = o.id limit 1) i on true
+        where ro.reseller_id = $1 and o.status in ${PAID_STATUSES}
+        order by o.created_at desc limit 100`,
+      [reseller.id],
+    ),
+    pool.query(
+      `select created_at at, amount_idr, status, bank_name from reseller_withdrawals
+        where reseller_id = $1 order by created_at desc limit 50`,
+      [reseller.id],
+    ),
+  ]);
+  type Entry = {
+    at: string;
+    kind: "sale" | "manual" | "withdrawal";
+    title: string;
+    amountIdr: number;
+    note: string;
+  };
+  const entries: Entry[] = [];
+  for (const x of sales.rows) {
+    const at = new Date(x["at"] as string).toISOString();
+    if (x["channel"] === "store")
+      entries.push({
+        at,
+        kind: "sale",
+        title: `Penjualan toko: ${String(x["name"])}`,
+        amountIdr: Number(x["sell_price_idr"]) - Number(x["wholesale_idr"]),
+        note: "Untung masuk saldo penjualan",
+      });
+    else
+      entries.push({
+        at,
+        kind: "manual",
+        title: `Pesanan manual: ${String(x["name"])}`,
+        amountIdr: -Number(x["wholesale_idr"]),
+        note: "Dibayar dari saldo Djiwa Pay",
+      });
+  }
+  for (const x of wd.rows)
+    entries.push({
+      at: new Date(x["at"] as string).toISOString(),
+      kind: "withdrawal",
+      title: `Penarikan ke ${String(x["bank_name"])}`,
+      amountIdr: -Number(x["amount_idr"]),
+      note:
+        { pending: "Menunggu transfer", paid: "Sudah ditransfer", rejected: "Ditolak" }[
+          String(x["status"])
+        ] ?? String(x["status"]),
+    });
+  entries.sort((a, b) => b.at.localeCompare(a.at));
+  return { entries: entries.slice(0, 120) };
 }

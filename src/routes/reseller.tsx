@@ -340,6 +340,17 @@ function Dashboard({ data }: { data: DashData }) {
               eSIM saya
             </Link>
           </div>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            <Link to="/reseller/laporan" className={btnSoft}>
+              Laporan
+            </Link>
+            <Link to="/reseller/mutasi" className={btnSoft}>
+              Mutasi
+            </Link>
+            <Link to="/reseller/bagikan" className={btnSoft}>
+              Bagikan
+            </Link>
+          </div>
           <p className="mt-2 text-[11px] text-muted-foreground">
             Saldo Djiwa Pay dipakai membayar pesanan. Isi saldo minimal {rupiah(data.minTopupIdr)}.
           </p>
