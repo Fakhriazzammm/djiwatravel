@@ -1,3 +1,4 @@
+import { destinations, type Destination } from "./catalog";
 import { getSellableDestinationCodes } from "./destination-availability.server";
 import {
   regionalCoverage as extendRegionalCoverage,
@@ -75,4 +76,25 @@ export async function getDestinationPackagesHandler(code: string) {
     balanceUnknown,
     stockPending: balanceUnknown,
   };
+}
+
+/**
+ * Regional destinations (Eropa, Asia, Global, ...) that have something to sell right now.
+ * They carry no literal country code, so the country-based destination list never includes them;
+ * `excludeCodes` drops the ones a caller already lists.
+ */
+export async function getSellableRegionalDestinations(
+  excludeCodes: Iterable<string> = [],
+): Promise<Destination[]> {
+  const skip = new Set([...excludeCodes].map((code) => code.toUpperCase()));
+  const candidates = destinations.filter(
+    (d) => d.region === "Regional" && !skip.has(d.code.toUpperCase()),
+  );
+  const found = await Promise.all(
+    candidates.map(async (d) => {
+      const data = await getDestinationPackagesHandler(d.code).catch(() => null);
+      return data?.packages.some((pkg) => pkg.sellable) ? d : null;
+    }),
+  );
+  return found.filter((d): d is Destination => d !== null);
 }

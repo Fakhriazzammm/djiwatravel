@@ -24,13 +24,28 @@ export const Route = createFileRoute("/sitemap.xml")({
   server: {
     handlers: {
       GET: async () => {
-        const [destinations, plans, flights, templates, shopper] = await Promise.allSettled([
-          getListableDestinations(5_000),
-          getIndexablePlans(5_000),
-          publicFlightFaresEnabled(),
-          listIndexableTemplateSlugs(),
-          getShopperConfig(),
-        ]);
+        const [destinations, plans, flights, templates, shopper, regional] =
+          await Promise.allSettled([
+            getListableDestinations(5_000),
+            getIndexablePlans(5_000),
+            publicFlightFaresEnabled(),
+            listIndexableTemplateSlugs(),
+            getShopperConfig(),
+            import("@/lib/destination-packages.server").then((m) =>
+              m.getSellableRegionalDestinations(),
+            ),
+          ]);
+        const destinationList = [
+          ...(destinations.status === "fulfilled" ? destinations.value : []),
+          ...(regional.status === "fulfilled"
+            ? regional.value.filter(
+                (r) =>
+                  !(destinations.status === "fulfilled" ? destinations.value : []).some(
+                    (d) => d.code === r.code,
+                  ),
+              )
+            : []),
+        ];
         const entries = [
           ...PUBLIC_SEARCH_PAGES.map(({ path }) => urlEntry(path)),
           ...(shopper.status === "fulfilled"
@@ -47,8 +62,11 @@ export const Route = createFileRoute("/sitemap.xml")({
           ...getNewestTravelGuides().map((guide) =>
             urlEntry(`/panduan/${guide.slug}`, guide.updatedAt),
           ),
-          ...(destinations.status === "fulfilled" ? destinations.value : []).map((destination) =>
+          ...destinationList.map((destination) =>
             urlEntry(`/destination/${destination.code.toLowerCase()}`),
+          ),
+          ...destinationList.map((destination) =>
+            urlEntry(`/llms/esim/${destination.code.toLowerCase()}.txt`),
           ),
           ...(plans.status === "fulfilled" ? plans.value : []).map(({ package: plan }) =>
             urlEntry(`/plan/${encodeURIComponent(plan.packageCode)}`),
