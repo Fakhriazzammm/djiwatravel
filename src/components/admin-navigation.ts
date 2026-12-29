@@ -220,9 +220,9 @@ export const adminSidebar: readonly { label: string; items: readonly AdminSideba
           "/admin/notifications-compose",
           "/admin/email-editor",
           "/admin/affiliates",
-          "/admin/resellers",
         ],
       },
+      { label: "Reseller", href: "/admin/resellers", icon: Store },
       {
         label: "Sistem",
         href: "/admin/settings",
