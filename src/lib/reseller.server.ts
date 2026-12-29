@@ -481,7 +481,18 @@ export async function getPublicStoreHandler({ data }: { data: unknown }) {
         ? b.durationDays - a.durationDays
         : a.sellingPrice.sellingPriceIdr - b.sellingPrice.sellingPriceIdr,
   );
-  const rows = await priceRows(filtered.slice(0, input.limit), reseller, tier, config);
+  // Packages whose margin cannot clear the floor are not sellable, so they must not count or fill the page.
+  const sellable = filtered.filter((p) =>
+    quoteWholesale(
+      {
+        providerCostIdr: p.sellingPrice.providerCostIdr,
+        retailIdr: p.sellingPrice.sellingPriceIdr,
+        tier,
+      },
+      config,
+    ),
+  );
+  const rows = await priceRows(sellable.slice(0, input.limit), reseller, tier, config);
   return {
     store: {
       name: reseller.name,
@@ -490,7 +501,7 @@ export async function getPublicStoreHandler({ data }: { data: unknown }) {
       brandColor: reseller.brandColor,
     },
     facets: { countries, popular, groups },
-    total: filtered.length,
+    total: sellable.length,
     packages: rows.map((p) => ({
       packageCode: p.packageCode,
       name: p.name,
