@@ -237,9 +237,9 @@ export const gscGuides: readonly TravelGuide[] = [
   },
   {
     slug: "kartu-atm-visa-mastercard-di-luar-negeri",
-    title: "Kartu ATM Berlogo Visa atau Mastercard: Bisa Dipakai di Luar Negeri?",
+    title: "Kartu ATM Visa/Mastercard Bisa Dipakai di Luar Negeri? Cek Ini",
     description:
-      "Cara mengecek apakah kartu ATM atau debit berlogo Visa/Mastercard bisa dipakai di luar negeri: aktivasi transaksi internasional, contactless, tarik tunai, dan biaya yang perlu ditanyakan ke bank.",
+      "Kartu ATM atau debit berlogo Visa/Mastercard bisa dipakai di luar negeri? Cek aktivasi transaksi internasional, contactless, tarik tunai, dan biaya yang perlu ditanyakan ke bank.",
     eyebrow: "UANG SAAT TRAVELING",
     heading: "Kartu ATM berlogo Visa atau Mastercard saat di luar negeri",
     publishedAt: DATE,

@@ -933,9 +933,9 @@ export const travelGuides: readonly TravelGuide[] = [
   },
   {
     slug: "titip-beli-barang-dari-jepang",
-    title: "Titip Beli Barang dari Jepang: Cara Kerja, Biaya, dan Batasannya",
+    title: "Titip Beli (Jastip) Barang dari Jepang: Cara Kerja dan Biaya",
     description:
-      "Cara kerja titip beli (jastip) barang dari Jepang: apa yang bisa dititip, komponen biaya, barang yang tidak diterima, dan aturan bea cukai Indonesia.",
+      "Titip beli (jastip) barang dari Jepang: cara kerja, apa yang bisa dititip, komponen biaya, barang yang tidak diterima, dan aturan bea cukai Indonesia.",
     eyebrow: "PANDUAN TITIP BELANJA",
     heading: "Titip beli dari Jepang: apa yang dibayar dan apa yang perlu kamu tahu",
     publishedAt: "2026-11-09",
@@ -1017,9 +1017,9 @@ export const travelGuides: readonly TravelGuide[] = [
   },
   {
     slug: "tas-jepang-anello-legato-largo-longchamp",
-    title: "Tas Jepang: Mengenal anello, Legato Largo, dan Longchamp",
+    title: "anello vs Legato Largo vs Longchamp: Apakah Sama? Bedanya",
     description:
-      "Kenali tiga merek tas yang populer dititip dari Jepang, anello, Legato Largo, dan Longchamp, dan cara memilih sesuai kebutuhan sebelum membeli.",
+      "anello, Legato Largo, dan Longchamp: apakah sama dan apa bedanya? Kenali tiga merek tas populer titipan dari Jepang dan cara memilih sesuai kebutuhan sebelum membeli.",
     eyebrow: "PANDUAN TITIP BELANJA",
     heading: "anello, Legato Largo, atau Longchamp: pilih tas Jepang sesuai kebutuhanmu",
     publishedAt: "2026-11-09",
@@ -1195,9 +1195,9 @@ export const travelGuides: readonly TravelGuide[] = [
   },
   {
     slug: "oleh-oleh-jepang-boleh-dibawa-ke-indonesia",
-    title: "Oleh-oleh dari Jepang: Aturan Bawa ke Indonesia dan Barang yang Dibatasi",
+    title: "Oleh-oleh dari Jepang: Boleh Dibawa ke Indonesia? Batas USD 500",
     description:
-      "Aturan membawa oleh-oleh dari Jepang ke Indonesia: batas USD 500 per orang, barang yang dibatasi, tips bebas pajak Jepang, dan alternatif titip beli.",
+      "Apa saja oleh-oleh Jepang yang boleh dibawa ke Indonesia? Batas USD 500 per orang, barang yang dibatasi, tips bebas pajak Jepang, dan alternatif titip beli.",
     eyebrow: "PANDUAN JEPANG",
     heading: "Oleh-oleh dari Jepang: apa yang boleh dibawa pulang dan apa yang dibatasi",
     publishedAt: "2026-11-09",
