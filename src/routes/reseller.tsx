@@ -37,7 +37,10 @@ export const Route = createFileRoute("/reseller")({
 });
 
 const card = "rounded-2xl border border-border/60 bg-card p-4";
-const field = "min-h-11 w-full rounded-xl border border-border bg-background px-3 text-[14px]";
+const rowBtn =
+  "tap inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-secondary px-4 text-[14px] font-semibold disabled:opacity-40";
+const field =
+  "min-h-11 min-w-0 w-full rounded-xl border border-border bg-background px-3 text-[14px]";
 const lbl = "text-[12px] font-semibold text-muted-foreground";
 const TIER_LABEL = { awal: "Awal", menengah: "Menengah", tinggi: "Tinggi" } as const;
 
@@ -420,8 +423,6 @@ function Dashboard({ data }: { data: DashData }) {
 
         <div id="tarik" />
         <SalesCard />
-        <div id="domain" />
-        <DomainCard current={r.customDomain} status={r.customDomainStatus} />
 
         <section id="pesan" className={`${card} space-y-2`}>
           <h2 className="text-[15px] font-semibold">Pesan eSIM untuk pelanggan</h2>
@@ -433,12 +434,7 @@ function Dashboard({ data }: { data: DashData }) {
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && void search()}
             />
-            <button
-              type="button"
-              onClick={search}
-              disabled={busy}
-              className={`${btnSoft} shrink-0 px-4`}
-            >
+            <button type="button" onClick={search} disabled={busy} className={rowBtn}>
               Cari
             </button>
           </div>
@@ -504,22 +500,25 @@ function Dashboard({ data }: { data: DashData }) {
               type="number"
               min={0}
               max={100}
-              className={`${field} w-24`}
+              className={`${field} w-24!`}
               value={markup}
               onChange={(e) => setMarkup(Number(e.target.value))}
               aria-label="Markup persen"
             />
-            <span className="text-[13px]">% di atas harga grosir</span>
+            <span className="whitespace-nowrap text-[13px]">% di atas harga grosir</span>
             <button
               type="button"
               onClick={saveSettings}
               disabled={busy}
-              className={`${btnSoft} ml-auto px-4`}
+              className={`${rowBtn} ml-auto`}
             >
               Simpan
             </button>
           </div>
         </section>
+
+        <div id="domain" />
+        <DomainCard current={r.customDomain} status={r.customDomainStatus} />
 
         <section className={card}>
           <h2 className="text-[15px] font-semibold">Pesanan terbaru</h2>
@@ -594,7 +593,7 @@ function PackageCard({
           type="number"
           step={500}
           aria-label="Harga jual"
-          className={`${field} w-32`}
+          className={`${field} w-32!`}
           value={price}
           onChange={(e) => setPrice(Number(e.target.value))}
         />
@@ -602,7 +601,7 @@ function PackageCard({
           type="button"
           disabled={busy || invalid || price === p.sellPriceIdr}
           onClick={() => onSave(price)}
-          className={`${btnSoft} px-3 disabled:opacity-50`}
+          className={rowBtn}
         >
           Simpan
         </button>
@@ -772,7 +771,7 @@ function DomainCard({ current, status }: { current: string | null; status: strin
           type="button"
           disabled={busy || domain.length < 4}
           onClick={submit}
-          className={`${btnSoft} shrink-0 px-4`}
+          className={rowBtn}
         >
           Ajukan
         </button>
@@ -835,7 +834,7 @@ function BuyDomain() {
         <button
           type="button"
           disabled={busy || name.length < 4}
-          className={`${btnSoft} shrink-0 px-4`}
+          className={rowBtn}
           onClick={() =>
             run(async () =>
               setQuote(await quoteResellerDomain({ data: { domain: name } } as never)),

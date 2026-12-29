@@ -1,5 +1,16 @@
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
-import { Home, Compass, BriefcaseBusiness, User, ChevronLeft, WalletCards } from "lucide-react";
+import {
+  Home,
+  Compass,
+  BriefcaseBusiness,
+  User,
+  ChevronLeft,
+  WalletCards,
+  LayoutDashboard,
+  ChartNoAxesColumn,
+  Share2,
+  ReceiptText,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import logo from "@/assets/logo.png";
 import { FixedLayer } from "@/components/motion-primitives";
@@ -12,9 +23,18 @@ const tabs = [
   { to: "/profile", label: "Profil", icon: User },
 ] as const;
 
+/** Reseller area: its own menu, with a way back to the traveller app. */
+const resellerTabs = [
+  { to: "/reseller", label: "Dasbor", icon: LayoutDashboard },
+  { to: "/reseller/laporan", label: "Laporan", icon: ChartNoAxesColumn },
+  { to: "/reseller/bagikan", label: "Bagikan", icon: Share2 },
+  { to: "/reseller/mutasi", label: "Mutasi", icon: ReceiptText },
+  { to: "/", label: "Djiwa", icon: Home },
+] as const;
+
 const isActiveTab = (to: string, pathname: string) =>
-  to === "/"
-    ? pathname === "/"
+  to === "/" || to === "/reseller"
+    ? pathname === to
     : pathname === to ||
       pathname.startsWith(`${to}/`) ||
       (to === "/explore" && pathname === "/esim/finder");
@@ -25,19 +45,21 @@ const isActiveTab = (to: string, pathname: string) =>
  */
 export function TabBar() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const inReseller = pathname === "/reseller" || pathname.startsWith("/reseller/");
+  const tabs_ = inReseller ? resellerTabs : tabs;
   return (
     <nav
-      aria-label="Navigasi utama"
+      aria-label={inReseller ? "Navigasi reseller" : "Navigasi utama"}
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
     >
       <div className="glass pointer-events-auto mx-auto flex max-w-[406px] items-center justify-around rounded-[26px] border border-white/65 p-1.5 shadow-[0_8px_28px_rgb(40_30_90/0.2),inset_0_1px_0_rgb(255_255_255/0.8)]">
-        {tabs.map(({ to, label, icon: Icon }) => {
+        {tabs_.map(({ to, label, icon: Icon }) => {
           const active = isActiveTab(to, pathname);
           return (
             <Link
               key={to}
               to={to}
-              activeOptions={{ exact: to === "/" }}
+              activeOptions={{ exact: to === "/" || to === "/reseller" }}
               aria-current={active ? "page" : undefined}
               aria-label={label}
               className={`tap relative flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-[20px] text-xs font-bold tracking-[-0.01em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
