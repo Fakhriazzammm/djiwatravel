@@ -1,4 +1,6 @@
 import type { FaqItem } from "@/lib/geo";
+import { packageDataLabel } from "@/lib/package-copy";
+import type { ViewPackage } from "@/lib/package-view";
 
 /**
  * Server-rendered plain-text answer + FAQ. AI answer engines quote passages, not interactive UI,
@@ -38,6 +40,45 @@ export function GeoAnswer({
         ))}
       </div>
       {updatedLabel ? <p className="text-xs text-muted-foreground">{updatedLabel}</p> : null}
+    </section>
+  );
+}
+
+/**
+ * Server-rendered index of every buyable package, grouped by validity, with plain checkout links.
+ * The interactive plan list is client UI; answer engines and crawlers need this text to quote
+ * "eSIM Jepang aktif 7 hari" and hand the shopper a checkout link.
+ */
+export function GeoPlanIndex({ heading, packages }: { heading: string; packages: ViewPackage[] }) {
+  const buyable = packages.filter((pkg) => pkg.sellable);
+  if (buyable.length === 0) return null;
+  const days = [...new Set(buyable.map((pkg) => pkg.durationDays))].sort((a, b) => a - b);
+  return (
+    <section className="mt-4 space-y-2" aria-labelledby="geo-plan-index-heading">
+      <h2 id="geo-plan-index-heading" className="text-lg font-bold">
+        {heading}
+      </h2>
+      {days.map((day) => (
+        <div key={day}>
+          <h3 className="text-sm font-semibold">Aktif {day} hari</h3>
+          <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
+            {buyable
+              .filter((pkg) => pkg.durationDays === day)
+              .sort((a, b) => a.priceIdr - b.priceIdr)
+              .map((pkg) => (
+                <li key={pkg.packageCode}>
+                  <a
+                    href={`/checkout/${encodeURIComponent(pkg.packageCode)}`}
+                    className="underline"
+                  >
+                    {pkg.name}
+                  </a>{" "}
+                  · {packageDataLabel(pkg)} · {day} hari · Rp{pkg.priceIdr.toLocaleString("id-ID")}
+                </li>
+              ))}
+          </ul>
+        </div>
+      ))}
     </section>
   );
 }

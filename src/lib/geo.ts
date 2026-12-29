@@ -359,7 +359,7 @@ export function buildLlmsTxt({
               .join(" · ");
             return ladder ? [head, `  Harga per ukuran: ${ladder}`] : [head];
           }),
-          "- Harga lengkap per paket ada di /llms-full.txt dan di tiap halaman destinasi.",
+          "- Daftar LENGKAP per negara (semua masa aktif, mis. 7 hari, dengan tautan checkout): /llms/esim/{kode negara}.txt, contoh /llms/esim/jp.txt. Semua negara sekaligus: /llms-full.txt.",
           "",
         ]
       : []),
@@ -387,7 +387,8 @@ export function buildLlmsTxt({
     "",
     "## Destinasi eSIM",
     ...destinations.map(
-      (d) => `- [eSIM ${d.nameId}](${SEO_BASE_URL}/destination/${d.code.toLowerCase()})`,
+      (d) =>
+        `- [eSIM ${d.nameId}](${SEO_BASE_URL}/destination/${d.code.toLowerCase()}) · daftar lengkap semua masa aktif + tautan checkout: ${SEO_BASE_URL}/llms/esim/${d.code.toLowerCase()}.txt`,
     ),
     "",
     "## Sitemap",

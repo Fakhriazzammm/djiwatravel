@@ -4,7 +4,7 @@ import { ChevronDown, ChevronLeft } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { DestinationPlanList } from "@/components/destination-plan-list";
 import { DestinationSearchSheet } from "@/components/destination-search-sheet";
-import { GeoAnswer } from "@/components/geo-answer";
+import { GeoAnswer, GeoPlanIndex } from "@/components/geo-answer";
 import { GuideLinks } from "@/components/guide-links";
 import { glassIconButtonClass, Page } from "@/components/shell";
 import { destinationOgImage } from "@/lib/destination-artwork";
@@ -343,6 +343,7 @@ function Destination() {
           stockPending={stockPending}
         />
       )}
+      <GeoPlanIndex heading={`Semua paket eSIM ${destination.nameId}`} packages={live} />
       {geoFacts.count > 0 ? (
         <GeoAnswer
           heading={`Tentang eSIM ${destination.nameId}`}

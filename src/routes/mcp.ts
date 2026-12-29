@@ -32,6 +32,10 @@ const TOOLS = [
         gb: { type: "number", description: "Ukuran paket dalam GB, mis. 10" },
         max_price_idr: { type: "number", description: "Harga maksimum dalam Rupiah" },
         days: { type: "number", description: "Masa aktif minimum dalam hari" },
+        exact_days: {
+          type: "number",
+          description: "Masa aktif tepat N hari, mis. 7 untuk paket 7 hari",
+        },
         q: {
           type: "string",
           description: "Kata kunci bebas: nama negara atau nama paket, mis. 'jepang' atau 'asia'",
@@ -188,6 +192,7 @@ async function search(args: Record<string, unknown>): Promise<ToolResult> {
   const gb = typeof args["gb"] === "number" ? args["gb"] : null;
   const maxPrice = typeof args["max_price_idr"] === "number" ? args["max_price_idr"] : null;
   const minDays = typeof args["days"] === "number" ? args["days"] : null;
+  const exactDays = typeof args["exact_days"] === "number" ? args["exact_days"] : null;
   const q = typeof args["q"] === "string" ? args["q"].trim().toLowerCase() : "";
   const limit = Math.min(50, Math.max(1, Number(args["limit"] ?? 10) || 10));
   const filtered = plans
@@ -197,6 +202,7 @@ async function search(args: Record<string, unknown>): Promise<ToolResult> {
     .filter((pkg) => (gb ? packageDisplayedGb(pkg.volumeBytes) === Math.round(gb) : true))
     .filter((pkg) => (maxPrice ? pkg.priceIdr <= maxPrice : true))
     .filter((pkg) => (minDays ? pkg.durationDays >= minDays : true))
+    .filter((pkg) => (exactDays ? pkg.durationDays === exactDays : true))
     .sort((a, b) => a.priceIdr - b.priceIdr);
   const matches = filtered.slice(0, limit).map(describe);
   const cheapest = filtered[0];

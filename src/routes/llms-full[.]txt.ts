@@ -24,7 +24,7 @@ export const Route = createFileRoute("/llms-full.txt")({
         }
         const [flights, esim, shipping, shopping] = await Promise.all([
           getPublicFlightFares().catch(() => []),
-          getPublicEsimCatalog(5_000).catch(() => null),
+          getPublicEsimCatalog(9_000).catch(() => null),
           getShippingStatusHandler().catch(() => null),
           getShopperStatusHandler().catch(() => null),
         ]);
@@ -41,7 +41,7 @@ export const Route = createFileRoute("/llms-full.txt")({
         return new Response(prices + "\n" + buildGuidesFullText(travelGuides), {
           headers: {
             "content-type": "text/plain; charset=utf-8",
-            "cache-control": "no-store",
+            "cache-control": "public, max-age=300",
           },
         });
       },
