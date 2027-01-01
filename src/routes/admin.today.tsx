@@ -40,7 +40,7 @@ export const Route = createFileRoute("/admin/today")({
       getTrafficDashboard({ data: deps }),
       getAdminAlerts(),
     ]);
-    return { today, provider: ops.providerBalance, census, insightAlerts };
+    return { today, providers: ops.providerBalances, census, insightAlerts };
   },
   component: AdminToday,
 });
@@ -60,7 +60,7 @@ const TASK_TONE = {
 const DOT = { good: "bg-success", warn: "bg-[#e5a000]", danger: "bg-destructive" } as const;
 
 function AdminToday() {
-  const { today: data, provider, census, insightAlerts } = Route.useLoaderData();
+  const { today: data, providers, census, insightAlerts } = Route.useLoaderData();
   const { range, from, to } = Route.useSearch();
   const router = useRouter();
   const { kpis } = data;
@@ -109,20 +109,21 @@ function AdminToday() {
     },
   ];
   const alerts: DashboardAlert[] = [];
-  if (provider.state !== "ok")
-    alerts.push({
-      key: "provider",
-      text: `Saldo ${provider.providerLabel} tidak terbaca`,
-      href: "/admin/settings",
-      danger: true,
-    });
-  else if (provider.usd !== null && provider.usd < LOW_BALANCE_USD)
-    alerts.push({
-      key: "low",
-      text: `Saldo ${provider.providerLabel} rendah`,
-      href: "/admin/finance",
-      danger: false,
-    });
+  for (const p of providers)
+    if (p.state !== "ok")
+      alerts.push({
+        key: `provider-${p.supplier}`,
+        text: `Saldo ${p.providerLabel} tidak terbaca`,
+        href: "/admin/settings",
+        danger: true,
+      });
+    else if (p.usd !== null && p.usd < LOW_BALANCE_USD)
+      alerts.push({
+        key: `low-${p.supplier}`,
+        text: `Saldo ${p.providerLabel} rendah`,
+        href: "/admin/finance",
+        danger: false,
+      });
   const critical = insightAlerts.filter((a) => a.severity === "critical").length;
   if (insightAlerts.length > 0)
     alerts.push({
@@ -141,10 +142,12 @@ function AdminToday() {
         href: a.href,
         danger: true,
       });
-  const providerLabel =
-    provider.state === "ok" && provider.usd !== null
-      ? `${provider.providerLabel} US$${provider.usd.toFixed(2)}`
-      : "tidak terbaca";
+  const balances = providers
+    .map(
+      (p) =>
+        `${p.providerLabel} ${p.state === "ok" && p.usd !== null ? `US$${p.usd.toFixed(2)}` : "tidak terbaca"}`,
+    )
+    .join(" · ");
   const rangeValue = { range, from, to };
 
   return (
@@ -154,8 +157,8 @@ function AdminToday() {
     >
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <AdminRangePicker to="/admin/today" search={{}} value={rangeValue} />
-        <p className="ml-auto flex items-center gap-1.5 font-mono text-[10.5px] text-muted-foreground">
-          saldo {providerLabel}
+        <p className="ml-auto flex flex-wrap items-center justify-end gap-1.5 font-mono text-[10.5px] text-muted-foreground">
+          saldo {balances}
           {alerts.map((a) => (
             <Link
               key={a.key}

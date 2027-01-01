@@ -14,7 +14,7 @@ import { normalizePaymentQuery, type PaymentQuery } from "@/lib/admin-metrics";
 import { RESELLER_CONFIG } from "@/lib/reseller-config";
 import { PROVISIONING_DELAY_MS } from "@/lib/esim-provisioning-delay";
 import { isMissingTableError } from "@/lib/firsty-packages";
-import { fetchProviderBalance, PROVIDER_LABEL, activeEsimProvider } from "@/lib/esim-provider";
+import { fetchProviderBalance, PROVIDER_LABEL } from "@/lib/esim-provider";
 import { affordableCeilingUsd, sellabilityMode, type BalanceSnapshot } from "@/lib/sellability";
 
 import {
@@ -907,7 +907,12 @@ export const getAdminDashboardHandler = async ({
       exceptionAt: text(item, "exception_at")!,
       customer: toAdminCustomer(text(item, "customer_email"), text(item, "customer_whatsapp")),
     })),
-    providerBalance: await loadAdminProviderBalance(RESELLER_CONFIG.usdToIdr),
+    // Every wallet that pays for new orders; IAK is read-only and holds no balance here.
+    providerBalances: await Promise.all(
+      (["firsty", "esimaccess"] as const).map((provider) =>
+        loadAdminProviderBalance(provider, RESELLER_CONFIG.usdToIdr),
+      ),
+    ),
   };
 };
 
@@ -918,10 +923,13 @@ export const getAdminDashboard = createServerFn({ method: "GET" })
   .handler(getAdminDashboardHandler);
 
 /** Provider credit shown on the dashboard; never throws, so the dashboard still renders. */
-async function loadAdminProviderBalance(fxRateIdr: number): Promise<ProviderBalanceView> {
+async function loadAdminProviderBalance(
+  provider: "firsty" | "esimaccess",
+  fxRateIdr: number,
+): Promise<ProviderBalanceView> {
   const mode = sellabilityMode();
   try {
-    const balance = await fetchProviderBalance();
+    const balance = await fetchProviderBalance(provider);
     const snapshot: BalanceSnapshot = {
       balanceUnits: balance.balanceUnits,
       capturedAtMs: Date.now(),
@@ -941,8 +949,8 @@ async function loadAdminProviderBalance(fxRateIdr: number): Promise<ProviderBala
     };
   } catch (error) {
     return {
-      supplier: activeEsimProvider(),
-      providerLabel: PROVIDER_LABEL[activeEsimProvider()],
+      supplier: provider,
+      providerLabel: PROVIDER_LABEL[provider],
       state: "unavailable",
       usd: null,
       idrReference: null,
