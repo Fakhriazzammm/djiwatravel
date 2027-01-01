@@ -555,6 +555,7 @@ function AdminCatalogPage() {
               ["all", "Semua provider", kpi.totalPackages],
               ["firsty", "Firsty", kpi.providerCounts.firsty],
               ["esimaccess", "eSIM Access", kpi.providerCounts.esimaccess],
+              ["iak", "IAK", kpi.providerCounts.iak],
             ] as const
           ).map(([value, label, count]) => (
             <button

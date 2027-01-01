@@ -138,7 +138,7 @@ export type AdminCatalogReadInput = {
  * eSIM Access reports USD (1/10,000 units); Firsty reports EUR, converted to the same IDR reference.
  */
 async function readCatalogBalances(fallback: BalanceSnapshot): Promise<AdminCatalogBalanceView[]> {
-  const providers = ["firsty", "esimaccess"] as const;
+  const providers = ["firsty", "esimaccess", "iak"] as const;
   const results = await Promise.all(
     providers.map(async (provider) => {
       try {

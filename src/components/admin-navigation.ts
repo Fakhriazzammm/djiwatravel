@@ -58,8 +58,7 @@ export const adminNavigationGroups = [
     items: [
       ["Pesanan eSIM", "/admin/orders", ListChecks],
       ["Katalog & Harga", "/admin/catalog", Tags],
-      adminNavigation[11],
-      adminNavigation[17],
+      adminNavigation[12],
       ["Aktivasi & Provisioning", "/admin/provisioning", ShieldCheck],
       ["Pengaturan eSIM", "/admin/settings#esim", Settings],
     ],
@@ -133,7 +132,7 @@ export const adminNavigationGroups = [
     items: [
       ["Tim & Akses", "/admin/team", UserRound],
       ["Privasi", "/admin/privasi", ShieldCheck],
-      adminNavigation[14],
+      adminNavigation[15],
       ["PWA", "/admin/settings#pwa", Settings],
       ["Status Integrasi", "/admin/settings", Settings],
     ],
