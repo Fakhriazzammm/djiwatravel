@@ -907,9 +907,9 @@ export const getAdminDashboardHandler = async ({
       exceptionAt: text(item, "exception_at")!,
       customer: toAdminCustomer(text(item, "customer_email"), text(item, "customer_whatsapp")),
     })),
-    // Every wallet that pays for new orders; IAK is read-only and holds no balance here.
+    // Every wallet that pays for new orders.
     providerBalances: await Promise.all(
-      (["firsty", "esimaccess"] as const).map((provider) =>
+      (["firsty", "esimaccess", "iak"] as const).map((provider) =>
         loadAdminProviderBalance(provider, RESELLER_CONFIG.usdToIdr),
       ),
     ),
@@ -924,7 +924,7 @@ export const getAdminDashboard = createServerFn({ method: "GET" })
 
 /** Provider credit shown on the dashboard; never throws, so the dashboard still renders. */
 async function loadAdminProviderBalance(
-  provider: "firsty" | "esimaccess",
+  provider: "firsty" | "esimaccess" | "iak",
   fxRateIdr: number,
 ): Promise<ProviderBalanceView> {
   const mode = sellabilityMode();

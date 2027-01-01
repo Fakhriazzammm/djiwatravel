@@ -7,7 +7,16 @@ import {
   queryEsimAccessPackages,
   type ProviderBalance,
 } from "./esim-access";
-import { isIakPackageCode, isRealIccid, type IakOrder } from "./iak";
+import {
+  fetchIakBalance,
+  fetchIakPackage,
+  fetchIakPackages,
+  iakUnitsFromIdr,
+  isIakPackageCode,
+  isRealIccid,
+  type IakOrder,
+} from "./iak";
+import { cheapestOffers, type ProviderOffer } from "./esim-cheapest";
 import {
   eurToProviderUnits,
   fetchEurToIdr,
@@ -49,9 +58,22 @@ export function providerForPackageCode(packageCode: string): EsimProviderName {
 
 export const PROVIDER_LABEL: Record<EsimProviderName, string> = {
   esimaccess: "eSIM Access",
-  iak: "IAK (lama)",
+  iak: "IAK",
   firsty: "Firsty",
 };
+
+/** IAK products in the catalogue shape; ones it cannot currently deliver are closed. */
+async function loadIakPackageList(query: {
+  locationCode?: string | undefined;
+  packageCode?: string | undefined;
+}) {
+  const list = query.packageCode
+    ? [await fetchIakPackage(query.packageCode)].filter((pkg) => pkg !== null)
+    : await fetchIakPackages(query.locationCode ? { country: query.locationCode } : {});
+  const { blockedIakPackageCodes } = await import("./iak-product-health.server");
+  const blocked = await blockedIakPackageCodes();
+  return list.map((pkg) => (blocked.has(pkg.packageCode) ? { ...pkg, available: false } : pkg));
+}
 
 async function loadFirstyPackageList(query: {
   locationCode?: string | undefined;
@@ -77,8 +99,7 @@ export const queryProviderPackages = createServerFn({ method: "POST" })
   .validator(catalogQuerySchema)
   .handler(async ({ data }) => {
     const owner = data.packageCode !== undefined ? providerForPackageCode(data.packageCode) : null;
-    // eSIM Access packages are listed again: both providers sell, each code answered by its owner.
-    if (owner === "iak") return { obj: { packageList: [] } };
+    // Three providers sell; a package code is always answered by the provider that owns it.
     // Every price this module feeds out is normalised (synchronously) against the in-process price
     // rule snapshot. Load it here — this is the single choke point both the live package lookup and
     // the catalogue refresh go through — so no process can price a package at the reseller default
@@ -87,13 +108,16 @@ export const queryProviderPackages = createServerFn({ method: "POST" })
     const { ensurePriceRulesLoaded } = await import("./price-rules.server");
     await ensurePriceRulesLoaded();
     if (owner === "esimaccess") return queryEsimAccessPackages({ data });
+    if (owner === "iak") return { obj: { packageList: await loadIakPackageList(data) } };
     const firsty = await loadFirstyPackageList(data);
     if (owner === "firsty") return { obj: { packageList: firsty } };
-    // No package code given: the storefront catalogue is the union of both providers.
+    // No package code given: all providers, keeping only the cheapest of identical offers.
+    const iak = await loadIakPackageList(data).catch(() => []);
     const legacy = await queryEsimAccessPackages({ data }).catch(() => null);
     const legacyList =
       (legacy as { obj?: { packageList?: unknown[] } } | null)?.obj?.packageList ?? [];
-    return { obj: { packageList: [...firsty, ...legacyList] } };
+    const offers = [...firsty, ...(legacyList as ProviderOffer[]), ...iak];
+    return { obj: { packageList: cheapestOffers<ProviderOffer>(offers) } };
   });
 
 /** Live Firsty price in 1/10,000 USD units per package code; other codes keep their stored price. */
@@ -105,6 +129,14 @@ export async function fetchProviderPriceUnits(
     ...new Set(packageCodes.filter((code) => providerForPackageCode(code) === "esimaccess")),
   ];
   if (legacy.length > 0) Object.assign(prices, await fetchEsimAccessPackagePrices(legacy));
+  for (const code of new Set(packageCodes.filter(isIakPackageCode))) {
+    try {
+      const pkg = await fetchIakPackage(code);
+      if (pkg && pkg.price > 0) prices[code] = pkg.price;
+    } catch {
+      // Keep the stored price when IAK's live price cannot be read.
+    }
+  }
   const firsty = [...new Set(packageCodes.filter((code) => isFirstyPackageCode(code)))];
   if (firsty.length === 0) return prices;
   try {
@@ -126,7 +158,17 @@ export async function fetchProviderBalance(
   if (provider === "esimaccess") {
     return { ...(await fetchEsimAccessBalanceServer()), provider };
   }
-  if (provider !== "firsty") throw new Error("provider_retired");
+  if (provider === "iak") {
+    const { balanceIdr } = await fetchIakBalance();
+    return {
+      provider,
+      balanceUnits: iakUnitsFromIdr(balanceIdr),
+      usd: balanceIdr / RESELLER_CONFIG.usdToIdr,
+      idrReference: balanceIdr,
+      fxRateIdr: RESELLER_CONFIG.usdToIdr,
+      fetchedAt: new Date().toISOString(),
+    };
+  }
   const [{ availableEur }, eurToIdr] = await Promise.all([fetchFirstyBalance(), fetchEurToIdr()]);
   const idrReference = Math.round(availableEur * eurToIdr);
   return {
