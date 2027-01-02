@@ -18,15 +18,15 @@ import {
   Sparkles,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { getAffiliateDashboard } from "@/lib/affiliate.fn";
 import { LazyEsimCatalog } from "@/components/esim-catalog";
 import { TopupFlow } from "@/components/topup-flow";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
-import { EsimDetailView } from "@/components/esim-detail-view";
+import { EsimWallet } from "@/components/esim-wallet";
 import { EsimStatusBadge } from "@/components/esim-status-badge";
 import { FixedLayer } from "@/components/motion-primitives";
-import { Page, Wordmark, btnPrimary } from "@/components/shell";
+import { Page, Wordmark, btnPrimary, group, label } from "@/components/shell";
 import { destinationArt } from "@/lib/destination-art";
 import { useOrders, type Order } from "@/lib/orders";
 import { canTopup } from "@/lib/esim-topup";
@@ -200,134 +200,6 @@ function StageBar({ o }: { o: Order }) {
 }
 
 /**
- * Hero pass for the eSIM in use. Data left is the headline because it is the one number a
- * traveller checks; validity and the two follow-up actions sit under it.
- */
-function EsimPass({ o }: { o: Order }) {
-  const reduce = useReducedMotion();
-  const v = useEsimView(o);
-  const measured =
-    v.status === "INSTALLED" &&
-    v.usage.kind === "measured" &&
-    v.usage.remainingPercent !== null &&
-    v.usage.remainingBytes !== null
-      ? v.usage
-      : null;
-
-  return (
-    <motion.article
-      initial={reduce ? false : { opacity: 0, y: 16, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={reduce ? { duration: 0 } : springIos}
-      className={`relative mt-4 overflow-hidden rounded-[26px] shadow-[0_18px_40px_-28px_rgba(0,0,0,0.45),inset_0_0_0_1px_rgba(60,60,67,0.08)] ${v.art.tint}`}
-    >
-      <Link to="/my-esim/$id" params={{ id: o.id }} className={`tap block p-4 ${FOCUS}`}>
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-              {locationCodesLabel(o.locationCodes)}
-            </p>
-            <h2 className="mt-0.5 truncate text-[17px] font-semibold leading-snug">
-              {v.packageName}
-            </h2>
-            <div className="mt-1.5">
-              <EsimStatusBadge status={v.status} low={v.lowQuota} />
-            </div>
-          </div>
-          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-white/80 shadow-[0_6px_14px_-10px_rgba(0,0,0,0.4)]">
-            <DestinationArt src={v.art.src} className="size-9" />
-          </span>
-        </div>
-
-        <div className="mt-4">
-          {measured ? (
-            <>
-              <div className="flex items-end justify-between gap-2">
-                <p className="text-[26px] font-bold leading-none tracking-tight tabular-nums">
-                  {formatData(measured.remainingBytes!)}
-                  <span className="ml-1 text-[13px] font-medium text-muted-foreground">
-                    tersisa
-                  </span>
-                </p>
-                <span className="text-[13px] font-semibold tabular-nums">
-                  {formatRemainingPercent(measured)}
-                </span>
-              </div>
-              <div className="mt-2">
-                <QuotaBar
-                  percent={measured.remainingPercent!}
-                  low={measured.low}
-                  label={`Sisa ${formatData(measured.remainingBytes!)} (${formatRemainingPercent(measured)})`}
-                />
-              </div>
-            </>
-          ) : (
-            <p className="text-[14px] text-muted-foreground">
-              {v.status === "READY"
-                ? "eSIM siap. Ketuk untuk memasang dan melihat kode aktivasi."
-                : v.usage.kind === "unlimited"
-                  ? "Unlimited"
-                  : v.usage.kind === "measured"
-                    ? v.quotaLabel
-                    : v.usage.note}
-            </p>
-          )}
-        </div>
-
-        <dl className="mt-4 grid grid-cols-3 divide-x divide-foreground/10 rounded-2xl bg-white/70 py-2.5 text-center">
-          <div>
-            <dt className="text-[11px] text-muted-foreground">Paket</dt>
-            <dd className="text-[13px] font-semibold tabular-nums">{v.quotaLabel}</dd>
-          </div>
-          <div>
-            <dt className="text-[11px] text-muted-foreground">Durasi</dt>
-            <dd className="text-[13px] font-semibold tabular-nums">{o.durationDays ?? 0} hari</dd>
-          </div>
-          <div>
-            <dt className="text-[11px] text-muted-foreground">Berlaku</dt>
-            <dd className="text-[13px] font-semibold tabular-nums">
-              {v.daysLeft !== null ? `${v.daysLeft} hari lagi` : "—"}
-            </dd>
-          </div>
-        </dl>
-      </Link>
-
-      <div className="grid grid-cols-2 gap-2 px-4 pb-4">
-        <Link
-          to="/receipt/$id"
-          params={{ id: o.id }}
-          className={`tap inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-white/80 text-[13px] font-semibold ${FOCUS}`}
-        >
-          <ReceiptText className="size-4" aria-hidden="true" />
-          Struk
-        </Link>
-        {v.topup ? (
-          <Link
-            to="/my-esim/$id"
-            params={{ id: o.id }}
-            search={{ topup: "1" }}
-            data-testid="esim-card-topup"
-            className={`tap inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-brand-red text-[13px] font-semibold text-white ${FOCUS}`}
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            Tambah kuota
-          </Link>
-        ) : (
-          <Link
-            to={v.reorder.href}
-            params={{ id: v.reorder.packageId }}
-            className={`tap inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-brand-red text-[13px] font-semibold text-white ${FOCUS}`}
-          >
-            <RefreshCw className="size-4" aria-hidden="true" />
-            {v.reorder.label}
-          </Link>
-        )}
-      </div>
-    </motion.article>
-  );
-}
-
-/**
  * Compact list row. Exported for the quota tests. The main link and the trailing actions are
  * siblings, so there are never nested anchors.
  */
@@ -454,22 +326,12 @@ export function EsimCard({ o, index = 0 }: { o: Order; index?: number }) {
   );
 }
 
-type Tab = "active" | "pending" | "history";
-
-const TAB_LABEL: Record<Tab, string> = {
-  active: "Aktif",
-  pending: "Diproses",
-  history: "Riwayat",
-};
-const TABS = Object.keys(TAB_LABEL) as Tab[];
-const HISTORY_PAGE = 5;
-
 type Section = "saya" | "beli" | "topup" | "lainnya";
-const SECTIONS: ReadonlyArray<readonly [Section, string]> = [
-  ["saya", "eSIM Saya"],
-  ["beli", "Beli eSIM"],
-  ["topup", "Top up"],
-  ["lainnya", "Lainnya"],
+const SECTIONS: ReadonlyArray<readonly [Section, string, string]> = [
+  ["saya", "eSIM Saya", "eSIM"],
+  ["beli", "Beli eSIM", "Beli"],
+  ["topup", "Top up", "Top up"],
+  ["lainnya", "Lainnya", "Lainnya"],
 ];
 
 /** Everything else about eSIMs, one tap away, with live figures so each row says what is inside. */
@@ -604,8 +466,6 @@ function MyEsim() {
   const unread = useUnreadNotifications(true);
   const reduce = useReducedMotion();
   const [section, setSection] = useState<Section>(Route.useSearch().tab ?? "saya");
-  const [picked, setPicked] = useState<Tab | null>(null);
-  const [historyLimit, setHistoryLimit] = useState(HISTORY_PAGE);
   const groups = useMemo(() => {
     // A top-up is extra data on an eSIM already listed, never an eSIM of its own.
     const list = (orders ?? []).filter((o) => !o.topupForOrderId);
@@ -620,34 +480,7 @@ function MyEsim() {
   }, [orders]);
   const { active, pending, expired, closed } = groups;
   const history = [...expired, ...closed];
-  const counts: Record<Tab, number> = {
-    active: active.length,
-    pending: pending.length,
-    history: history.length,
-  };
-  // Finished eSIMs are archived into Riwayat automatically; open on the first tab with content.
-  const fallback: Tab = active.length > 0 ? "active" : pending.length > 0 ? "pending" : "history";
-  const tab = picked ?? fallback;
-  // The installed eSIM in use wins the pass; otherwise the newest ready one.
-  const featured =
-    active.find((o) => effectiveOrderStatus(o.status, o.expiresAt) === "INSTALLED") ?? active[0];
-  const [pickedId, setPickedId] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
-  const chips = [
-    ...active,
-    ...pending,
-    ...(showHistory || active.length + pending.length === 0 ? history : []),
-  ];
-  const current = chips.find((o) => o.id === pickedId) ?? featured ?? chips[0];
-
-  const onTabKey = (event: KeyboardEvent<HTMLButtonElement>, current: Tab) => {
-    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-    if (!step) return;
-    event.preventDefault();
-    const next = TABS[(TABS.indexOf(current) + step + TABS.length) % TABS.length]!;
-    setPicked(next);
-    document.getElementById(`esim-tab-${next}`)?.focus();
-  };
 
   return (
     <Page tabs={false}>
@@ -682,7 +515,6 @@ function MyEsim() {
           historyCount={history.length}
           onHistory={() => {
             setShowHistory(true);
-            setPickedId(history[0]?.id ?? null);
             setSection("saya");
           }}
         />
@@ -706,54 +538,26 @@ function MyEsim() {
         </div>
       ) : (
         <>
-          <div
-            role="tablist"
-            aria-label="eSIM saya"
-            className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]"
-          >
-            {chips.map((o) => {
-              const state = effectiveOrderStatus(o.status, o.expiresAt);
-              const selected = o.id === current?.id;
-              const meta = STATE_META(state);
-              return (
-                <button
-                  key={o.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => setPickedId(o.id)}
-                  className={`tap shrink-0 rounded-2xl bg-surface px-3 py-1.5 text-left ${FOCUS} ${selected ? "ring-2 ring-brand-red" : "ring-1 ring-black/5"}`}
-                >
-                  <span className="block max-w-36 truncate text-[13px] font-bold leading-tight">
-                    {locationCodesLabel(o.locationCodes ?? [])}
-                    {/^\d+(\.\d+)?\s?(GB|MB)/i.exec(o.packageName ?? "")?.[0]
-                      ? ` ${/^\d+(\.\d+)?\s?(GB|MB)/i.exec(o.packageName ?? "")?.[0]}`
-                      : ""}
-                  </span>
-                  <span className={`block text-[11px] font-semibold leading-tight ${meta.cls}`}>
-                    {meta.label}
-                  </span>
-                </button>
-              );
-            })}
-            {history.length > 0 && active.length + pending.length > 0 && !showHistory && (
+          <EsimWallet active={active} pending={pending} />
+          {history.length > 0 &&
+            (showHistory || active.length + pending.length === 0 ? (
+              <>
+                <h2 className={`${label} mt-4`}>Riwayat · {history.length}</h2>
+                <ul className={group}>
+                  {history.map((o, index) => (
+                    <EsimCard key={o.id} o={o} index={index} />
+                  ))}
+                </ul>
+              </>
+            ) : (
               <button
                 type="button"
                 onClick={() => setShowHistory(true)}
-                className={`tap shrink-0 rounded-2xl bg-secondary px-3.5 text-[12px] font-semibold text-muted-foreground ${FOCUS}`}
+                className={`tap mt-2 min-h-11 px-3 text-[13px] font-semibold text-brand-red ${FOCUS}`}
               >
-                Riwayat {history.length}
+                Riwayat eSIM ({history.length})
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setSection("beli")}
-              className={`tap shrink-0 rounded-2xl border-2 border-dashed border-border px-3.5 text-[13px] font-semibold text-muted-foreground ${FOCUS}`}
-            >
-              + Beli
-            </button>
-          </div>
-          {current && <EsimDetailView key={current.id} id={current.id} embedded />}
+            ))}
         </>
       )}
       {section === "saya" && orders !== null && orders.length > 0 && (
@@ -772,11 +576,12 @@ function MyEsim() {
             <Link
               to="/"
               aria-label="Beranda"
-              className={`tap flex min-h-11 min-w-11 items-center justify-center rounded-[20px] px-2.5 text-muted-foreground ${FOCUS}`}
+              className={`tap flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-[20px] text-[11px] font-semibold text-muted-foreground ${FOCUS}`}
             >
-              <Home className="size-[22px]" strokeWidth={1.7} aria-hidden="true" />
+              <Home className="size-5" strokeWidth={1.7} aria-hidden="true" />
+              Beranda
             </Link>
-            {SECTIONS.map(([key, label]) => {
+            {SECTIONS.map(([key, name, short]) => {
               const Icon = SECTION_ICON[key];
               const on = section === key;
               return (
@@ -785,12 +590,12 @@ function MyEsim() {
                   type="button"
                   role="tab"
                   aria-selected={on}
-                  aria-label={label}
+                  aria-label={name}
                   onClick={() => setSection(key)}
-                  className={`tap flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-[20px] text-xs font-bold ${FOCUS} ${on ? "bg-brand-red-soft px-3.5 text-brand-red" : "px-2.5 text-muted-foreground"}`}
+                  className={`tap flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-[20px] text-[11px] font-semibold ${FOCUS} ${on ? "bg-brand-red-soft text-brand-red" : "text-muted-foreground"}`}
                 >
-                  <Icon className="size-[22px]" strokeWidth={on ? 2.2 : 1.7} aria-hidden="true" />
-                  {on && <span>{label}</span>}
+                  <Icon className="size-5" strokeWidth={on ? 2.2 : 1.7} aria-hidden="true" />
+                  {short}
                 </button>
               );
             })}
@@ -798,60 +603,5 @@ function MyEsim() {
         </nav>
       </FixedLayer>
     </Page>
-  );
-}
-
-function EmptyTab({
-  title,
-  hint,
-  onHistory,
-}: {
-  title: string;
-  hint: string;
-  onHistory?: (() => void) | undefined;
-}) {
-  return (
-    <div className="mt-4 rounded-[24px] bg-surface p-4 text-center shadow-[inset_0_0_0_1px_rgba(60,60,67,0.1)]">
-      <img
-        src="/assets/esim/esim-pass-global-v1.webp"
-        alt=""
-        width={96}
-        height={96}
-        className="mx-auto size-14 object-contain opacity-90"
-      />
-      <p className="mt-2 text-[15px] font-semibold">{title}</p>
-      <p className="mt-1 text-[13px] text-muted-foreground">{hint}</p>
-      <div className="mt-4 flex flex-col items-center gap-2">
-        <Link to="/esim/finder" className={btnPrimary}>
-          Beli eSIM
-        </Link>
-        {onHistory && (
-          <button
-            type="button"
-            onClick={onHistory}
-            className={`tap min-h-10 rounded-xl px-4 text-[14px] font-semibold text-brand-red ${FOCUS}`}
-          >
-            Lihat Riwayat
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** iOS inset grouped list: one card, hairline separators between rows. */
-function Group({ title, items, total }: { title: string; items: Order[]; total?: number }) {
-  return (
-    <section className="mt-4">
-      <h2 className="mb-2 flex items-center justify-between px-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-        {title}
-        <span className="tabular-nums">{total ?? items.length}</span>
-      </h2>
-      <ul className="divide-y divide-border/60 overflow-hidden rounded-[20px] bg-surface shadow-[0_10px_24px_-22px_rgba(0,0,0,0.35),inset_0_0_0_1px_rgba(60,60,67,0.08)]">
-        {items.map((o, index) => (
-          <EsimCard key={o.id} o={o} index={index} />
-        ))}
-      </ul>
-    </section>
   );
 }

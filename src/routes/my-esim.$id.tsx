@@ -11,13 +11,15 @@ export const Route = createFileRoute("/my-esim/$id")({
       { name: "robots", content: "noindex" },
     ],
   }),
-  validateSearch: (search: Record<string, unknown>): { topup?: "1" } =>
-    search["topup"] === "1" || search["topup"] === 1 ? { topup: "1" } : {},
+  validateSearch: (search: Record<string, unknown>): { topup?: "1"; tab?: "guide" } => ({
+    ...(search["topup"] === "1" || search["topup"] === 1 ? { topup: "1" as const } : {}),
+    ...(search["tab"] === "guide" ? { tab: "guide" as const } : {}),
+  }),
   component: Detail,
 });
 
 function Detail() {
   const { id } = Route.useParams();
-  const openTopup = Route.useSearch().topup === "1";
-  return <EsimDetailView id={id} openTopup={openTopup} />;
+  const { topup, tab } = Route.useSearch();
+  return <EsimDetailView id={id} openTopup={topup === "1"} openGuide={tab === "guide"} />;
 }

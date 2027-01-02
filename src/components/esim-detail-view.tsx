@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { Fragment, type ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { useHomeEsimConfig } from "@/hooks/use-home-esim-config";
 import { Headphones, Plus, Share2 } from "lucide-react";
@@ -19,7 +18,7 @@ import { canTopup } from "@/lib/esim-topup";
 import { EsimUsagePackages } from "@/components/esim-usage-packages";
 import { EsimUsageInsight } from "@/components/esim-usage-insight";
 import { isDailyPlanName } from "@/lib/package-view";
-import { refreshFirstyUsage } from "@/lib/firsty-usage-refresh.fn";
+import { useLiveEsimUsage } from "@/hooks/use-live-esim-usage";
 import { TravelUsageCard } from "@/components/travel-usage-card";
 import { TravelSupportDialog } from "@/components/travel-support-dialog";
 import { EsimShareSheet } from "@/components/esim-share-sheet";
@@ -57,23 +56,21 @@ import { rupiah } from "@/lib/pricing";
 
 const isFirstyPackageId = (id: string) => id.trim().startsWith("firsty:");
 
-function Wrap({ embedded, children }: { embedded: boolean; children: ReactNode }) {
-  return embedded ? <Fragment>{children}</Fragment> : <Page>{children}</Page>;
-}
-
-/** The whole eSIM detail. `embedded` drops the page chrome so /my-esim can show it under the eSIM chips. */
+/** The whole eSIM detail. */
 export function EsimDetailView({
   id,
   openTopup = false,
-  embedded = false,
+  openGuide = false,
 }: {
   id: string;
   openTopup?: boolean;
-  embedded?: boolean;
+  openGuide?: boolean;
 }) {
   const homeConfig = useHomeEsimConfig();
   const orders = useOrders();
-  const [detailTab, setDetailTab] = useState<DetailTab>(openTopup ? "topup" : "usage");
+  const [detailTab, setDetailTab] = useState<DetailTab>(
+    openTopup ? "topup" : openGuide ? "guide" : "usage",
+  );
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [trip, setTrip] = useState(() => readTripPlan(id));
   const [snapshot, setSnapshot] = useState<TravelSnapshot | null>(() => readTravelSnapshot(id));
@@ -113,33 +110,7 @@ export function EsimDetailView({
     setLastSyncedAt(next.savedAt);
   }, [o]);
 
-  // Live Firsty usage: pull from the provider on open, then every minute while the tab is visible.
-  // The server reuses a reading younger than a minute, so this never floods Firsty.
-  const liveUsage = Boolean(
-    o &&
-    o.fromMemberAccount === true &&
-    !o.topupForOrderId &&
-    o.packageId.startsWith("firsty:") &&
-    (o.status === "READY" || o.status === "INSTALLED"),
-  );
-  const pullUsage = async (manual = false) => {
-    if (!manual && document.visibilityState !== "visible") return;
-    const result = await refreshFirstyUsage({ data: id }).catch(() => null);
-    if (manual || result?.refreshed) await refreshOrdersFromServer().catch(() => undefined);
-  };
-  useEffect(() => {
-    if (!liveUsage) return;
-    const pull = () => void pullUsage();
-    pull();
-    const timer = window.setInterval(pull, 60_000);
-    document.addEventListener("visibilitychange", pull);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", pull);
-    };
-    // pullUsage only reads id, which is a dependency.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liveUsage, id]);
+  const { live: liveUsage, pull: pullUsage } = useLiveEsimUsage(o);
 
   const refreshStatus = async () => {
     setSyncFailed(false);
@@ -152,17 +123,17 @@ export function EsimDetailView({
   };
   if (!orders)
     return (
-      <Wrap embedded={embedded}>
-        {!embedded && <BackBar title="Detail eSIM" />}
+      <Page>
+        <BackBar title="Detail eSIM" />
         <OrderLoading label="Memuat eSIM…" />
-      </Wrap>
+      </Page>
     );
   if (!o)
     return (
-      <Wrap embedded={embedded}>
-        {!embedded && <BackBar />}
+      <Page>
+        <BackBar />
         <p className="mt-10 text-center text-muted-foreground">eSIM tidak ditemukan.</p>
-      </Wrap>
+      </Page>
     );
   const status = effectiveOrderStatus(o.status, o.expiresAt);
   const isHistory = ["EXPIRED", "REFUNDED", "CANCELLED", "PROVISIONING_FAILED"].includes(status);
@@ -241,8 +212,7 @@ export function EsimDetailView({
       <button type="button" onClick={() => void refreshStatus()} className={statusPrimary}>
         Perbarui status
       </button>
-    ) : (status === "READY" || status === "INSTALLED") && embedded ? null : status === "READY" ||
-      status === "INSTALLED" ? (
+    ) : status === "READY" || status === "INSTALLED" ? (
       <>
         <button type="button" onClick={() => void refreshStatus()} className={statusPrimary}>
           Perbarui status
@@ -263,8 +233,8 @@ export function EsimDetailView({
     );
 
   return (
-    <Wrap embedded={embedded}>
-      {!embedded && <BackBar title="Detail eSIM" />}
+    <Page>
+      <BackBar title="Detail eSIM" />
 
       <EsimDetailCard
         status={status}
@@ -435,7 +405,7 @@ export function EsimDetailView({
             <Headphones className="size-4" aria-hidden="true" /> Chat support
           </span>
         </button>
-        {!isHistory && !embedded && (
+        {!isHistory && (
           <Link to={reorder.href} params={{ id: reorder.packageId }} className={btnSoft}>
             <Plus className="size-4" aria-hidden="true" /> {reorder.label}
           </Link>
@@ -470,6 +440,6 @@ export function EsimDetailView({
       <Link to="/my-esim" className="sr-only">
         My eSIM
       </Link>
-    </Wrap>
+    </Page>
   );
 }
