@@ -20,11 +20,18 @@ export const lookupTopupEsim = createServerFn({ method: "POST" })
     const target = await resolveTopupTarget(data);
     if (!target) return { status: "unavailable" as const };
     const { getSellabilityState } = await import("@/lib/sellability.server");
-    const { toViewPackage } = await import("@/lib/package-view");
+    const { toViewPackage, validityLabelFor } = await import("@/lib/package-view");
     const { hidden } = await getSellabilityState(target.packages);
+    const { packageDataLabel } = await import("@/lib/package-copy");
+    const seen = new Set<string>();
     const packages = target.packages
       .filter((pkg) => !hidden.has(pkg.packageCode))
-      .map((pkg) => toViewPackage(pkg, true, false));
+      .map((pkg) => toViewPackage(pkg, true, false))
+      // The provider lists network variants of one reload; keep the cheapest (sorted first).
+      .filter((pkg) => {
+        const label = `${packageDataLabel(pkg)}|${validityLabelFor(pkg)}`;
+        return !seen.has(label) && Boolean(seen.add(label));
+      });
     if (packages.length === 0) return { status: "unavailable" as const };
     return {
       status: "ok" as const,
