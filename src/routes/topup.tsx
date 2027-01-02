@@ -1,29 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { BackBar, Page } from "@/components/shell";
-import { TopupFlow } from "@/components/topup-flow";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-const title = "Top up eSIM — Djiwa Travel";
-const description =
-  "Isi ulang kuota eSIM Djiwa Travel lewat nomor ICCID, tanpa scan QR atau pasang ulang.";
-
+/** Short link to the Top up tab, which lives in eSIM saya with its own bottom menu. */
 export const Route = createFileRoute("/topup")({
-  head: () => ({
-    meta: [
-      { title },
-      { name: "description", content: description },
-      { property: "og:title", content: title },
-      { property: "og:description", content: description },
-    ],
-  }),
-  component: Topup,
+  beforeLoad: () => {
+    throw redirect({ to: "/my-esim", search: { tab: "topup" } });
+  },
 });
-
-function Topup() {
-  return (
-    <Page>
-      <BackBar title="Top up eSIM" fallbackTo="/" />
-      <p className="text-[12px] text-muted-foreground">Isi ulang kuota tanpa pasang eSIM baru.</p>
-      <TopupFlow />
-    </Page>
-  );
-}

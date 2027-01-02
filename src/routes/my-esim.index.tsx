@@ -652,7 +652,9 @@ function MyEsim() {
   return (
     <Page tabs={false}>
       <header className="flex items-center justify-between gap-3 pt-4">
-        <h1 className="text-[22px] font-bold leading-tight tracking-tight">eSIM saya</h1>
+        <h1 className="text-[22px] font-bold leading-tight tracking-tight">
+          {section === "topup" ? "Top up eSIM" : "eSIM saya"}
+        </h1>
         <Link
           to="/notifications"
           aria-label={unread > 0 ? `Notifikasi, ${unread} belum dibaca` : "Notifikasi"}
