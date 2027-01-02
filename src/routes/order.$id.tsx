@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { EsimMenu } from "@/components/esim-menu";
 import { CircleCheck } from "lucide-react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Check, Printer, Receipt, RefreshCw } from "lucide-react";
@@ -46,6 +48,15 @@ import { customerPreorderState } from "@/lib/esim-preorder";
  * Support channel. Kept as one constant so every entry point points at the same place, and so
  * the empty `https://wa.me/` link that went nowhere can be swapped for a real number in one edit.
  */
+
+function Shell({ children }: { children: ReactNode }) {
+  return (
+    <Page tabs={false}>
+      {children}
+      <EsimMenu section="saya" />
+    </Page>
+  );
+}
 
 export const Route = createFileRoute("/order/$id")({
   head: () => ({
@@ -268,18 +279,18 @@ function OrderPage() {
 
   if (!orders)
     return (
-      <Page>
+      <Shell>
         <div className="mt-20 h-40 animate-pulse rounded-2xl bg-secondary" />
-      </Page>
+      </Shell>
     );
   const found = orders.find((x) => x.id === id);
   const o =
     found && (hasGuestOrderAccess(id) || found.fromMemberAccount === true) ? found : undefined;
   if (!o)
     return (
-      <Page>
+      <Shell>
         <p className="mt-20 text-center text-muted-foreground">Pesanan tidak ditemukan.</p>
-      </Page>
+      </Shell>
     );
   const preorderState = customerPreorderState({
     fulfillmentMode: o.fulfillmentMode,
@@ -306,7 +317,7 @@ function OrderPage() {
     const review = preorderState === "refund_review";
     const processing = preorderState === "processing";
     return (
-      <Page tabs={false}>
+      <Shell>
         <section className="mt-3 rounded-2xl bg-surface p-4" aria-live="polite">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-brand-red">
             Pre-order
@@ -336,13 +347,13 @@ function OrderPage() {
             Lihat struk
           </Link>
         </section>
-      </Page>
+      </Shell>
     );
   }
 
   if (o.status === "ORDER_CREATED" || o.status === "WAITING_PAYMENT") {
     return (
-      <Page>
+      <Shell>
         <div className="pt-3">
           <EsimStatusCard
             status={o.status}
@@ -434,16 +445,16 @@ function OrderPage() {
         >
           Lihat struk pembayaran
         </Link>
-        <Link to="/explore" className="mt-3 block text-center text-sm font-semibold text-primary">
-          Kembali ke Explore
+        <Link to="/my-esim" className="mt-3 block text-center text-sm font-semibold text-primary">
+          Kembali ke eSIM saya
         </Link>
-      </Page>
+      </Shell>
     );
   }
 
   if (o.status === "PAID" || o.status === "PROVISIONING") {
     return (
-      <Page tabs={false}>
+      <Shell>
         <EsimPreparingView
           order={o}
           packageLine={`${locationLabel} · ${quotaLabel} · ${durationLabel}`}
@@ -457,14 +468,14 @@ function OrderPage() {
           notifyBusy={notifyBusy}
           onToggleNotify={() => void toggleNotify()}
         />
-      </Page>
+      </Shell>
     );
   }
 
   if (o.status === "PROVISIONING_FAILED" || o.status === "REFUNDED") {
     const refunded = o.status === "REFUNDED";
     return (
-      <Page tabs={false}>
+      <Shell>
         <OrderOutcomeCard
           status={o.status}
           summary={`${locationLabel} · ${quotaLabel} · ${durationLabel}`}
@@ -501,13 +512,13 @@ function OrderPage() {
           }
           supportBaseUrl={SUPPORT_WHATSAPP_URL}
         />
-      </Page>
+      </Shell>
     );
   }
 
   if (o.status === "CANCELLED" || o.status === "EXPIRED") {
     return (
-      <Page tabs={false}>
+      <Shell>
         <OrderOutcomeCard
           status={o.status}
           summary={`${locationLabel} · ${quotaLabel} · ${durationLabel}`}
@@ -521,13 +532,13 @@ function OrderPage() {
             Paket lain
           </Link>
         </OrderOutcomeCard>
-      </Page>
+      </Shell>
     );
   }
 
   if (o.topupForOrderId && (o.status === "READY" || o.status === "INSTALLED"))
     return (
-      <Page tabs={false}>
+      <Shell>
         <section className="mt-16 text-center" role="status" data-testid="topup-done">
           <CircleCheck className="mx-auto size-9 text-success" aria-hidden="true" />
           <h1 className="mt-3 text-[22px] font-bold leading-tight">Kuota sudah masuk</h1>
@@ -547,13 +558,13 @@ function OrderPage() {
         <Link to="/receipt/$id" params={{ id: o.id }} className={`${statusSecondary} mt-2`}>
           Lihat struk
         </Link>
-      </Page>
+      </Shell>
     );
 
   const esim = o.esim!;
   if (view === "qr")
     return (
-      <Page>
+      <Shell>
         <button
           onClick={() => setView("main")}
           className="flex h-11 items-center text-[16px] text-brand-red"
@@ -564,11 +575,11 @@ function OrderPage() {
         <EsimInstallPanel esim={esim} />
         <h2 className="mt-4 mb-2 px-1 text-sm font-medium text-muted-foreground">Pasang manual</h2>
         <ManualDetails esim={esim} />
-      </Page>
+      </Shell>
     );
   if (view === "guide")
     return (
-      <Page>
+      <Shell>
         <button
           onClick={() => setView("main")}
           className="flex h-11 items-center text-[16px] text-brand-red"
@@ -579,11 +590,11 @@ function OrderPage() {
           Panduan Instalasi
         </h1>
         <InstallGuide />
-      </Page>
+      </Shell>
     );
 
   return (
-    <Page tabs={false}>
+    <Shell>
       <div className="space-y-3">
         <EsimDetailCard
           status={effectiveOrderStatus(o.status, o.expiresAt)}
@@ -682,7 +693,7 @@ function OrderPage() {
         Butuh bantuan? Hubungi support
       </a>
       <InvoiceCard order={o} />
-    </Page>
+    </Shell>
   );
 }
 

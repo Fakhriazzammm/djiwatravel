@@ -6,10 +6,6 @@ import {
   BookOpen,
   Headphones,
   History,
-  Home,
-  Menu,
-  ShoppingBag,
-  Smartphone,
   ChevronRight,
   Globe2,
   Plus,
@@ -25,7 +21,7 @@ import { TopupFlow } from "@/components/topup-flow";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import { EsimWallet } from "@/components/esim-wallet";
 import { EsimStatusBadge } from "@/components/esim-status-badge";
-import { FixedLayer } from "@/components/motion-primitives";
+import { EsimMenu, type EsimSection } from "@/components/esim-menu";
 import { Page, Wordmark, btnPrimary, group, label } from "@/components/shell";
 import { destinationArt } from "@/lib/destination-art";
 import { useOrders, type Order } from "@/lib/orders";
@@ -56,13 +52,6 @@ const STAGE_SEGMENT: Record<ActivationStageState, string> = {
   failed: "bg-brand-red",
 };
 
-const SECTION_ICON = {
-  saya: Smartphone,
-  beli: ShoppingBag,
-  topup: RefreshCw,
-  lainnya: Menu,
-} as const;
-
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const HISTORY_STATUSES = ["EXPIRED", "REFUNDED", "CANCELLED", "PROVISIONING_FAILED"];
 const DAY_MS = 86_400_000;
@@ -77,8 +66,10 @@ export const Route = createFileRoute("/my-esim/")({
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),
-  validateSearch: (search: Record<string, unknown>): { tab?: "beli" | "topup" } =>
-    search["tab"] === "beli" || search["tab"] === "topup" ? { tab: search["tab"] } : {},
+  validateSearch: (search: Record<string, unknown>): { tab?: Exclude<EsimSection, "saya"> } => {
+    const tab = search["tab"];
+    return tab === "beli" || tab === "topup" || tab === "lainnya" ? { tab } : {};
+  },
   component: MyEsim,
 });
 
@@ -326,14 +317,6 @@ export function EsimCard({ o, index = 0 }: { o: Order; index?: number }) {
   );
 }
 
-type Section = "saya" | "beli" | "topup" | "lainnya";
-const SECTIONS: ReadonlyArray<readonly [Section, string, string]> = [
-  ["saya", "eSIM Saya", "eSIM"],
-  ["beli", "Beli eSIM", "Beli"],
-  ["topup", "Top up", "Top up"],
-  ["lainnya", "Lainnya", "Lainnya"],
-];
-
 /** Everything else about eSIMs, one tap away, with live figures so each row says what is inside. */
 function EsimMore({
   unread,
@@ -465,7 +448,7 @@ function MyEsim() {
   const orders = useOrders();
   const unread = useUnreadNotifications(true);
   const reduce = useReducedMotion();
-  const [section, setSection] = useState<Section>(Route.useSearch().tab ?? "saya");
+  const [section, setSection] = useState<EsimSection>(Route.useSearch().tab ?? "saya");
   const groups = useMemo(() => {
     // A top-up is extra data on an eSIM already listed, never an eSIM of its own.
     const list = (orders ?? []).filter((o) => !o.topupForOrderId);
@@ -563,45 +546,7 @@ function MyEsim() {
       {section === "saya" && orders !== null && orders.length > 0 && (
         <InstallAppCard className="mt-4" />
       )}
-      <FixedLayer>
-        <nav
-          aria-label="Menu eSIM"
-          className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-        >
-          <div
-            role="tablist"
-            aria-label="Bagian eSIM"
-            className="glass pointer-events-auto mx-auto flex max-w-[406px] items-center justify-around rounded-[26px] border border-white/65 p-1.5 shadow-[0_8px_28px_rgb(40_30_90/0.2),inset_0_1px_0_rgb(255_255_255/0.8)]"
-          >
-            <Link
-              to="/"
-              aria-label="Beranda"
-              className={`tap flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-[20px] text-[11px] font-semibold text-muted-foreground ${FOCUS}`}
-            >
-              <Home className="size-5" strokeWidth={1.7} aria-hidden="true" />
-              Beranda
-            </Link>
-            {SECTIONS.map(([key, name, short]) => {
-              const Icon = SECTION_ICON[key];
-              const on = section === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={on}
-                  aria-label={name}
-                  onClick={() => setSection(key)}
-                  className={`tap flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-[20px] text-[11px] font-semibold ${FOCUS} ${on ? "bg-brand-red-soft text-brand-red" : "text-muted-foreground"}`}
-                >
-                  <Icon className="size-5" strokeWidth={on ? 2.2 : 1.7} aria-hidden="true" />
-                  {short}
-                </button>
-              );
-            })}
-          </div>
-        </nav>
-      </FixedLayer>
+      <EsimMenu section={section} onSelect={setSection} />
     </Page>
   );
 }

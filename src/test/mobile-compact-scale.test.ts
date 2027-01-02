@@ -29,6 +29,7 @@ const COMPACT_PAGES = [
   "src/routes/tiket.tsx",
   "src/components/topup-flow.tsx",
   "src/components/esim-wallet.tsx",
+  "src/components/esim-menu.tsx",
   "src/routes/tiket_.$rute.tsx",
   "src/routes/kirim-barang.index.tsx",
   "src/routes/kirim-barang.baru.tsx",
