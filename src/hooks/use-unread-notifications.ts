@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { setAppBadge } from "@/lib/pwa-client";
+import { onNotificationArrived, setAppBadge } from "@/lib/pwa-client";
 
 /**
  * Unread customer-notification count for the Home bell. Only fetched for signed-in customers; any
@@ -37,7 +37,9 @@ export function useUnreadNotifications(enabled: boolean): number {
       if (document.visibilityState === "visible") void load();
     };
     document.addEventListener("visibilitychange", onVisible);
+    const offArrived = onNotificationArrived(() => void load());
     return () => {
+      offArrived();
       cancelled = true;
       document.removeEventListener("visibilitychange", onVisible);
     };

@@ -114,6 +114,7 @@ export function pushSupported(): boolean {
 /** Must run from a user gesture. Subscribes this device and stores it against the signed-in account. */
 export async function enablePush(publicKey: string): Promise<boolean> {
   if (!pushSupported()) return false;
+  storage()?.removeItem(PUSH_OFF_KEY);
   const permission =
     Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
   if (permission !== "granted") return false;
@@ -142,6 +143,8 @@ export async function enablePush(publicKey: string): Promise<boolean> {
 
 export async function disablePush(): Promise<void> {
   if (!pushSupported()) return;
+  // The customer's own "off" must survive the automatic registration below.
+  storage()?.setItem(PUSH_OFF_KEY, "1");
   try {
     const registration = await navigator.serviceWorker.ready;
     const subscription = await registration.pushManager.getSubscription();
@@ -180,4 +183,46 @@ export function setAppBadge(count: number): void {
   } catch {
     // ignore
   }
+}
+
+const PUSH_OFF_KEY = "djiwa.push-off";
+const PUSH_ASKED_KEY = "djiwa.push-asked";
+
+function storage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * For a signed-in customer: keep this device registered without any menu. With permission already
+ * granted it registers silently. Otherwise the browser's own dialog opens on the first tap (browsers
+ * and iOS require a user gesture), once per device. Returns a cleanup for the pending tap listener.
+ */
+export function autoEnablePush(publicKey: string): () => void {
+  const noop = () => {};
+  if (!pushSupported() || storage()?.getItem(PUSH_OFF_KEY)) return noop;
+  if (Notification.permission === "granted") {
+    void enablePush(publicKey);
+    return noop;
+  }
+  if (Notification.permission !== "default" || storage()?.getItem(PUSH_ASKED_KEY)) return noop;
+  const ask = () => {
+    storage()?.setItem(PUSH_ASKED_KEY, "1");
+    void enablePush(publicKey);
+  };
+  window.addEventListener("click", ask, { once: true, capture: true });
+  return () => window.removeEventListener("click", ask, { capture: true });
+}
+
+/** The service worker announces every push, so open screens can refresh their notification data. */
+export function onNotificationArrived(listener: () => void): () => void {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return () => {};
+  const handle = (event: MessageEvent) => {
+    if ((event.data as { type?: unknown } | null)?.type === "djiwa:notification") listener();
+  };
+  navigator.serviceWorker.addEventListener("message", handle);
+  return () => navigator.serviceWorker.removeEventListener("message", handle);
 }

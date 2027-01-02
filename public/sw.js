@@ -148,6 +148,10 @@ self.addEventListener("push", (event) => {
       self.navigator && self.navigator.setAppBadge
         ? self.navigator.setAppBadge().catch(() => undefined)
         : Promise.resolve(),
+      // Open pages refresh their inbox and unread badge right away.
+      self.clients
+        .matchAll({ type: "window", includeUncontrolled: true })
+        .then((list) => list.forEach((c) => c.postMessage({ type: "djiwa:notification" }))),
     ]),
   );
 });

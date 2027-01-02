@@ -147,10 +147,16 @@ export async function mutateCustomerPush(input: unknown) {
       `update customer_push_subscriptions set active=false,updated_at=now() where recipient_customer_auth_subject=$1 and endpoint_hash=$2`,
       [user.id, hash],
     );
-  else
+  else {
+    // One device, one account: otherwise the previous account's messages keep arriving here.
+    await pool.query(
+      `update customer_push_subscriptions set active=false,updated_at=now() where endpoint_hash=$1 and recipient_customer_auth_subject<>$2`,
+      [hash, user.id],
+    );
     await pool.query(
       `insert into customer_push_subscriptions(recipient_customer_auth_subject,endpoint_hash,endpoint,keys) values($1,$2,$3,$4) on conflict(recipient_customer_auth_subject,endpoint_hash) do update set endpoint=excluded.endpoint,keys=excluded.keys,active=true,updated_at=now()`,
       [user.id, hash, data.endpoint, data.keys ?? {}],
     );
+  }
   return { ok: true };
 }

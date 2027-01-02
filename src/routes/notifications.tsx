@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { onNotificationArrived } from "@/lib/pwa-client";
 import { motion, useReducedMotion } from "motion/react";
 import { FixedLayer } from "@/components/motion-primitives";
 import { useSwipeHint } from "@/components/swipeable-ticket";
@@ -158,6 +159,20 @@ function Notifications() {
       setError("Notifikasi belum dapat dimuat. Coba lagi sebentar.");
     }
   }, []);
+
+  // A push that lands while the inbox is open, or a return to the tab, shows up without a reload.
+  useEffect(() => {
+    const view = archivedView ? "archived" : "inbox";
+    const refresh = () => {
+      if (document.visibilityState === "visible") void load(view);
+    };
+    document.addEventListener("visibilitychange", refresh);
+    const offArrived = onNotificationArrived(refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      offArrived();
+    };
+  }, [archivedView, load]);
 
   useEffect(
     () => () => {
