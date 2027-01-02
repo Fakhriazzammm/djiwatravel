@@ -1,3 +1,4 @@
+import { ownerEsimProfile } from "./owner-esim-profile.server";
 import { and, eq, isNull } from "drizzle-orm";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -61,7 +62,6 @@ const memberOrderSelection = {
   iccid: esimProfiles.iccid,
   qrPayloadEncrypted: esimProfiles.qrPayloadEncrypted,
   activationCodeEncrypted: esimProfiles.activationCodeEncrypted,
-  installable: esimProfiles.installable,
   profileStatus: esimProfiles.profileStatus,
 } as const;
 
@@ -72,7 +72,7 @@ function memberOrderRows(authSubject: string) {
     .innerJoin(customerOrderItems, eq(customerOrderItems.orderId, customerOrders.id))
     .leftJoin(guestOrderAccess, eq(guestOrderAccess.orderId, customerOrders.id))
     .leftJoin(esimProvisioningOrders, eq(esimProvisioningOrders.orderId, customerOrders.id))
-    .leftJoin(esimProfiles, eq(esimProfiles.provisioningOrderId, esimProvisioningOrders.id))
+    .leftJoin(esimProfiles, ownerEsimProfile)
     .where(eq(customerOrders.customerAuthSubject, authSubject))
     .orderBy(customerOrders.createdAt);
 }
@@ -116,8 +116,8 @@ function toGuestOrderRecord(
     ...(row.providerOrderNo ? { providerOrderNo: row.providerOrderNo } : {}),
     ...(row.profileStatus ? { profileStatus: row.profileStatus } : {}),
     // eSIM secrets are only decrypted for rows the member read path already proved belong to the
-    // caller, and only once the profile is installable.
-    ...(row.installable && row.iccid && (qrPayload || activationCode)
+    // caller. They stay visible after install (see ownerEsimProfile).
+    ...(row.iccid && (qrPayload || activationCode)
       ? {
           esim: {
             iccid: row.iccid,

@@ -5,7 +5,7 @@ import { Headphones, Plus, Share2 } from "lucide-react";
 import { OrderLoading } from "@/components/order-loading";
 import { statusPrimary, statusSecondary } from "@/components/esim-status-card";
 import { BackBar, Page, btnSoft, group, row } from "@/components/shell";
-import { InstallGuide, ManualDetails } from "@/components/esim-install";
+import { EsimInstallPanel, InstallGuide, ManualDetails } from "@/components/esim-install";
 import { DetailSegments, EsimDetailCard, type DetailTab } from "@/components/esim-detail-card";
 import { hasGuestOrderAccess, refreshOrdersFromServer, useOrders } from "@/lib/orders";
 import { SUPPORT_WHATSAPP_URL } from "@/lib/support-contact";
@@ -339,6 +339,17 @@ export function EsimDetailView({
               compact
             />
           </div>
+
+          {canInstall && o.esim?.lpa && (
+            <div className="mt-4" data-testid="esim-guide-qr">
+              <EsimInstallPanel esim={o.esim} />
+              {status === "INSTALLED" && (
+                <p className="mt-2 px-1 text-[12px] text-muted-foreground">
+                  Kode ini sudah dipakai. Memindainya di HP lain biasanya ditolak.
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="mt-4">
             <InstallGuide />

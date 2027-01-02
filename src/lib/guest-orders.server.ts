@@ -1,3 +1,4 @@
+import { ownerEsimProfile } from "./owner-esim-profile.server";
 import { randomBytes, randomUUID } from "node:crypto";
 import { and, eq, gt, isNull, or } from "drizzle-orm";
 import { createServerFn } from "@tanstack/react-start";
@@ -337,14 +338,13 @@ export const getGuestOrdersHandler = async ({
           profileStatus: esimProfiles.profileStatus,
           qrPayloadEncrypted: esimProfiles.qrPayloadEncrypted,
           activationCodeEncrypted: esimProfiles.activationCodeEncrypted,
-          installable: esimProfiles.installable,
         })
         .from(customerOrders)
         .innerJoin(guestOrderAccess, eq(guestOrderAccess.orderId, customerOrders.id))
         .innerJoin(customerOrderItems, eq(customerOrderItems.orderId, customerOrders.id))
         .leftJoin(esimProvisioningOrders, eq(esimProvisioningOrders.orderId, customerOrders.id))
         .leftJoin(guestOrderRecoveryTokens, eq(guestOrderRecoveryTokens.orderId, customerOrders.id))
-        .leftJoin(esimProfiles, eq(esimProfiles.provisioningOrderId, esimProvisioningOrders.id))
+        .leftJoin(esimProfiles, ownerEsimProfile)
         .where(
           and(
             eq(customerOrders.id, orderId),
@@ -373,7 +373,7 @@ export const getGuestOrdersHandler = async ({
           : (qrPayload.split("$")[2] ?? ""),
       );
       const esim =
-        row.installable === true && row.iccid && (qrPayload || activationCode)
+        row.iccid && (qrPayload || activationCode)
           ? {
               iccid: row.iccid,
               smdp: qrPayload.startsWith("LPA:") ? (qrPayload.split("$")[1] ?? "") : "",
