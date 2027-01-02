@@ -466,6 +466,8 @@ function Home() {
           </div>
         )}
 
+        <HomeEsimPasses orders={orders} lowQuotaPercent={homeConfig.lowQuotaPercent} />
+
         <section aria-labelledby="home-services-title">
           <div className="mb-2 flex items-baseline justify-between gap-3">
             <h2 id="home-services-title" className="text-[15px] font-bold tracking-[-0.01em]">
@@ -477,8 +479,6 @@ function Home() {
           </div>
           <HomeServiceBento mode={heroTab} />
         </section>
-
-        <HomeEsimPasses orders={orders} lowQuotaPercent={homeConfig.lowQuotaPercent} />
 
         {homeConfig.myTripsWidgetEnabled && (
           <section aria-labelledby="home-trips-title">
