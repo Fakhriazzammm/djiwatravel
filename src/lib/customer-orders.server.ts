@@ -16,6 +16,8 @@ import {
   type CustomerProfileGender,
 } from "./customer-profile";
 import { isFirstyPackageCode } from "./firsty-catalog";
+import { iccidSchema } from "./esim-topup";
+import { requireTopupPackage } from "./esim-topup-target.server";
 import { loadLiveResellerPackage, type ResellerCatalogPackage } from "./esim-access-catalog";
 import { getResellerCatalog } from "./reseller-catalog-cache";
 import { resolveOrderFulfillment } from "./sellability.server";
@@ -31,6 +33,8 @@ export const createAuthenticatedOrderSchema = z.object({
   preorderRequested: z.boolean().optional().default(false),
   /** Firsty top-up: the member's own order whose eSIM receives the package. */
   topupForOrderId: z.string().uuid().optional(),
+  /** Top-up by ICCID: anyone holding the number may pay for data on that eSIM. */
+  topupIccid: iccidSchema.optional(),
   voucherCode: z.string().trim().max(40).optional(),
   /** Bought as a subscription: the package renews every period (Firsty packages Admin opened for it). */
   subscribe: z.boolean().optional().default(false),
@@ -137,19 +141,19 @@ export async function createAuthenticatedOrderDraftHandler(
   }
 
   // Always price against the live provider catalogue; the cached catalogue is only a fallback.
-  const live = await loadLiveResellerPackage(data.packageCode).catch(() => null);
-  const catalog = await getResellerCatalog();
-  const pkg = live ?? catalog.packages.find((item) => item.packageCode === data.packageCode);
+  const topup = data.topupIccid
+    ? await requireTopupPackage(data.topupIccid, data.packageCode)
+    : null;
+  const live = topup ? null : await loadLiveResellerPackage(data.packageCode).catch(() => null);
+  const catalog = topup ? null : await getResellerCatalog();
+  const pkg =
+    topup?.pkg ?? live ?? catalog?.packages.find((item) => item.packageCode === data.packageCode);
+  const topupForOrderId = topup?.originOrderId ?? data.topupForOrderId;
   if (!pkg) throw new Error("Paket eSIM tidak ditemukan atau sudah tidak tersedia");
   if (pkg.available === false) throw new Error("Paket eSIM ini sedang tidak tersedia");
   const fulfillmentMode = await resolveOrderFulfillment(pkg, data.preorderRequested ?? false);
   if (options.resolveWholesaleIdr) {
-    if (
-      data.voucherCode ||
-      data.subscribe ||
-      data.topupForOrderId ||
-      fulfillmentMode === "preorder"
-    )
+    if (data.voucherCode || data.subscribe || topupForOrderId || fulfillmentMode === "preorder")
       throw new Error(
         "Pesanan reseller tidak mendukung voucher, langganan, tambah data, atau pre-order.",
       );
@@ -159,7 +163,9 @@ export async function createAuthenticatedOrderDraftHandler(
   if (fulfillmentMode === "preorder" && data.paymentMethod !== "qris")
     throw new Error("Pre-order wajib dibayar penuh lewat QRIS.");
 
-  if (data.topupForOrderId) {
+  if (topup && (fulfillmentMode === "preorder" || data.subscribe))
+    throw new Error("Isi ulang belum bisa dipesan saat stok provider kosong.");
+  if (data.topupForOrderId && !topup) {
     if (fulfillmentMode === "preorder")
       throw new Error("Tambah data tidak tersedia untuk pre-order.");
     if (!isFirstyPackageCode(pkg.packageCode))
@@ -228,7 +234,7 @@ export async function createAuthenticatedOrderDraftHandler(
         ? { voucherCode: voucher.code, discountAmount: String(voucher.discountIdr) }
         : {}),
       idempotencyKey: data.idempotencyKey,
-      ...(data.topupForOrderId ? { topupForOrderId: data.topupForOrderId } : {}),
+      ...(topupForOrderId ? { topupForOrderId: topupForOrderId } : {}),
       ...(subscriptionPlanReference ? { subscriptionPlanReference } : {}),
       // Ownership is set at creation and never left null.
       customerAuthSubject: user.id,

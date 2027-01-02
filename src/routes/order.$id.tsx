@@ -1,3 +1,4 @@
+import { CircleCheck } from "lucide-react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Check, Printer, Receipt, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -257,7 +258,9 @@ function OrderPage() {
   // One home for a usable eSIM: its detail, quota, install guide and receipt live in /my-esim/:id.
   // Unpaid, preparing, failed and pre-order orders keep this page, which owns their payment and recovery steps.
   const navigate = useNavigate();
-  const usable = current?.status === "READY" || current?.status === "INSTALLED";
+  // A top-up has no eSIM of its own, so it never redirects to an eSIM detail page.
+  const usable =
+    !current?.topupForOrderId && (current?.status === "READY" || current?.status === "INSTALLED");
   useEffect(() => {
     if (!usable || view !== "main") return;
     void navigate({ to: "/my-esim/$id", params: { id }, replace: true });
@@ -521,6 +524,31 @@ function OrderPage() {
       </Page>
     );
   }
+
+  if (o.topupForOrderId && (o.status === "READY" || o.status === "INSTALLED"))
+    return (
+      <Page tabs={false}>
+        <section className="mt-16 text-center" role="status" data-testid="topup-done">
+          <CircleCheck className="mx-auto size-9 text-success" aria-hidden="true" />
+          <h1 className="mt-3 text-[22px] font-bold leading-tight">Kuota sudah masuk</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            Tidak perlu scan QR atau pasang ulang.
+          </p>
+        </section>
+        <div className="mt-4 rounded-2xl bg-surface p-3 text-[13px]">
+          <p className="font-semibold">{packageName}</p>
+          <p className="text-muted-foreground">
+            {locationLabel} · {quotaLabel} · {durationLabel} · {rupiah(o.amount)}
+          </p>
+        </div>
+        <Link to="/my-esim" className={`${statusPrimary} mt-3`}>
+          Lihat eSIM saya
+        </Link>
+        <Link to="/receipt/$id" params={{ id: o.id }} className={`${statusSecondary} mt-2`}>
+          Lihat struk
+        </Link>
+      </Page>
+    );
 
   const esim = o.esim!;
   if (view === "qr")

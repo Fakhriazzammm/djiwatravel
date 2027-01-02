@@ -176,6 +176,13 @@ async function provisionSettledTravelOrderUnlocked(
     if (existing.rows[0] && (existing.rows[0] as { status?: string }).status === "READY") {
       return { started: false, status: "READY" };
     }
+    const origin = await db.execute(
+      sql`select provider from public.esim_provisioning_orders where order_id = ${order.topup_for_order_id}::uuid limit 1`,
+    );
+    if ((origin.rows[0] as { provider?: string } | undefined)?.provider === "esimaccess") {
+      const { provisionEsimAccessTopup } = await import("./esim-access-topup.server");
+      return provisionEsimAccessTopup(orderId, order.topup_for_order_id);
+    }
     const { provisionFirstyTopup } = await import("./firsty-topup.server");
     return provisionFirstyTopup(orderId, order.topup_for_order_id);
   }

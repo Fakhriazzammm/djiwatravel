@@ -167,3 +167,19 @@ export async function fetchEsimAccessBalanceServer(): Promise<ProviderBalance> {
     fetchedAt: new Date().toISOString(),
   };
 }
+
+/** Reload plans the provider offers for this exact eSIM. */
+export async function listEsimAccessTopupPackagesServer(iccid: string) {
+  const payload = (await request("/api/v1/open/package/list", { type: "TOPUP", iccid })) as {
+    obj?: { packageList?: Array<{ packageCode: string } & Record<string, unknown>> };
+  };
+  return payload.obj?.packageList ?? [];
+}
+
+export async function topupEsimAccessServer(input: {
+  iccid: string;
+  packageCode: string;
+  transactionId: string;
+}) {
+  return request("/api/v1/open/esim/topup", input);
+}

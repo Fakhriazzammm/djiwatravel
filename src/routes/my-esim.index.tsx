@@ -21,6 +21,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { getAffiliateDashboard } from "@/lib/affiliate.fn";
 import { LazyEsimCatalog } from "@/components/esim-catalog";
+import { TopupFlow } from "@/components/topup-flow";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import { EsimDetailView } from "@/components/esim-detail-view";
 import { EsimStatusBadge } from "@/components/esim-status-badge";
@@ -55,7 +56,12 @@ const STAGE_SEGMENT: Record<ActivationStageState, string> = {
   failed: "bg-brand-red",
 };
 
-const SECTION_ICON = { saya: Smartphone, beli: ShoppingBag, lainnya: Menu } as const;
+const SECTION_ICON = {
+  saya: Smartphone,
+  beli: ShoppingBag,
+  topup: RefreshCw,
+  lainnya: Menu,
+} as const;
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const HISTORY_STATUSES = ["EXPIRED", "REFUNDED", "CANCELLED", "PROVISIONING_FAILED"];
@@ -71,8 +77,8 @@ export const Route = createFileRoute("/my-esim/")({
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),
-  validateSearch: (search: Record<string, unknown>): { tab?: "beli" } =>
-    search["tab"] === "beli" ? { tab: "beli" } : {},
+  validateSearch: (search: Record<string, unknown>): { tab?: "beli" | "topup" } =>
+    search["tab"] === "beli" || search["tab"] === "topup" ? { tab: search["tab"] } : {},
   component: MyEsim,
 });
 
@@ -458,10 +464,11 @@ const TAB_LABEL: Record<Tab, string> = {
 const TABS = Object.keys(TAB_LABEL) as Tab[];
 const HISTORY_PAGE = 5;
 
-type Section = "saya" | "beli" | "lainnya";
+type Section = "saya" | "beli" | "topup" | "lainnya";
 const SECTIONS: ReadonlyArray<readonly [Section, string]> = [
   ["saya", "eSIM Saya"],
   ["beli", "Beli eSIM"],
+  ["topup", "Top up"],
   ["lainnya", "Lainnya"],
 ];
 
@@ -596,9 +603,7 @@ function MyEsim() {
   const orders = useOrders();
   const unread = useUnreadNotifications(true);
   const reduce = useReducedMotion();
-  const [section, setSection] = useState<Section>(
-    Route.useSearch().tab === "beli" ? "beli" : "saya",
-  );
+  const [section, setSection] = useState<Section>(Route.useSearch().tab ?? "saya");
   const [picked, setPicked] = useState<Tab | null>(null);
   const [historyLimit, setHistoryLimit] = useState(HISTORY_PAGE);
   const groups = useMemo(() => {
@@ -666,6 +671,8 @@ function MyEsim() {
         <div className="mt-3">
           <LazyEsimCatalog />
         </div>
+      ) : section === "topup" ? (
+        <TopupFlow />
       ) : section === "lainnya" ? (
         <EsimMore
           unread={unread}

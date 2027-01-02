@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { ViewPackage } from "./package-view";
 import type { Order } from "./orders";
 
@@ -12,6 +13,18 @@ const coverageKey = (codes: readonly string[]) =>
  * now, and the same coverage as the origin, so extra data works where the traveller already is.
  * Cheapest first.
  */
+/** What a customer may type or paste: 18-22 digits, spaces ignored. */
+export const iccidSchema = z
+  .string()
+  .max(40)
+  .transform((value) => value.replace(/\D/g, ""))
+  .pipe(z.string().regex(/^\d{18,22}$/, "ICCID berisi 18-22 angka."));
+
+/** Extra data must work where the eSIM already does. */
+export function topupCoverageMatches(origin: readonly string[], other: readonly string[]) {
+  return coverageKey(origin) === coverageKey(other);
+}
+
 export function topupChoices(originCodes: readonly string[], packages: readonly ViewPackage[]) {
   const key = coverageKey(originCodes);
   return packages

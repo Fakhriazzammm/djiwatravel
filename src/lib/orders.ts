@@ -284,6 +284,7 @@ type PendingOrder = {
   guestCheckout: boolean;
   preorderRequested: boolean;
   topupForOrderId?: string;
+  topupIccid?: string;
   voucherCode?: string;
   idempotencyKey: string;
   accessToken?: string;
@@ -322,6 +323,7 @@ export async function createOrder(
     guestCheckout?: boolean;
     preorderRequested?: boolean;
     topupForOrderId?: string;
+    topupIccid?: string;
     voucherCode?: string;
     subscribe?: boolean;
   },
@@ -344,6 +346,7 @@ export async function createOrder(
     pending.guestCheckout === (o.guestCheckout ?? false) &&
     pending.preorderRequested === (o.preorderRequested ?? false) &&
     pending.topupForOrderId === o.topupForOrderId &&
+    pending.topupIccid === o.topupIccid &&
     pending.voucherCode === o.voucherCode
       ? pending
       : undefined;
@@ -363,6 +366,7 @@ export async function createOrder(
     guestCheckout,
     preorderRequested: o.preorderRequested ?? false,
     ...(o.topupForOrderId ? { topupForOrderId: o.topupForOrderId } : {}),
+    ...(o.topupIccid ? { topupIccid: o.topupIccid } : {}),
     ...(o.voucherCode ? { voucherCode: o.voucherCode } : {}),
     idempotencyKey,
     ...(accessToken ? { accessToken } : {}),
@@ -387,6 +391,7 @@ export async function createOrder(
           email: o.email,
           whatsapp: o.whatsapp,
           preorderRequested: o.preorderRequested ?? false,
+          ...(o.topupIccid ? { topupIccid: o.topupIccid } : {}),
           ...(o.voucherCode ? { voucherCode: o.voucherCode } : {}),
           deviceSignature,
         },
@@ -398,6 +403,7 @@ export async function createOrder(
           idempotencyKey,
           preorderRequested: o.preorderRequested ?? false,
           ...(o.topupForOrderId ? { topupForOrderId: o.topupForOrderId } : {}),
+          ...(o.topupIccid ? { topupIccid: o.topupIccid } : {}),
           ...(o.subscribe ? { subscribe: true } : {}),
           ...(o.voucherCode ? { voucherCode: o.voucherCode } : {}),
           deviceSignature,

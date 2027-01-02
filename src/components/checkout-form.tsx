@@ -72,6 +72,8 @@ const SAFE_ORDER_ERRORS = [
   "Harga paket belum dapat diverifikasi",
   "sedang habis",
   "Lengkapi profil member",
+  "isi ulang",
+  "Isi ulang",
   "Langganan",
 ];
 
@@ -80,8 +82,14 @@ export function CheckoutForm({
   djiwaPayEnabled,
   variant = "page",
   topupForOrderId,
+  topupIccid,
   subscriptionPeriod,
-}: CheckoutFormData & { variant?: "page" | "sheet"; topupForOrderId?: string }) {
+}: CheckoutFormData & {
+  variant?: "page" | "sheet";
+  topupForOrderId?: string;
+  /** Top-up by ICCID (/topup): open to guests, the server resolves the eSIM. */
+  topupIccid?: string;
+}) {
   const [voucher, setVoucher] = useState<CheckoutVoucher | null>(null);
   const [subscribe, setSubscribe] = useState(false);
   const grossPrice = pkg.priceIdr;
@@ -153,7 +161,7 @@ export function CheckoutForm({
   const packageCheckoutReady = pkg.sellable || pkg.preorderAvailable;
   const preorder = !pkg.sellable && pkg.preorderAvailable;
   // Subscription is a purchase option on the package: not for pre-orders or top-ups.
-  const canSubscribe = Boolean(subscriptionPeriod) && !preorder && !topupForOrderId;
+  const canSubscribe = Boolean(subscriptionPeriod) && !preorder && !topupForOrderId && !topupIccid;
   const method: NewCheckoutPaymentMethod = preorder ? "qris" : chosenMethod;
   const canPay =
     valid &&
@@ -182,6 +190,7 @@ export function CheckoutForm({
         guestCheckout: !user,
         preorderRequested: Boolean(pkg.preorderAvailable && !pkg.sellable),
         ...(topupForOrderId && user ? { topupForOrderId } : {}),
+        ...(topupIccid ? { topupIccid } : {}),
         ...(voucher ? { voucherCode: voucher.code } : {}),
         ...(subscribe && canSubscribe ? { subscribe: true } : {}),
       });
@@ -215,8 +224,8 @@ export function CheckoutForm({
   const sheet = variant === "sheet";
   // Top-up: extra data on an eSIM the customer already installed. Only members can top up (the
   // server checks ownership), so a guest is asked to sign in instead of silently buying a new eSIM.
-  const isTopup = Boolean(topupForOrderId);
-  const topupBlocked = isTopup && !user;
+  const isTopup = Boolean(topupForOrderId || topupIccid);
+  const topupBlocked = Boolean(topupForOrderId) && !user;
   return (
     <>
       {error && (
@@ -380,12 +389,15 @@ export function CheckoutForm({
       </>
       <DeviceCompatibility />
 
-      <CheckoutVoucherPicker
-        packageCode={pkg.packageCode}
-        email={email}
-        applied={voucher}
-        onApply={setVoucher}
-      />
+      {/* The voucher preview reads the public catalogue, which has no reload plans. */}
+      {!topupIccid && (
+        <CheckoutVoucherPicker
+          packageCode={pkg.packageCode}
+          email={email}
+          applied={voucher}
+          onApply={setVoucher}
+        />
+      )}
       {voucher && (
         <dl className="mt-3 space-y-1 px-1 text-sm">
           <div className="flex justify-between text-muted-foreground">
