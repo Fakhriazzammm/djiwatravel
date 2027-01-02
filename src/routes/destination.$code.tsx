@@ -6,10 +6,12 @@ import { DestinationPlanList } from "@/components/destination-plan-list";
 import { DestinationSearchSheet } from "@/components/destination-search-sheet";
 import { GeoAnswer, GeoPlanIndex } from "@/components/geo-answer";
 import { GuideLinks } from "@/components/guide-links";
+import { PopularDestinationLinks } from "@/components/popular-destination-links";
 import { glassIconButtonClass, Page } from "@/components/shell";
 import { destinationOgImage } from "@/lib/destination-artwork";
 import { getDestinationPage } from "@/lib/destination-packages.fn";
 import { buildDestinationFacts, faqPageJsonLd } from "@/lib/geo";
+import { pageTitle } from "@/lib/seo";
 import { packageDestinationLabel } from "@/lib/package-copy";
 import { isDailyPlanName } from "@/lib/package-view";
 import type { ViewPackage } from "@/lib/package-view";
@@ -69,11 +71,13 @@ export const Route = createFileRoute("/destination/$code")({
       .filter((pkg) => Math.round(pkg.volumeBytes / 1_073_741_824) === 10)
       .sort((a, b) => a.priceIdr - b.priceIdr)[0];
     const title = loaderData
-      ? tenGb && lowPrice !== null && tenGb.priceIdr !== lowPrice
-        ? `eSIM ${name}: 10 GB ${rupiah(tenGb.priceIdr)}, mulai ${rupiah(lowPrice)} | Djiwa Travel`
-        : priceRange
-          ? `eSIM ${name}: Harga ${priceRange} | Djiwa Travel`
-          : `eSIM ${name}: Paket & Harga Rupiah | Djiwa Travel`
+      ? pageTitle(
+          tenGb && lowPrice !== null && tenGb.priceIdr !== lowPrice
+            ? `eSIM ${name}: 10 GB ${rupiah(tenGb.priceIdr)}, mulai ${rupiah(lowPrice)}`
+            : priceRange
+              ? `eSIM ${name}: Harga ${priceRange}`
+              : `eSIM ${name}: Paket & Harga Rupiah`,
+        )
       : "Paket eSIM — Djiwa Travel";
     // The sizes shoppers name in a search: quoting 2 GB while every query says "10 GB" wastes the
     // snippet. 1/3/5/10/20 GB is what the answer engine and the customer look for.
@@ -360,6 +364,7 @@ function Destination() {
         heading={destinationGuides.length > 0 ? `Panduan untuk ${destination.nameId}` : undefined}
         guides={destinationGuides}
       />
+      <PopularDestinationLinks exclude={destination.code} />
     </Page>
   );
 }

@@ -65,9 +65,6 @@ export const Route = createFileRoute("/sitemap.xml")({
           ...destinationList.map((destination) =>
             urlEntry(`/destination/${destination.code.toLowerCase()}`),
           ),
-          ...destinationList.map((destination) =>
-            urlEntry(`/llms/esim/${destination.code.toLowerCase()}.txt`),
-          ),
           ...(plans.status === "fulfilled" ? plans.value : []).map(({ package: plan }) =>
             urlEntry(`/plan/${encodeURIComponent(plan.packageCode)}`),
           ),

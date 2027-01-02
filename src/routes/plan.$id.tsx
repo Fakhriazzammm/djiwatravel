@@ -12,7 +12,14 @@ import {
   packageDataLabel,
   packageDestinationLabel,
 } from "@/lib/package-copy";
-import { breadcrumbJsonLd, jsonLdScript, productJsonLd, SEO_BASE_URL } from "@/lib/seo";
+import {
+  breadcrumbJsonLd,
+  jsonLdScript,
+  productJsonLd,
+  SEO_BASE_URL,
+  DEFAULT_OG_IMAGE,
+  pageTitle,
+} from "@/lib/seo";
 import { destinationOgImage } from "@/lib/destination-artwork";
 import { loadCheckout } from "@/lib/checkout-load.fn";
 
@@ -39,7 +46,7 @@ export const Route = createFileRoute("/plan/$id")({
       : plan.durationDays >= 180
         ? `Aktif ${plan.durationDays} Hari`
         : `${plan.durationDays} Hari`;
-    const title = `eSIM ${planName} ${packageDataLabel(plan)}, ${validityTitle} | Djiwa Travel`;
+    const title = pageTitle(`eSIM ${planName} ${packageDataLabel(plan)}, ${validityTitle}`);
     const coverage = packageCoverageLabel(plan);
     const description = isDailyPlanName(plan.name)
       ? `eSIM ${planName}: ${dailyPlanShortLabel(plan.volumeBytes)}, dibiayai untuk ${DAILY_PLAN_FUNDED_DAYS} hari masa pakai saja. Kuota diisi ulang tiap hari, koneksi dihentikan otomatis setelah ${DAILY_PLAN_FUNDED_DAYS} hari — bukan paket setahun${coverage !== planName ? `, cakupan ${coverage}` : ""}.${plan.sellable && priceCurrent ? ` Harga ${rupiah(plan.priceIdr)}.` : ""} Tanpa SIM fisik, pasang lewat checkout Djiwa Travel.`
@@ -52,11 +59,11 @@ export const Route = createFileRoute("/plan/$id")({
         { property: "og:description", content: description },
         { property: "og:type", content: "product" },
         { property: "og:url", content: url },
-        { property: "og:image", content: `${SEO_BASE_URL}/icon-512.png` },
+        { property: "og:image", content: DEFAULT_OG_IMAGE },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: title },
         { name: "twitter:description", content: description },
-        { name: "twitter:image", content: `${SEO_BASE_URL}/icon-512.png` },
+        { name: "twitter:image", content: DEFAULT_OG_IMAGE },
         ...(!plan.sellable ? [{ name: "robots", content: "noindex, nofollow" }] : []),
       ],
       links: [{ rel: "canonical", href: url }],

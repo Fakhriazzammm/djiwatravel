@@ -9,6 +9,7 @@ export const PUBLIC_SEARCH_PAGES = [
   { path: "/kirim-barang", label: "Kirim barang ke Jepang dan tarif per kilogram" },
   // Halaman tutorial MCP: target kutipan untuk "beli eSIM lewat ChatGPT/Claude".
   { path: "/untuk-ai", label: "Beli eSIM lewat ChatGPT, Claude & Gemini (MCP)" },
+  { path: "/tentang", label: "Tentang Djiwa Travel dan kontak resmi" },
   { path: "/support", label: "Bantuan pelanggan" },
   { path: "/terms", label: "Syarat dan ketentuan" },
 ] as const;

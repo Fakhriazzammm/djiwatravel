@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { PopularDestinationLinks } from "@/components/popular-destination-links";
 import { destinationPhoto } from "@/lib/destination-artwork";
 
 type Item = { code: string; flag: string; nameId: string };
@@ -59,6 +60,7 @@ export function HomeDestinationMosaic({
           );
         })}
       </div>
+      <PopularDestinationLinks />
     </section>
   );
 }

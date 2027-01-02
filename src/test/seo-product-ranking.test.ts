@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { breadcrumbJsonLd, productJsonLd } from "@/lib/seo";
+import { breadcrumbJsonLd, pageTitle, productJsonLd } from "@/lib/seo";
 import { toViewPackage } from "@/lib/package-view";
 
 const sourceRoot = resolve(process.cwd(), "src");
@@ -178,5 +178,13 @@ describe("public product SEO contract", () => {
     expect(destination).toContain("publishedAt");
     expect(component).toContain('to="/panduan/$slug"');
     expect(component).toContain('to="/panduan"');
+  });
+});
+
+describe("pageTitle", () => {
+  it("adds the brand only while the title still fits a search result", () => {
+    expect(pageTitle("eSIM Jepang")).toBe("eSIM Jepang | Djiwa Travel");
+    const long = "x".repeat(50);
+    expect(pageTitle(long)).toBe(long);
   });
 });

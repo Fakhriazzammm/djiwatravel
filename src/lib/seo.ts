@@ -2,6 +2,15 @@ import { SUPPORT_WHATSAPP_URL } from "@/lib/support-contact";
 
 export const SEO_BASE_URL = "https://djiwatravel.com";
 
+/** Social share image for pages without their own artwork (1200x630). */
+export const DEFAULT_OG_IMAGE = `${SEO_BASE_URL}/og/default.png`;
+
+/** Appends the brand only while the title still fits a search result (about 60 characters). */
+export function pageTitle(title: string): string {
+  const branded = `${title} | Djiwa Travel`;
+  return branded.length <= 60 ? branded : title;
+}
+
 export type JsonLd = Record<string, unknown>;
 
 export function jsonLdScript(value: JsonLd | JsonLd[]) {

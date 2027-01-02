@@ -2,6 +2,7 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { BackBar, Page, SectionTitle } from "@/components/shell";
 import { formatTravelGuideDate, getTravelGuide } from "@/lib/travel-guides";
 import { faqPageJsonLd, howToJsonLd } from "@/lib/geo";
+import { DEFAULT_OG_IMAGE, pageTitle } from "@/lib/seo";
 import { GuideShareActions } from "@/components/guide-share-actions";
 
 const BASE_URL = "https://djiwatravel.com";
@@ -93,7 +94,7 @@ export const Route = createFileRoute("/panduan/$slug")({
     };
     return {
       meta: [
-        { title: `${loaderData.title} | Djiwa Travel` },
+        { title: pageTitle(loaderData.title) },
         { name: "description", content: loaderData.description },
         { property: "og:title", content: loaderData.title },
         { property: "og:description", content: loaderData.description },
@@ -102,7 +103,7 @@ export const Route = createFileRoute("/panduan/$slug")({
         { property: "og:locale", content: "id_ID" },
         {
           property: "og:image",
-          content: loaderData.image ? `${BASE_URL}${loaderData.image}` : `${BASE_URL}/icon-512.png`,
+          content: loaderData.image ? `${BASE_URL}${loaderData.image}` : DEFAULT_OG_IMAGE,
         },
         { property: "article:published_time", content: loaderData.publishedAt },
         { property: "article:modified_time", content: loaderData.updatedAt },
@@ -111,7 +112,7 @@ export const Route = createFileRoute("/panduan/$slug")({
         { name: "twitter:card", content: "summary_large_image" },
         {
           name: "twitter:image",
-          content: loaderData.image ? `${BASE_URL}${loaderData.image}` : `${BASE_URL}/icon-512.png`,
+          content: loaderData.image ? `${BASE_URL}${loaderData.image}` : DEFAULT_OG_IMAGE,
         },
         {
           property: "og:image:alt",

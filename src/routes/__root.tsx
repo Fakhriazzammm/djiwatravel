@@ -1,3 +1,4 @@
+import { DEFAULT_OG_IMAGE } from "@/lib/seo";
 import { AffiliateReferralCapture } from "@/components/affiliate-referral-capture";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -147,11 +148,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: "Djiwa Travel" },
       { property: "og:locale", content: "id_ID" },
-      { property: "og:image", content: "https://djiwatravel.com/icon-512.png" },
+      { property: "og:image", content: DEFAULT_OG_IMAGE },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:image", content: "https://djiwatravel.com/icon-512.png" },
+      { name: "twitter:image", content: DEFAULT_OG_IMAGE },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
