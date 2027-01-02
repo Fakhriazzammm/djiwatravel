@@ -64,6 +64,9 @@ export function useExploreServices() {
     [flightsTile, templatesTile, shopperOpen, shippingOpen],
   );
 }
+/** On Explore the eSIM tile opens the traveller's own eSIM page; buying is a tab there. */
+const exploreHref = (service: Parameters<typeof serviceHref>[0]) =>
+  service.id === "esim" ? "/my-esim" : serviceHref(service);
 
 /** `waitlist` turns the Kirim Barang / Titip Belanja tiles into waitlist sign-ups (Home); Explore omits it. */
 export function ServiceCategoryGrid({ waitlist = false }: { waitlist?: boolean } = {}) {
@@ -103,7 +106,7 @@ export function ServiceCategoryGrid({ waitlist = false }: { waitlist?: boolean }
       {services.map((service) => {
         const asset = assetForService(service.icon);
         const Icon = asset.fallback;
-        const href = serviceHref(service);
+        const href = exploreHref(service);
         const content = (
           <>
             <span className="relative flex size-[56px] items-center justify-center">
@@ -206,7 +209,7 @@ export function ServiceShelf() {
       {services.map((service) => {
         const asset = assetForService(service.icon);
         const Icon = asset.fallback;
-        const href = serviceHref(service);
+        const href = exploreHref(service);
         const content = (
           <>
             {asset.src ? (
