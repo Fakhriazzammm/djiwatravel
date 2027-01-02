@@ -65,7 +65,7 @@ export function HomeEsimPasses({
               </span>
             )}
             <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">
-              {top.flag} {top.location}
+              {top.location}
             </span>
             <span
               className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusTone}`}
