@@ -180,6 +180,13 @@ export function HomeHero({
       }`}
     >
       <div aria-hidden="true" className="absolute inset-0 bg-[#c9b6f0]">
+        {/* Wide screens: the square artwork stays near its real size; a blurred copy of the same
+            file (no extra download) carries its colours to the edges. Phones see only the art. */}
+        <img
+          src={heroSkyImage(phase)}
+          alt=""
+          className="absolute inset-0 hidden size-full scale-110 object-cover object-[50%_55%] blur-2xl md:block"
+        />
         <img
           key={phase}
           src={heroSkyImage(phase)}
@@ -188,7 +195,7 @@ export function HomeHero({
           height={800}
           fetchPriority="high"
           decoding="async"
-          className="animate-hero-sky-in absolute inset-0 size-full object-cover object-[50%_55%]"
+          className="animate-hero-sky-in absolute inset-0 mx-auto size-full object-cover object-[50%_55%] md:max-w-4xl md:[mask-image:linear-gradient(to_right,transparent,black_18%,black_82%,transparent)]"
         />
       </div>
       {/* Soft left-to-right scrim keeps the text corner readable on any sky. */}
