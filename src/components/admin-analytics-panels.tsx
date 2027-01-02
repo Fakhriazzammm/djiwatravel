@@ -1234,7 +1234,7 @@ export function TrafficInsightPanel({
         <TrafficLine points={d.hours} color="#0ea5e9" height={110} />
       </Block>
 
-      <Block title="Aktivitas terbaru" hint="30 tampilan halaman terakhir, tanpa identitas">
+      <Block title="Aktivitas terbaru" hint="30 tampilan halaman terakhir; nama hanya untuk member yang masuk dan setuju cookie">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
@@ -1255,7 +1255,20 @@ export function TrafficInsightPanel({
                     {r.device} · {r.browser}
                   </td>
                   <td className="py-1 pr-3">{r.app ? "aplikasi" : "web"}</td>
-                  <td className="py-1 font-mono text-muted-foreground">{r.visitor}</td>
+                  <td className="py-1">
+                    {r.member === null ? (
+                      <span className="font-mono text-muted-foreground">{r.visitor}</span>
+                    ) : r.member === "Member" ? (
+                      <span className="font-semibold">Member · {r.visitor}</span>
+                    ) : (
+                      <a
+                        href={`/admin/customers?q=${encodeURIComponent(r.member)}`}
+                        className="font-semibold underline-offset-2 hover:underline"
+                      >
+                        {r.member}
+                      </a>
+                    )}
+                  </td>
                 </tr>
               ))}
               {d.recent.length === 0 && (

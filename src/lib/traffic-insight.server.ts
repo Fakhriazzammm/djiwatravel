@@ -14,7 +14,7 @@ const WEEKDAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
 /**
  * First-party traffic for the Analitik > Traffic tab. Everything reads page_view rows of site_events
- * (anonymous; analytics consent is enforced in the browser before an event is sent). A visitor is the
+ * (anonymous unless the visitor is a signed-in member; analytics consent is enforced in the browser before an event is sent). A visitor is the
  * consented visitor id when present, otherwise the per-tab session id.
  */
 export async function trafficInsight(r: ResolvedRange): Promise<TrafficInsight> {
@@ -73,9 +73,19 @@ export async function trafficInsight(r: ResolvedRange): Promise<TrafficInsight> 
            from site_events where ${pv} and ${inRange} group by 1`),
       q(`select extract(hour from created_at at time zone '${TZ}')::int as label, count(distinct session_id)::int as value
            from site_events where ${pv} and ${inRange} group by 1`),
-      q(`select to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, path, coalesce(device,'other') as device, coalesce(browser,'Lainnya') as browser,
-                coalesce(standalone, false) as app, left(md5(${visitor}), 6) as visitor
-           from site_events where ${pv} order by created_at desc limit 30`),
+      // Members only: customer_auth_subject is set on consented, signed-in visits.
+      q(`select to_char(e.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, e.path,
+                coalesce(e.device,'other') as device, coalesce(e.browser,'Lainnya') as browser,
+                coalesce(e.standalone, false) as app, left(md5(coalesce(e.visitor_id, e.session_id)), 6) as visitor,
+                e.customer_auth_subject is not null as is_member,
+                coalesce(nullif(cp.display_name, ''), nullif(cp.email, ''), ca.email) as member
+           from (select * from site_events where ${pv} order by created_at desc limit 30) e
+           left join public.customer_profiles cp on cp.auth_user_id = e.customer_auth_subject
+           left join lateral (select a.email from public.guest_order_access a
+                                join public.customer_orders o on o.id = a.order_id
+                               where o.customer_auth_subject = e.customer_auth_subject
+                               order by a.created_at desc limit 1) ca on true
+          order by e.created_at desc`),
     ]);
 
   const t = totals[0] ?? {};
@@ -122,6 +132,7 @@ export async function trafficInsight(r: ResolvedRange): Promise<TrafficInsight> 
       browser: String(x["browser"]),
       app: Boolean(x["app"]),
       visitor: String(x["visitor"]),
+      member: x["is_member"] ? String(x["member"] ?? "Member") : null,
     })),
   };
 }

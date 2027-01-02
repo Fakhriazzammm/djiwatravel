@@ -346,7 +346,7 @@ export type TrafficInsight = {
   countries: Named[];
   weekdays: Point[];
   hours: Point[];
-  recent: { at: string; path: string; device: string; browser: string; app: boolean; visitor: string }[];
+  recent: { at: string; path: string; device: string; browser: string; app: boolean; visitor: string; member: string | null }[];
 };
 
 export type InsightResult<T> = { data: T | null; error: string | null };
