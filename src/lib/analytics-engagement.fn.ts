@@ -31,3 +31,10 @@ export const getOutreachAudience = createServerFn({ method: "POST" })
     const { outreachAudience } = await import("./analytics-engagement.server");
     return outreachAudience(data);
   });
+
+export const getMemberActivity = createServerFn({ method: "GET" })
+  .validator((data: unknown) => data)
+  .handler(async ({ data }) => {
+    const { memberActivity } = await import("./analytics-engagement.server");
+    return memberActivity(data);
+  });

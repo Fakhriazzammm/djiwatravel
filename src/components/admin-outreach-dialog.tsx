@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BODY_MAX, NOTIFY_DESTINATIONS, TITLE_MAX } from "@/lib/admin-notify-compose";
 import { sendAdminEmailBroadcast } from "@/lib/admin-email.fn";
 import { sendAdminNotify } from "@/lib/admin-notify-compose.fn";
@@ -20,6 +20,8 @@ export function OutreachDialog({ start, onClose }: { start: Outreach; onClose: (
   const [busy, setBusy] = useState(false);
   const [notes, setNotes] = useState<string[]>([]);
   const [sent, setSent] = useState(false);
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => ref.current?.showModal(), []);
 
   useEffect(() => {
     getOutreachAudience({ data: { emails: start.emails.slice(0, 300) } })
@@ -80,13 +82,13 @@ export function OutreachDialog({ start, onClose }: { start: Outreach; onClose: (
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={ref}
+      onClose={onClose}
       aria-label="Kirim pesan ke pelanggan"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl border border-border bg-card p-0 text-foreground backdrop:bg-black/40"
     >
-      <div className="max-h-[90vh] w-full max-w-md space-y-2 overflow-y-auto rounded-2xl border border-border bg-surface p-4">
+      <div className="max-h-[85vh] space-y-2 overflow-y-auto p-4">
         <p className="text-sm font-bold">Kirim ke {start.emails.length} pelanggan</p>
         <p className="truncate text-[11px] text-muted-foreground">{start.emails.join(", ")}</p>
         <input
@@ -146,6 +148,6 @@ export function OutreachDialog({ start, onClose }: { start: Outreach; onClose: (
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

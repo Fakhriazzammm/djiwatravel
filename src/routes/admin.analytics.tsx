@@ -2,7 +2,6 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
-import { TrafficExtraPanel, UsersExtraPanel } from "@/components/admin-analytics-extra";
 import { AdminShell, AdminSurface } from "@/components/admin-shell";
 import {
   AlertsStrip,
@@ -112,10 +111,10 @@ function AdminAnalytics() {
       </AdminSurface>
       <AlertsStrip alerts={data.alerts} />
       {data.extra?.error && <p className="mb-3 text-xs text-brand-red">{data.extra.error}</p>}
-      {tab === "pengguna" && data.extra?.users && <UsersExtraPanel data={data.extra.users} />}
-      {tab === "pengguna" && <UsersPanel result={data.users} />}
-      {tab === "traffic" && <TrafficInsightPanel result={data.traffic} />}
-      {tab === "traffic" && data.extra?.traffic && <TrafficExtraPanel data={data.extra.traffic} />}
+      {tab === "pengguna" && <UsersPanel result={data.users} extra={data.extra?.users} />}
+      {tab === "traffic" && (
+        <TrafficInsightPanel result={data.traffic} extra={data.extra?.traffic} />
+      )}
       {tab === "funnel" && <FunnelPanel result={data.funnel} />}
       {tab === "pendapatan" && <RevenuePanel result={data.revenue} />}
       {tab === "destinasi" && <DestinationsPanel result={data.destinations} />}

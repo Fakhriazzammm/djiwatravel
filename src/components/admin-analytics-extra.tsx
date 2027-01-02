@@ -1,94 +1,17 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
+import { Bars, Block, Columns, DataTable, Empty, Heat } from "@/components/admin-analytics-ui";
 import { OutreachDialog, type Outreach } from "@/components/admin-outreach-dialog";
 import { formatRupiah } from "@/lib/admin-dashboard-metrics";
 import { toCsv } from "@/lib/analytics-insights";
+import { getMemberActivity } from "@/lib/analytics-engagement.fn";
 import type {
   ActionKind,
-  Bar,
   Member,
-  Table,
-  TrafficExtra,
+  MemberActivity,
   UsersExtra,
 } from "@/lib/analytics-engagement.server";
 
-const card = "min-w-0 rounded-2xl border border-border/70 bg-surface p-3";
-const btn =
-  "min-h-9 rounded-lg border border-border px-3 text-xs font-semibold disabled:opacity-50";
-
-function Panel(p: { title: string; hint: string; wide?: boolean; children: ReactNode }) {
-  return (
-    <section className={`${card} ${p.wide ? "lg:col-span-2" : ""}`}>
-      <h2 className="text-[11px] font-bold uppercase text-muted-foreground">{p.title}</h2>
-      <p className="mb-2 text-[11px] text-muted-foreground">{p.hint}</p>
-      {p.children}
-    </section>
-  );
-}
-
-const Empty = () => <p className="text-xs text-muted-foreground">Belum ada data.</p>;
-
-function Kpis({ items }: { items: { label: string; value: string }[] }) {
-  return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-      {items.map((k) => (
-        <div key={k.label} className={card}>
-          <p className="text-xl font-bold tabular-nums">{k.value}</p>
-          <p className="text-[11px] text-muted-foreground">{k.label}</p>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function Bars({ data }: { data: Bar[] }) {
-  if (!data.length) return <Empty />;
-  const max = Math.max(...data.map((d) => d.value), 1);
-  return (
-    <ul className="space-y-1.5">
-      {data.map((d) => (
-        <li key={d.label} className="text-xs">
-          <div className="flex justify-between gap-2">
-            <span className="min-w-0 truncate">{d.label}</span>
-            <span className="font-semibold tabular-nums">{d.value}</span>
-          </div>
-          <div className="h-1 bg-muted">
-            <div className="h-full bg-brand-red" style={{ width: `${(d.value / max) * 100}%` }} />
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function DataTable({ data }: { data: Table }) {
-  if (!data.rows.length) return <Empty />;
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-xs">
-        <thead>
-          <tr className="text-[10px] uppercase text-muted-foreground">
-            {data.columns.map((c) => (
-              <th key={c} className="py-1 pr-3">
-                {c}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {data.rows.map((row, i) => (
-            <tr key={i} className="border-t border-border">
-              {row.map((v, j) => (
-                <td key={j} className="max-w-56 truncate py-1 pr-3 tabular-nums">
-                  {v ?? "–"}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
+const btn = "min-h-8 border border-border px-2 text-[11px] font-medium disabled:opacity-50";
 
 const MESSAGE: Record<ActionKind, { label: string; title: string; body: string; href: string }> = {
   unpaid: {
@@ -139,14 +62,118 @@ const SORTS = {
   spend: "Belanja terbesar",
 } as const;
 
-export function UsersExtraPanel({ data }: { data: UsersExtra }) {
+const TONE = {
+  Aktif: "bg-emerald-50 text-emerald-700",
+  "Mulai sepi": "bg-amber-50 text-amber-700",
+  "Tidak aktif": "bg-secondary text-muted-foreground",
+} as const;
+
+function StatusPill({ member }: { member: Member }) {
+  const s = status(member);
+  if (!s) return <span className="text-muted-foreground">–</span>;
+  return <span className={`px-1.5 py-0.5 text-[10px] font-bold ${TONE[s]}`}>{s}</span>;
+}
+
+const waLink = (phone: string) => `https://wa.me/${phone.replace(/\D/g, "").replace(/^0/, "62")}`;
+
+function MemberDetail({ member, onSend }: { member: Member; onSend: () => void }) {
+  const [data, setData] = useState<MemberActivity | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    setData(null);
+    setFailed(false);
+    getMemberActivity({ data: { id: member.id } })
+      .then((r) => live && setData(r))
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [member.id]);
+
+  return (
+    <Block
+      title="Detail pengguna"
+      hint={`${member.name ?? "Member"} · ${member.email ?? "tanpa email"}`}
+      action={
+        <div className="flex flex-wrap justify-end gap-1">
+          <button type="button" className={btn} disabled={!member.email} onClick={onSend}>
+            Kirim push / email
+          </button>
+          {member.whatsapp && (
+            <a
+              className={`${btn} inline-flex items-center`}
+              href={waLink(member.whatsapp)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              WhatsApp
+            </a>
+          )}
+          <a
+            className={`${btn} inline-flex items-center`}
+            href={`/admin/customers?q=${encodeURIComponent(member.email ?? member.name ?? "")}`}
+          >
+            Buka di Pelanggan
+          </a>
+        </div>
+      }
+    >
+      <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-4">
+        {[
+          ["Kunjungan", member.visits ?? "–"],
+          ["Hari aktif", member.activeDays ?? "–"],
+          ["Terakhir datang", when(member.lastSeen)],
+          ["Pertama tercatat", when(member.firstSeen)],
+        ].map(([label, value]) => (
+          <div key={label} className="border border-border p-2">
+            <p className="text-sm font-bold tabular-nums">{value}</p>
+            <p className="text-[10px] text-muted-foreground">{label}</p>
+          </div>
+        ))}
+      </div>
+      {failed ? (
+        <p className="text-xs text-brand-red">Detail gagal dimuat.</p>
+      ) : !data ? (
+        <p className="text-xs text-muted-foreground">Memuat…</p>
+      ) : !data.trail.length ? (
+        <p className="text-xs text-muted-foreground">
+          Belum ada data kunjungan: member ini belum menyetujui cookie. Pesanan: {member.orders} ·{" "}
+          {formatRupiah(member.spendIdr)}.
+        </p>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div>
+            <p className="mb-1 text-[11px] font-semibold">Halaman terbanyak</p>
+            <Bars data={data.pages} />
+          </div>
+          <div>
+            <p className="mb-1 text-[11px] font-semibold">
+              Jejak terakhir{data.source ? ` · dari ${data.source}` : ""}
+            </p>
+            <ul className="text-xs">
+              {data.trail.map((t, i) => (
+                <li key={i} className="flex gap-3 border-t border-border py-1">
+                  <span className="w-24 shrink-0 text-muted-foreground">{t.at}</span>
+                  <span className="min-w-0 truncate">{t.text}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+    </Block>
+  );
+}
+
+export function UserSections({ data }: { data: UsersExtra }) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState<keyof typeof SORTS>("visits");
   const [picked, setPicked] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string | null>(data.members[0]?.id ?? null);
   const [outreach, setOutreach] = useState<Outreach | null>(null);
   const compose = (emails: string[], kind: ActionKind) => setOutreach({ emails, ...MESSAGE[kind] });
-
   const key = (m: Member) =>
     sort === "visits"
       ? (m.visits ?? -1)
@@ -197,34 +224,34 @@ export function UsersExtraPanel({ data }: { data: UsersExtra }) {
     URL.revokeObjectURL(url);
   }
 
-  return (
-    <div className="mb-3 space-y-3">
-      <p className="text-[11px] text-muted-foreground">
-        Data kunjungan ada untuk {covered} dari {data.members.length} member (hanya yang masuk akun
-        dan setuju cookie). Pesanan dan eSIM mencakup semua.
-      </p>
-      <Kpis items={data.kpi} />
+  const member = data.members.find((m) => m.id === selected);
+  const allEmails = shown.flatMap((m) => (m.email ? [m.email] : []));
 
-      <Panel title="Aktivitas per pengguna" hint="Centang lalu kirim push dan email">
-        <div className="mb-2 flex flex-wrap gap-2">
+  return (
+    <>
+      <Block
+        title="Aktivitas per pengguna"
+        hint="Ketuk baris untuk detail. Centang untuk kirim push atau email massal"
+      >
+        <div className="mb-2 flex flex-wrap gap-1">
           <input
             aria-label="Cari pengguna"
             placeholder="Cari nama atau email"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            className="min-h-9 rounded-lg border border-border bg-surface px-3 text-xs"
+            className="min-h-8 border border-border bg-card px-2 text-[11px]"
           />
-          <select
-            aria-label="Status"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            className={btn}
-          >
-            <option value="">Semua status</option>
-            <option>Aktif</option>
-            <option>Mulai sepi</option>
-            <option>Tidak aktif</option>
-          </select>
+          {["", "Aktif", "Mulai sepi", "Tidak aktif"].map((f) => (
+            <button
+              key={f}
+              type="button"
+              aria-pressed={filter === f}
+              onClick={() => setFilter(f)}
+              className={`${btn} ${filter === f ? "bg-brand-red text-white" : ""}`}
+            >
+              {f || "Semua"}
+            </button>
+          ))}
           <select
             aria-label="Urutkan"
             value={sort}
@@ -242,18 +269,25 @@ export function UsersExtraPanel({ data }: { data: UsersExtra }) {
           </button>
           <button
             type="button"
-            className={btn}
-            disabled={!picked.length}
-            onClick={() => compose(picked, "quiet")}
+            className={`${btn} ml-auto bg-brand-red text-white`}
+            disabled={!(picked.length || allEmails.length)}
+            onClick={() => compose(picked.length ? picked : allEmails, "quiet")}
           >
-            Kirim pesan ({picked.length})
+            Push / email massal ({picked.length || allEmails.length})
           </button>
         </div>
         <div className="max-h-96 overflow-auto">
           <table className="w-full whitespace-nowrap text-left text-xs">
             <thead>
               <tr className="text-[10px] uppercase text-muted-foreground">
-                <th className="py-1 pr-2" />
+                <th className="py-1 pr-2">
+                  <input
+                    type="checkbox"
+                    aria-label="Pilih semua"
+                    checked={allEmails.length > 0 && allEmails.every((e) => picked.includes(e))}
+                    onChange={(e) => setPicked(e.target.checked ? allEmails : [])}
+                  />
+                </th>
                 {[
                   "Pengguna",
                   "Kunjungan",
@@ -264,6 +298,7 @@ export function UsersExtraPanel({ data }: { data: UsersExtra }) {
                   "Pesanan",
                   "Belanja",
                   "Status",
+                  "",
                 ].map((c) => (
                   <th key={c} className="py-1 pr-3">
                     {c}
@@ -273,8 +308,12 @@ export function UsersExtraPanel({ data }: { data: UsersExtra }) {
             </thead>
             <tbody>
               {shown.map((m) => (
-                <tr key={m.id} className="border-t border-border">
-                  <td className="py-1 pr-2">
+                <tr
+                  key={m.id}
+                  onClick={() => setSelected(m.id)}
+                  className={`cursor-pointer border-t border-border ${m.id === selected ? "bg-secondary/60" : ""}`}
+                >
+                  <td className="py-1 pr-2" onClick={(e) => e.stopPropagation()}>
                     {m.email && (
                       <input
                         type="checkbox"
@@ -291,12 +330,13 @@ export function UsersExtraPanel({ data }: { data: UsersExtra }) {
                     )}
                   </td>
                   <td className="py-1 pr-3">
-                    <a
-                      className="font-semibold hover:underline"
-                      href={`/admin/customers?q=${encodeURIComponent(m.email ?? m.name ?? "")}`}
+                    <button
+                      type="button"
+                      className="text-left font-semibold"
+                      onClick={() => setSelected(m.id)}
                     >
                       {m.name ?? m.email ?? "Member"}
-                    </a>
+                    </button>
                     {m.name && (
                       <span className="block text-[10px] text-muted-foreground">{m.email}</span>
                     )}
@@ -308,17 +348,78 @@ export function UsersExtraPanel({ data }: { data: UsersExtra }) {
                   <td className="py-1 pr-3">{m.device ?? "–"}</td>
                   <td className="py-1 pr-3 tabular-nums">{m.orders}</td>
                   <td className="py-1 pr-3 tabular-nums">{formatRupiah(m.spendIdr)}</td>
-                  <td className="py-1">{status(m) ?? "–"}</td>
+                  <td className="py-1 pr-3">
+                    <StatusPill member={m} />
+                  </td>
+                  <td className="py-1" onClick={(e) => e.stopPropagation()}>
+                    {m.email && (
+                      <button
+                        type="button"
+                        className={btn}
+                        onClick={() => compose([m.email!], "quiet")}
+                      >
+                        Kirim
+                      </button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         {!shown.length && <Empty />}
-      </Panel>
+      </Block>
+
+      {member && (
+        <MemberDetail
+          member={member}
+          onSend={() => member.email && compose([member.email], "quiet")}
+        />
+      )}
 
       <div className="grid gap-3 lg:grid-cols-2">
-        <Panel title="Saran tindakan" hint="Tidak ada yang terkirim otomatis" wide>
+        <Block title="Member aktif harian" hint="Pada rentang ini">
+          <Columns data={data.daily} />
+        </Block>
+        <Block title="Fitur yang dipakai member" hint="Jumlah member yang membuka">
+          <Bars data={data.features} />
+        </Block>
+        <Block title="Tertarik, belum beli" hint="30 hari terakhir">
+          <DataTable data={data.interest} />
+        </Block>
+        <Block title="Jam aktif member (WIB)" hint="Sesi per jam">
+          <Heat grid={[data.hours]} labels={[""]} />
+        </Block>
+      </div>
+
+      <Block title="Kelengketan member" hint="Seberapa sering member kembali">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          {data.stickiness.map((k) => (
+            <div key={k.label} className="border border-border p-2">
+              <p className="text-lg font-bold tabular-nums">{k.value}</p>
+              <p className="text-[10px] text-muted-foreground">{k.label}</p>
+            </div>
+          ))}
+        </div>
+      </Block>
+
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Block title="Perjalanan member" hint="Dari daftar sampai beli lagi">
+          <Bars data={data.journey} />
+        </Block>
+        <Block title="Kecepatan membeli" hint="Dari daftar ke pembayaran pertama">
+          <Bars data={data.speed} />
+        </Block>
+        <Block title="Minat destinasi" hint="Pengunjung per destinasi">
+          <Bars data={data.destinations} />
+        </Block>
+        <Block title="Sebaran nilai pelanggan" hint="Total belanja per pembeli">
+          <Bars data={data.spend} />
+        </Block>
+      </div>
+
+      <Block title="Saran tindakan" hint="Tidak ada yang terkirim otomatis">
+        <div className="max-h-[26rem] overflow-y-auto">
           {!data.actions.length && <Empty />}
           {(Object.keys(MESSAGE) as ActionKind[]).map((kind) => {
             const group = data.actions.filter((a) => a.kind === kind);
@@ -354,99 +455,18 @@ export function UsersExtraPanel({ data }: { data: UsersExtra }) {
               </div>
             );
           })}
-        </Panel>
-        <Panel title="Member aktif harian" hint="Pada rentang ini">
-          <Bars data={data.daily.slice(-14)} />
-        </Panel>
-        <Panel title="Fitur yang dipakai member" hint="Jumlah member">
-          <Bars data={data.features} />
-        </Panel>
-        <Panel title="Perjalanan member" hint="Sepanjang waktu">
-          <Bars data={data.journey} />
-        </Panel>
-        <Panel title="Kecepatan membeli" hint="Dari daftar ke pembayaran pertama">
-          <Bars data={data.speed} />
-        </Panel>
-        <Panel title="Minat destinasi" hint="Pengunjung per destinasi pada rentang ini">
-          <Bars data={data.destinations} />
-        </Panel>
-        <Panel title="Sebaran total belanja" hint="Per pembeli">
-          <Bars data={data.spend} />
-        </Panel>
-        <Panel title="Tertarik, belum beli" hint="30 hari terakhir">
-          <DataTable data={data.interest} />
-        </Panel>
-        <Panel title="eSIM segera berakhir" hint="5 hari ke depan">
+        </div>
+      </Block>
+
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Block title="eSIM segera berakhir" hint="5 hari ke depan">
           <DataTable data={data.expiring} />
-        </Panel>
-        <Panel title="Jam aktif member (WIB)" hint="Sesi per jam">
-          <Heat grid={[data.hours]} labels={[""]} />
-        </Panel>
-        <Panel title="Kelengkapan profil" hint="Member yang sudah mengisi">
+        </Block>
+        <Block title="Kelengkapan profil" hint="Member yang sudah mengisi">
           <Bars data={data.profile} />
-        </Panel>
+        </Block>
       </div>
       {outreach && <OutreachDialog start={outreach} onClose={() => setOutreach(null)} />}
-    </div>
-  );
-}
-
-function Heat({ grid, labels }: { grid: number[][]; labels: string[] }) {
-  const max = Math.max(...grid.flat(), 1);
-  return (
-    <div className="space-y-0.5">
-      {grid.map((row, d) => (
-        <div key={d} className="flex items-center gap-0.5">
-          {labels[d] && (
-            <span className="w-7 shrink-0 text-[10px] text-muted-foreground">{labels[d]}</span>
-          )}
-          {row.map((v, h) => (
-            <div
-              key={h}
-              title={`${labels[d] ?? ""} ${h}.00: ${v}`}
-              className="h-4 min-w-0 flex-1 rounded-sm bg-brand-red"
-              style={{ opacity: 0.07 + (v / max) * 0.93 }}
-            />
-          ))}
-        </div>
-      ))}
-      <p className="flex justify-between text-[10px] text-muted-foreground">
-        <span>00</span>
-        <span>12</span>
-        <span>23</span>
-      </p>
-    </div>
-  );
-}
-
-export function TrafficExtraPanel({ data }: { data: TrafficExtra }) {
-  const T = (title: string, hint: string, table: Table, wide = false) => (
-    <Panel title={title} hint={hint} wide={wide}>
-      <DataTable data={table} />
-    </Panel>
-  );
-  return (
-    <div className="mt-3 space-y-3">
-      <Kpis items={data.kpi} />
-      <div className="grid gap-3 lg:grid-cols-2">
-        {T("Sedang online", "5 menit terakhir", data.online, true)}
-        {T("Halaman masuk", "Halaman pertama yang dibuka", data.entry)}
-        {T("Halaman keluar", "Halaman terakhir sebelum pergi", data.exit)}
-        {T("Alur halaman", "Dari satu halaman ke halaman berikutnya", data.flow)}
-        <Panel title="Tombol paling diketuk" hint="Dari catatan klik">
-          <Bars data={data.clicks} />
-        </Panel>
-        {T("Halaman masuk yang menghasilkan order", "Sesi yang membuat pesanan", data.converting)}
-        <Panel title="Lama kunjungan" hint="Sebaran durasi sesi">
-          <Bars data={data.duration} />
-        </Panel>
-        {T("Kampanye (UTM)", "Dari kunjungan sampai dibayar", data.campaigns, true)}
-        <Panel title="Hari × jam tersibuk (WIB)" hint="Makin pekat makin ramai" wide>
-          <Heat grid={data.heat} labels={["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"]} />
-        </Panel>
-        {T("Pencarian", "Termasuk yang tanpa hasil", data.searches)}
-        {T("Lonjakan dan penurunan", "7 hari dibanding 7 hari sebelumnya", data.changes)}
-      </div>
-    </div>
+    </>
   );
 }

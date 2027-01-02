@@ -23,71 +23,20 @@ import {
   type TrafficInsight,
   type UsersInsight,
 } from "@/lib/analytics-insights";
-
-const num = (v: number) => v.toLocaleString("id-ID");
-const MONO = "font-mono text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground";
-
-function Block({
-  title,
-  hint,
-  children,
-  className = "",
-  action,
-}: {
-  title: string;
-  hint?: string;
-  children: ReactNode;
-  className?: string;
-  action?: ReactNode;
-}) {
-  return (
-    <section className={`border border-border bg-card p-3 ${className}`}>
-      <div className="mb-2 flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className={MONO}>{title}</h3>
-          {hint && <p className="mt-0.5 text-[10.5px] text-muted-foreground">{hint}</p>}
-        </div>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Kpi({
-  label,
-  value,
-  hint,
-  delta,
-}: {
-  label: string;
-  value: string;
-  hint?: string | undefined;
-  delta?: number | null;
-}) {
-  return (
-    <div className="min-w-0 border-r border-b border-border p-3">
-      <p className="truncate text-xl font-bold leading-none tabular-nums">{value}</p>
-      <p className={`${MONO} mt-2`}>{label}</p>
-      {delta !== undefined && (
-        <p
-          className={`mt-1 text-[10px] ${delta === null ? "text-muted-foreground" : delta < 0 ? "text-destructive" : "text-emerald-600"}`}
-        >
-          {delta === null ? "baru" : `${delta < 0 ? "▼" : "▲"} ${Math.abs(delta)}% vs sebelumnya`}
-        </p>
-      )}
-      {hint && <p className="mt-1 text-[10px] text-muted-foreground">{hint}</p>}
-    </div>
-  );
-}
-
-function KpiGrid({ children }: { children: ReactNode }) {
-  return (
-    <div className="grid grid-cols-2 border-l border-t border-border bg-card md:grid-cols-4">
-      {children}
-    </div>
-  );
-}
+import {
+  Bars,
+  Block,
+  Columns,
+  DataTable,
+  Heat,
+  Kpi,
+  KpiGrid,
+  MONO,
+  Section,
+  num,
+} from "@/components/admin-analytics-ui";
+import { UserSections } from "@/components/admin-analytics-extra";
+import type { TrafficExtra, UsersExtra } from "@/lib/analytics-engagement.server";
 
 function Unavailable({ message }: { message: string | null }) {
   return (
@@ -173,7 +122,13 @@ function heat(pct: number | null) {
   return "bg-secondary/60 text-muted-foreground";
 }
 
-export function UsersPanel({ result }: { result: InsightResult<UsersInsight> | undefined }) {
+export function UsersPanel({
+  result,
+  extra,
+}: {
+  result: InsightResult<UsersInsight> | undefined;
+  extra?: UsersExtra | null | undefined;
+}) {
   if (!result?.data) return <Unavailable message={result?.error ?? null} />;
   const d = result.data;
   const t = d.totals;
@@ -181,7 +136,16 @@ export function UsersPanel({ result }: { result: InsightResult<UsersInsight> | u
   const maxSeg = Math.max(...d.segments.map((s) => s.count), 1);
   return (
     <div className="space-y-3">
-      <KpiGrid>
+      {extra && (
+        <p className="border border-border bg-amber-50 p-3 text-xs text-amber-800">
+          <b>
+            Data kunjungan: {extra.members.filter((m) => m.visits !== null).length} dari{" "}
+            {extra.members.length} member.
+          </b>{" "}
+          Hanya tercatat jika member masuk akun dan setuju cookie. Pesanan dan eSIM mencakup semua.
+        </p>
+      )}
+      <KpiGrid cols={extra ? "md:grid-cols-5" : "md:grid-cols-4"}>
         <Kpi label="Member" value={num(t.members)} hint={`${num(t.guests)} tamu tanpa akun`} />
         <Kpi
           label="Member baru"
@@ -205,98 +169,131 @@ export function UsersPanel({ result }: { result: InsightResult<UsersInsight> | u
                   : ` · jeda ${t.medianDaysBetweenOrders} hari`)
           }
         />
+        {extra?.kpi.map((k) => (
+          <Kpi key={k.label} label={k.label} value={k.value} />
+        ))}
       </KpiGrid>
 
-      <div className="grid gap-3 lg:grid-cols-2">
-        <Block title="Pendaftaran harian" hint="Akun member baru per hari">
-          <TrafficLine points={d.signups} color="#e11d48" height={120} />
-        </Block>
-        <Block
-          title="Segmen pelanggan (RFM)"
-          hint="Satu pelanggan masuk tepat satu segmen"
-          action={
-            <ExportButton
-              name="segmen-pelanggan.csv"
-              rows={() => [
-                ["Segmen", "Jumlah", "Pendapatan (IDR)"],
-                ...d.segments.map((s) => [s.label, s.count, Math.round(s.revenue)]),
-              ]}
+      {extra && <UserSections data={extra} />}
+
+      <Section title="Pelanggan dan retensi">
+        <div className="grid gap-3 lg:grid-cols-2">
+          <Block title="Pendaftaran harian" hint="Akun member baru per hari">
+            <TrafficLine points={d.signups} color="#e11d48" height={120} />
+          </Block>
+          <Block title="Aktivasi member baru" hint="Dari member yang mendaftar pada rentang ini">
+            <FunnelBars steps={d.activation} />
+          </Block>
+          <Block
+            title="Segmen pelanggan (RFM)"
+            hint="Satu pelanggan masuk tepat satu segmen"
+            action={
+              <ExportButton
+                name="segmen-pelanggan.csv"
+                rows={() => [
+                  ["Segmen", "Jumlah", "Pendapatan (IDR)"],
+                  ...d.segments.map((s) => [s.label, s.count, Math.round(s.revenue)]),
+                ]}
+              />
+            }
+          >
+            <ul className="space-y-2">
+              {d.segments.map((s) => (
+                <li key={s.segment} title={s.hint}>
+                  <div className="flex justify-between gap-2 text-[12px]">
+                    <span>
+                      {s.label}{" "}
+                      <span className="text-[10px] text-muted-foreground">· {s.hint}</span>
+                    </span>
+                    <b className="tabular-nums">{num(s.count)}</b>
+                  </div>
+                  <div className="mt-1 h-1.5 bg-secondary">
+                    <div
+                      className="h-1.5 bg-foreground/70"
+                      style={{ width: `${Math.max(1, (s.count / maxSeg) * 100)}%` }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Block>
+          <Block
+            title="Perlu dihubungi kembali"
+            hint="Pelanggan berulang yang mulai sepi: kandidat promo atau pengingat"
+            action={
+              <ExportButton
+                name="pelanggan-berisiko.csv"
+                rows={() => [
+                  ["Nama", "Pesanan", "Pendapatan (IDR)", "Hari sejak beli terakhir"],
+                  ...d.atRisk.map((c) => [
+                    c.name,
+                    c.orders,
+                    Math.round(c.revenue),
+                    c.daysSinceLast,
+                  ]),
+                ]}
+              />
+            }
+          >
+            <CustomerList
+              rows={d.atRisk.map((c) => ({
+                key: c.subject,
+                id: c.customerId,
+                name: c.name,
+                meta: `${c.orders} pesanan · ${c.daysSinceLast} hari lalu`,
+                value: formatRupiah(c.revenue),
+                badge: null,
+                tone: "perlu_perhatian" as const,
+              }))}
             />
-          }
+          </Block>
+        </div>
+        <Block
+          title="Cohort retensi mingguan"
+          hint="Pembeli dikelompokkan menurut minggu pembelian pertama; sel = persen yang membeli lagi di minggu ke-N"
         >
-          <ul className="space-y-2">
-            {d.segments.map((s) => (
-              <li key={s.segment} title={s.hint}>
-                <div className="flex justify-between gap-2 text-[12px]">
-                  <span>
-                    {s.label} <span className="text-[10px] text-muted-foreground">· {s.hint}</span>
-                  </span>
-                  <b className="tabular-nums">{num(s.count)}</b>
-                </div>
-                <div className="mt-1 h-1.5 bg-secondary">
-                  <div
-                    className="h-1.5 bg-foreground/70"
-                    style={{ width: `${Math.max(1, (s.count / maxSeg) * 100)}%` }}
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Block>
-      </div>
-
-      <Block
-        title="Cohort retensi mingguan"
-        hint="Pembeli dikelompokkan menurut minggu pembelian pertama; sel = persen yang membeli lagi di minggu ke-N"
-      >
-        {d.cohorts.length === 0 ? (
-          <p className="py-2 text-[11px] text-muted-foreground">
-            Belum ada pembeli di 12 minggu terakhir.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] border-separate border-spacing-0.5 text-center text-[10.5px] tabular-nums">
-              <thead>
-                <tr className="text-muted-foreground">
-                  <th className="px-1 text-left font-medium">Minggu</th>
-                  <th className="px-1 font-medium">Pembeli</th>
-                  {Array.from({ length: weeks }, (_, i) => (
-                    <th key={i} className="px-1 font-medium">
-                      M{i}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {d.cohorts.map((c) => (
-                  <tr key={c.cohort}>
-                    <td className="whitespace-nowrap px-1 text-left">{c.cohort.slice(5)}</td>
-                    <td className="px-1">{c.size}</td>
-                    {c.retained.map((v, i) => {
-                      const p = retentionPct(c.size, v);
-                      return (
-                        <td
-                          key={i}
-                          className={`px-1 py-1 ${heat(p)}`}
-                          title={p === null ? "" : `${v} orang`}
-                        >
-                          {p === null ? "" : `${Math.round(p)}%`}
-                        </td>
-                      );
-                    })}
+          {d.cohorts.length === 0 ? (
+            <p className="py-2 text-[11px] text-muted-foreground">
+              Belum ada pembeli di 12 minggu terakhir.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[560px] border-separate border-spacing-0.5 text-center text-[10.5px] tabular-nums">
+                <thead>
+                  <tr className="text-muted-foreground">
+                    <th className="px-1 text-left font-medium">Minggu</th>
+                    <th className="px-1 font-medium">Pembeli</th>
+                    {Array.from({ length: weeks }, (_, i) => (
+                      <th key={i} className="px-1 font-medium">
+                        M{i}
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Block>
-
-      <Block title="Aktivasi member baru" hint="Dari member yang mendaftar pada rentang ini">
-        <FunnelBars steps={d.activation} />
-      </Block>
-
-      <div className="grid gap-3 lg:grid-cols-2">
+                </thead>
+                <tbody>
+                  {d.cohorts.map((c) => (
+                    <tr key={c.cohort}>
+                      <td className="whitespace-nowrap px-1 text-left">{c.cohort.slice(5)}</td>
+                      <td className="px-1">{c.size}</td>
+                      {c.retained.map((v, i) => {
+                        const p = retentionPct(c.size, v);
+                        return (
+                          <td
+                            key={i}
+                            className={`px-1 py-1 ${heat(p)}`}
+                            title={p === null ? "" : `${v} orang`}
+                          >
+                            {p === null ? "" : `${Math.round(p)}%`}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Block>
         <Block
           title="Pelanggan terbaik"
           hint="Menurut total pembelian"
@@ -336,32 +333,7 @@ export function UsersPanel({ result }: { result: InsightResult<UsersInsight> | u
             }))}
           />
         </Block>
-        <Block
-          title="Perlu dihubungi kembali"
-          hint="Pelanggan berulang yang mulai sepi: kandidat promo atau pengingat"
-          action={
-            <ExportButton
-              name="pelanggan-berisiko.csv"
-              rows={() => [
-                ["Nama", "Pesanan", "Pendapatan (IDR)", "Hari sejak beli terakhir"],
-                ...d.atRisk.map((c) => [c.name, c.orders, Math.round(c.revenue), c.daysSinceLast]),
-              ]}
-            />
-          }
-        >
-          <CustomerList
-            rows={d.atRisk.map((c) => ({
-              key: c.subject,
-              id: c.customerId,
-              name: c.name,
-              meta: `${c.orders} pesanan · ${c.daysSinceLast} hari lalu`,
-              value: formatRupiah(c.revenue),
-              badge: null,
-              tone: "perlu_perhatian" as const,
-            }))}
-          />
-        </Block>
-      </div>
+      </Section>
     </div>
   );
 }
@@ -1120,8 +1092,10 @@ const timeWib = (iso: string) =>
 
 export function TrafficInsightPanel({
   result,
+  extra,
 }: {
   result: InsightResult<TrafficInsight> | undefined;
+  extra?: TrafficExtra | null | undefined;
 }) {
   if (!result?.data) return <Unavailable message={result?.error ?? null} />;
   const d = result.data;
@@ -1155,87 +1129,173 @@ export function TrafficInsightPanel({
         <Kpi
           label="Halaman per kunjungan"
           value={d.pagesPerSession === null ? "–" : String(d.pagesPerSession)}
-          hint={d.bouncePct === null ? undefined : `${d.bouncePct}% langsung keluar`}
         />
+        {extra?.kpi.map((k) => (
+          <Kpi key={k.label} label={k.label} value={k.value} />
+        ))}
       </KpiGrid>
 
-      <Block title="Pengunjung & tampilan" hint="Per hari (jam bila rentang 1 hari)">
-        <div className="space-y-1">
-          <TrafficLine points={series("views")} color="#94a3b8" height={90} />
-          <TrafficLine points={series("visitors")} color="#e11d48" height={70} />
-          <TrafficLine points={series("app")} color="#16a34a" height={50} />
+      <div className="grid gap-3 lg:grid-cols-3">
+        <div className="min-w-0 lg:col-span-2 [&>section]:h-full">
+          <Block title="Pengunjung & tampilan" hint="Per hari (jam bila rentang 1 hari)">
+            <div className="space-y-1">
+              <TrafficLine points={series("views")} color="#94a3b8" height={90} />
+              <TrafficLine points={series("visitors")} color="#e11d48" height={70} />
+              <TrafficLine points={series("app")} color="#16a34a" height={50} />
+            </div>
+            <p className="mt-1 flex gap-3 text-[10px] text-muted-foreground">
+              <span>Abu-abu: tampilan</span>
+              <span>Merah: pengunjung</span>
+              <span>Hijau: aplikasi terpasang</span>
+            </p>
+          </Block>
         </div>
-        <p className="mt-1 flex gap-3 text-[10px] text-muted-foreground">
-          <span>Abu-abu: tampilan</span>
-          <span>Merah: pengunjung</span>
-          <span>Hijau: aplikasi terpasang</span>
-        </p>
-      </Block>
+        {extra && (
+          <Block title="Sedang online" hint="5 menit terakhir">
+            <DataTable data={extra.online} />
+          </Block>
+        )}
+      </div>
 
-      <div className="grid gap-3 lg:grid-cols-2">
-        <Block
-          title="Halaman terpopuler"
-          hint="Tampilan dan pengunjung unik"
-          action={
-            <ExportButton
-              name="halaman-terpopuler.csv"
-              rows={() => [
-                ["Halaman", "Tampilan", "Pengunjung"],
-                ...d.pages.map((p) => [p.label, p.views, p.visitors]),
-              ]}
-            />
-          }
-        >
-          {d.pages.length === 0 ? (
-            <p className="text-xs text-muted-foreground">Belum ada data.</p>
-          ) : (
-            <ul className="space-y-1.5">
-              {d.pages.map((p) => (
-                <li key={p.label} className="text-xs">
-                  <div className="flex justify-between gap-2">
-                    <span className="min-w-0 truncate font-mono">{p.label}</span>
-                    <span className="shrink-0 tabular-nums font-semibold">{num(p.views)}</span>
-                  </div>
-                  <div className="mt-0.5 h-1 bg-muted">
-                    <div
-                      className="h-full bg-brand-red"
-                      style={{ width: `${Math.max(2, (p.views / maxViews) * 100)}%` }}
-                    />
-                  </div>
-                  <p className="text-[10px] text-muted-foreground">{num(p.visitors)} pengunjung</p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Block>
-        <div className="space-y-3">
+      <Section title="Asal pengunjung">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Block title="Sumber kunjungan" hint="Sesi unik; grup di bawah 3 disembunyikan">
             <TrafficRows rows={d.sources} empty="Belum ada data." />
           </Block>
           <Block title="Negara" hint="Sesi unik">
             <TrafficRows rows={d.countries} empty="Belum ada data." />
           </Block>
+          <Block title="Perangkat">
+            <TrafficRows rows={d.devices} empty="Belum ada data." />
+          </Block>
+          <Block title="Peramban">
+            <TrafficRows rows={d.browsers} empty="Belum ada data." />
+          </Block>
         </div>
-      </div>
+        {extra && (
+          <>
+            <Block title="Kampanye (UTM)" hint="Dari kunjungan sampai dibayar">
+              <DataTable data={extra.campaigns} />
+            </Block>
+            <div className="grid gap-3 lg:grid-cols-2">
+              <Block title="Lonjakan dan penurunan" hint="7 hari dibanding 7 hari sebelumnya">
+                <DataTable data={extra.changes} />
+              </Block>
+              <Block title="Pencarian" hint="Termasuk yang tanpa hasil">
+                <DataTable data={extra.searches} />
+              </Block>
+            </div>
+          </>
+        )}
+      </Section>
 
-      <div className="grid gap-3 lg:grid-cols-3">
-        <Block title="Perangkat">
-          <TrafficRows rows={d.devices} empty="Belum ada data." />
-        </Block>
-        <Block title="Peramban">
-          <TrafficRows rows={d.browsers} empty="Belum ada data." />
-        </Block>
-        <Block title="Hari dalam minggu">
-          <TrafficRows rows={d.weekdays} empty="Belum ada data." />
-        </Block>
-      </div>
+      <Section title="Halaman dan alur">
+        <div className="grid gap-3 lg:grid-cols-2">
+          <Block
+            title="Halaman terpopuler"
+            hint="Tampilan dan pengunjung unik"
+            action={
+              <ExportButton
+                name="halaman-terpopuler.csv"
+                rows={() => [
+                  ["Halaman", "Tampilan", "Pengunjung"],
+                  ...d.pages.map((p) => [p.label, p.views, p.visitors]),
+                ]}
+              />
+            }
+          >
+            {d.pages.length === 0 ? (
+              <p className="text-xs text-muted-foreground">Belum ada data.</p>
+            ) : (
+              <ul className="space-y-1.5">
+                {d.pages.map((p) => (
+                  <li key={p.label} className="text-xs">
+                    <div className="flex justify-between gap-2">
+                      <span className="min-w-0 truncate font-mono">{p.label}</span>
+                      <span className="shrink-0 tabular-nums font-semibold">{num(p.views)}</span>
+                    </div>
+                    <div className="mt-0.5 h-1 bg-muted">
+                      <div
+                        className="h-full bg-brand-red"
+                        style={{ width: `${Math.max(2, (p.views / maxViews) * 100)}%` }}
+                      />
+                    </div>
+                    <p className="text-[10px] text-muted-foreground">
+                      {num(p.visitors)} pengunjung
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Block>
+          {extra && (
+            <div className="min-w-0 space-y-3">
+              <Block title="Halaman masuk" hint="Halaman pertama yang dibuka">
+                <DataTable data={extra.entry} />
+              </Block>
+              <Block title="Halaman keluar" hint="Halaman terakhir sebelum pergi">
+                <DataTable data={extra.exit} />
+              </Block>
+            </div>
+          )}
+        </div>
+        {extra && (
+          <div className="grid gap-3 lg:grid-cols-3">
+            <Block title="Alur halaman" hint="Dari satu halaman ke berikutnya">
+              <DataTable data={extra.flow} />
+            </Block>
+            <Block title="Halaman yang menghasilkan order" hint="Sesi yang membuat pesanan">
+              <DataTable data={extra.converting} />
+            </Block>
+            <Block title="Tombol paling diketuk" hint="Dari catatan klik">
+              <Bars data={extra.clicks} />
+            </Block>
+          </div>
+        )}
+      </Section>
 
-      <Block title="Jam tersibuk (WIB)" hint="Sesi unik per jam">
-        <TrafficLine points={d.hours} color="#0ea5e9" height={110} />
-      </Block>
+      <Section title="Waktu kunjungan">
+        {extra && (
+          <div className="grid gap-3 lg:grid-cols-2">
+            <Block title="Pengunjung baru" hint="Per hari">
+              <Columns data={extra.newDaily} />
+            </Block>
+            <Block title="Pengunjung kembali" hint="Per hari">
+              <Columns data={extra.returningDaily} />
+            </Block>
+          </div>
+        )}
+        {extra && (
+          <div className="grid gap-3 lg:grid-cols-3">
+            <Block
+              title="Hari × jam tersibuk (WIB)"
+              hint="Makin pekat makin ramai"
+              className="lg:col-span-2"
+            >
+              <Heat grid={extra.heat} labels={["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"]} />
+            </Block>
+            <Block title="Lama kunjungan" hint="Sebaran durasi sesi">
+              <Bars data={extra.duration} />
+            </Block>
+          </div>
+        )}
+        <div className="grid gap-3 lg:grid-cols-3">
+          <div className="min-w-0 lg:col-span-2 [&>section]:h-full">
+            <Block title="Jam tersibuk (WIB)" hint="Sesi unik per jam">
+              <TrafficLine points={d.hours} color="#0ea5e9" height={110} />
+            </Block>
+          </div>
+          <Block title="Hari dalam minggu">
+            <TrafficRows rows={d.weekdays} empty="Belum ada data." />
+          </Block>
+        </div>
+      </Section>
 
-      <Block title="Aktivitas terbaru" hint="30 tampilan halaman terakhir; nama hanya untuk member yang masuk dan setuju cookie">
-        <div className="overflow-x-auto">
+      <Block
+        title="Aktivitas terbaru"
+        hint="30 tampilan halaman terakhir; nama hanya untuk member yang masuk dan setuju cookie"
+      >
+        <div className="max-h-96 overflow-auto">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className={MONO}>

@@ -20,9 +20,17 @@ export type Member = {
   device: string | null;
   orders: number;
   spendIdr: number;
+  whatsapp: string | null;
+  firstSeen: string | null;
+};
+export type MemberActivity = {
+  pages: Bar[];
+  trail: { at: string; text: string }[];
+  source: string | null;
 };
 export type UsersExtra = {
   kpi: { label: string; value: string }[];
+  stickiness: { label: string; value: string }[];
   members: Member[];
   daily: Bar[];
   features: Bar[];
@@ -50,6 +58,8 @@ export type TrafficExtra = {
   heat: number[][];
   searches: Table;
   changes: Table;
+  newDaily: Bar[];
+  returningDaily: Bar[];
 };
 
 const PAID = `(o.paid_at is not null or o.status in ('PAYMENT_CONFIRMED','PROVISIONING','READY','INSTALLED'))`;
@@ -68,10 +78,11 @@ const rows = async (sql: string, params: unknown[] = []) =>
   (await pool.query(sql, params)).rows as Record<string, unknown>[];
 const num = (v: unknown) => Number(v ?? 0);
 const str = (v: unknown) => (v === null || v === undefined ? null : String(v));
+// Array rows: several columns share a name (two count(*), four coalesce) and objects would merge them.
 const table = async (columns: string[], sql: string): Promise<Table> => ({
   columns,
-  rows: (await rows(sql)).map((r) =>
-    Object.values(r).map((v) => (v === null || typeof v === "number" ? v : String(v))),
+  rows: (await pool.query({ text: sql, rowMode: "array" })).rows.map((r: unknown[]) =>
+    r.map((v) => (v === null || typeof v === "number" ? v : String(v))),
   ),
 });
 const bars = async (sql: string): Promise<Bar[]> =>
@@ -94,7 +105,7 @@ export async function usersExtra(r: ResolvedRange): Promise<UsersExtra> {
         from ${visits}`),
       rows(`with v as (
           select customer_auth_subject s, count(distinct session_id)::int visits,
-                 count(distinct (${local("created_at")})::date)::int days, max(created_at) last,
+                 count(distinct (${local("created_at")})::date)::int days, max(created_at) last, min(created_at) first,
                  mode() within group (order by path) top,
                  mode() within group (order by coalesce(device,'other') || case when standalone then ' · aplikasi' else ' · web' end) dev
             from ${ranged} group by 1),
@@ -103,7 +114,7 @@ export async function usersExtra(r: ResolvedRange): Promise<UsersExtra> {
                  coalesce(sum(o.total_amount) filter (where ${PAID} and o.currency_code = 'IDR'),0)::float spend
             from public.customer_orders o where o.customer_auth_subject is not null group by 1),
         m as (select auth_user_id s from public.customer_profiles union select s from o union select s from v)
-        select m.s, p.display_name, ${emailOf("m.s")} email, v.visits, v.days, v.last, v.top, v.dev,
+        select m.s, p.display_name, ${emailOf("m.s")} email, v.visits, v.days, v.last, v.first, v.top, v.dev, p.whatsapp,
                coalesce(o.n,0) n, coalesce(o.spend,0) spend
           from m left join v on v.s = m.s left join o on o.s = m.s
           left join public.customer_profiles p on p.auth_user_id = m.s
@@ -221,21 +232,49 @@ export async function usersExtra(r: ResolvedRange): Promise<UsersExtra> {
     device: str(m["dev"]),
     orders: num(m["n"]),
     spendIdr: num(m["spend"]),
+    whatsapp: str(m["whatsapp"]) || null,
+    firstSeen: m["first"] ? new Date(String(m["first"])).toISOString() : null,
   }));
   const seen = list.filter((m) => m.visits !== null);
   const total = seen.reduce((a, m) => a + (m.visits ?? 0), 0);
+  const [habit] = await rows(`with sess as (
+        select session_id, extract(epoch from max(created_at) - min(created_at)) sec, count(*) pages,
+               bool_or(coalesce(standalone,false)) app
+          from ${ranged} group by 1),
+      days as (select distinct customer_auth_subject s, (${local("created_at")})::date d from ${visits}),
+      gaps as (select d - lag(d) over (partition by s order by d) gap from days),
+      weeks as (select s, bool_or(d > (now() at time zone '${TZ}')::date - 7) cur,
+                       bool_or(d <= (now() at time zone '${TZ}')::date - 7 and d > (now() at time zone '${TZ}')::date - 14) prev
+                  from days group by 1)
+    select (select percentile_cont(0.5) within group (order by sec) from sess where pages > 1) sec,
+           (select round(100.0 * count(*) filter (where app) / nullif(count(*),0)) from sess) app,
+           (select percentile_cont(0.5) within group (order by gap) from gaps where gap is not null) gap,
+           (select round(100.0 * count(*) filter (where cur and prev) / nullif(count(*) filter (where prev),0)) from weeks) back`);
+  const h = habit ?? {};
   const s = stick[0] ?? {};
+  const pct = (v: unknown) => (v === null || v === undefined ? "–" : `${num(v)}%`);
   return {
     kpi: [
+      { label: "Member aktif 30 hari", value: String(num(s["mau"])) },
       { label: "Aktif 24 jam", value: String(num(s["dau"])) },
-      { label: "Aktif 7 hari", value: String(num(s["wau"])) },
-      { label: "Aktif 30 hari", value: String(num(s["mau"])) },
+      { label: "Total kunjungan", value: String(total) },
+      { label: "Kunjungan / member", value: seen.length ? (total / seen.length).toFixed(1) : "–" },
       {
-        label: "Harian / bulanan",
+        label: "Lama kunjungan (median)",
+        value: h["sec"] === null ? "–" : duration(num(h["sec"])),
+      },
+      { label: "Dari aplikasi terpasang", value: pct(h["app"]) },
+    ],
+    stickiness: [
+      { label: "DAU", value: String(num(s["dau"])) },
+      { label: "WAU", value: String(num(s["wau"])) },
+      { label: "MAU", value: String(num(s["mau"])) },
+      {
+        label: "DAU / MAU",
         value: num(s["mau"]) ? `${Math.round((num(s["dau"]) / num(s["mau"])) * 100)}%` : "–",
       },
-      { label: "Kunjungan member", value: String(total) },
-      { label: "Kunjungan / member", value: seen.length ? (total / seen.length).toFixed(1) : "–" },
+      { label: "Jeda antar kunjungan", value: h["gap"] === null ? "–" : `${num(h["gap"])} hari` },
+      { label: "Kembali minggu berikutnya", value: pct(h["back"]) },
     ],
     members: list,
     daily,
@@ -298,6 +337,7 @@ export async function trafficExtra(r: ResolvedRange): Promise<TrafficExtra> {
     heat,
     searches,
     changes,
+    fresh,
   ] = await Promise.all([
     rows(`select (select count(distinct coalesce(visitor_id, session_id)) from site_events where created_at > now() - interval '5 minutes')::int live,
                    count(*)::int sessions, coalesce(percentile_cont(0.5) within group (order by sec) filter (where pages > 1),0)::float avg,
@@ -372,14 +412,19 @@ export async function trafficExtra(r: ResolvedRange): Promise<TrafficExtra> {
            from k group by 1 having count(distinct session_id) >= 5
           order by abs(count(distinct session_id) filter (where cur) - count(distinct session_id) filter (where not cur)) desc limit 10`,
     ),
+    rows(`with first as (select coalesce(visitor_id, session_id) k, min((${local("created_at")})::date) d
+              from site_events where event_name='page_view' group by 1),
+            days as (select distinct coalesce(visitor_id, session_id) k, (${local("created_at")})::date d
+              from site_events where ${pv})
+          select to_char(days.d, 'DD Mon') label, count(*) filter (where days.d = first.d)::int fresh,
+                 count(*) filter (where days.d > first.d)::int back
+            from days join first using (k) group by days.d order by days.d`),
   ]);
   const h = head[0] ?? {};
   const grid = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
   for (const x of heat) grid[num(x["d"]) - 1]![num(x["h"])] = num(x["n"]);
   return {
     kpi: [
-      { label: "Online sekarang", value: String(num(h["live"])) },
-      { label: "Kunjungan (sesi)", value: String(num(h["sessions"])) },
       { label: "Lama kunjungan (median)", value: duration(num(h["avg"])) },
       {
         label: "Langsung keluar",
@@ -399,6 +444,45 @@ export async function trafficExtra(r: ResolvedRange): Promise<TrafficExtra> {
     heat: grid,
     searches,
     changes,
+    newDaily: fresh.map((x) => ({ label: String(x["label"]), value: num(x["fresh"]) })),
+    returningDaily: fresh.map((x) => ({ label: String(x["label"]), value: num(x["back"]) })),
+  };
+}
+
+export async function memberActivity(raw: unknown): Promise<MemberActivity> {
+  const { id } = z.object({ id: z.string().min(1).max(200) }).parse(raw);
+  await requireAdmin();
+  const [pages, trail, source] = await Promise.all([
+    rows(
+      `select path label, count(*)::int value from site_events
+        where event_name = 'page_view' and customer_auth_subject = $1 group by 1 order by 2 desc limit 5`,
+      [id],
+    ),
+    rows(
+      `select to_char(${local("created_at")}, 'DD Mon HH24:MI') at, event_name, path, target from site_events
+        where customer_auth_subject = $1 order by created_at desc limit 8`,
+      [id],
+    ),
+    rows(
+      `select coalesce(nullif(utm_source,''), nullif(referrer_host,'')) src from site_events
+        where customer_auth_subject = $1 and coalesce(nullif(utm_source,''), nullif(referrer_host,'')) is not null
+        order by created_at desc limit 1`,
+      [id],
+    ),
+  ]);
+  const VERB: Record<string, string> = {
+    page_view: "Buka",
+    click: "Ketuk",
+    checkout_start: "Mulai checkout",
+    order_start: "Buat pesanan",
+  };
+  return {
+    pages: pages.map((x) => ({ label: String(x["label"]), value: num(x["value"]) })),
+    trail: trail.map((x) => ({
+      at: String(x["at"]),
+      text: `${VERB[String(x["event_name"])] ?? String(x["event_name"])} ${x["event_name"] === "click" ? String(x["target"] ?? "") : String(x["path"] ?? "")}`.trim(),
+    })),
+    source: str(source[0]?.["src"]),
   };
 }
 
