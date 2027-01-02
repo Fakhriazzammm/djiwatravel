@@ -2,6 +2,7 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
+import { TrafficExtraPanel, UsersExtraPanel } from "@/components/admin-analytics-extra";
 import { AdminShell, AdminSurface } from "@/components/admin-shell";
 import {
   AlertsStrip,
@@ -18,6 +19,7 @@ import { INSIGHT_TAB_LABEL, INSIGHT_TABS } from "@/lib/analytics-insights";
 import { AdminRangePicker } from "@/components/admin-range-picker";
 import { RANGE_KEYS, parseDay } from "@/lib/date-range";
 import { getAnalyticsInsights } from "@/lib/analytics-insights.fn";
+import { getAnalyticsExtra } from "@/lib/analytics-engagement.fn";
 
 export const Route = createFileRoute("/admin/analytics")({
   beforeLoad: () => requireAdmin(),
@@ -34,7 +36,16 @@ export const Route = createFileRoute("/admin/analytics")({
     from: parseDay(search.from) === null ? undefined : search.from,
     to: parseDay(search.to) === null ? undefined : search.to,
   }),
-  loader: ({ deps }) => getAnalyticsInsights({ data: deps }),
+  loader: async ({ deps }) => {
+    const { tab } = deps;
+    const [insights, extra] = await Promise.all([
+      getAnalyticsInsights({ data: deps }),
+      tab === "pengguna" || tab === "traffic"
+        ? getAnalyticsExtra({ data: { ...deps, tab } })
+        : null,
+    ]);
+    return { ...insights, extra };
+  },
   component: AdminAnalytics,
 });
 
@@ -100,8 +111,11 @@ function AdminAnalytics() {
         </p>
       </AdminSurface>
       <AlertsStrip alerts={data.alerts} />
+      {data.extra?.error && <p className="mb-3 text-xs text-brand-red">{data.extra.error}</p>}
+      {tab === "pengguna" && data.extra?.users && <UsersExtraPanel data={data.extra.users} />}
       {tab === "pengguna" && <UsersPanel result={data.users} />}
       {tab === "traffic" && <TrafficInsightPanel result={data.traffic} />}
+      {tab === "traffic" && data.extra?.traffic && <TrafficExtraPanel data={data.extra.traffic} />}
       {tab === "funnel" && <FunnelPanel result={data.funnel} />}
       {tab === "pendapatan" && <RevenuePanel result={data.revenue} />}
       {tab === "destinasi" && <DestinationsPanel result={data.destinations} />}
