@@ -5,7 +5,15 @@ import { sendAdminNotify } from "@/lib/admin-notify-compose.fn";
 import { getOutreachAudience } from "@/lib/analytics-engagement.fn";
 import { BLANK_DRAFT } from "@/lib/email-templates";
 
-export type Outreach = { emails: string[]; title: string; body: string; href: string };
+export type Channel = "push" | "email";
+export type Outreach = {
+  emails: string[];
+  title: string;
+  body: string;
+  href: string;
+  /** Omitted = both channels preselected. */
+  channel?: Channel | undefined;
+};
 type Audience = Awaited<ReturnType<typeof getOutreachAudience>>;
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : "Gagal mengirim.");
@@ -14,8 +22,8 @@ const field = "w-full rounded-lg border border-border bg-surface px-3 py-2 text-
 /** Manual send to the chosen customers over the existing push and email pipelines. */
 export function OutreachDialog({ start, onClose }: { start: Outreach; onClose: () => void }) {
   const [draft, setDraft] = useState(start);
-  const [push, setPush] = useState(true);
-  const [email, setEmail] = useState(true);
+  const [push, setPush] = useState(start.channel !== "email");
+  const [email, setEmail] = useState(start.channel !== "push");
   const [audience, setAudience] = useState<Audience | null>(null);
   const [busy, setBusy] = useState(false);
   const [notes, setNotes] = useState<string[]>([]);
@@ -118,15 +126,44 @@ export function OutreachDialog({ start, onClose }: { start: Outreach; onClose: (
             </option>
           ))}
         </select>
-        <label className="flex items-center gap-2 text-xs">
-          <input type="checkbox" checked={push} onChange={(e) => setPush(e.target.checked)} />
-          Notifikasi & push{" "}
-          {audience && `(${audience.accounts} akun, ${audience.push} dengan push aktif)`}
-        </label>
-        <label className="flex items-center gap-2 text-xs">
-          <input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} />
-          Email {audience && `(${audience.emailable} penerima, yang berhenti langganan dilewati)`}
-        </label>
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            {
+              label: "Push notifikasi",
+              on: push,
+              toggle: () => setPush(!push),
+              note: audience
+                ? `${audience.accounts} akun · ${audience.push} push aktif`
+                : "memuat…",
+            },
+            {
+              label: "Email",
+              on: email,
+              toggle: () => setEmail(!email),
+              note: audience ? `${audience.emailable} penerima` : "memuat…",
+            },
+          ].map((c) => (
+            <button
+              key={c.label}
+              type="button"
+              aria-pressed={c.on}
+              disabled={sent}
+              onClick={c.toggle}
+              className={`rounded-xl border p-2 text-left ${c.on ? "border-brand-red bg-brand-red/10" : "border-border"}`}
+            >
+              <span className="block text-xs font-bold">
+                {c.on ? "✓ " : ""}
+                {c.label}
+              </span>
+              <span className="block text-[10px] text-muted-foreground">{c.note}</span>
+            </button>
+          ))}
+        </div>
+        {push && audience && audience.push < audience.accounts && (
+          <p className="text-[10px] text-muted-foreground">
+            Akun tanpa push aktif tetap menerima notifikasi di dalam aplikasi.
+          </p>
+        )}
         {notes.map((n) => (
           <p key={n} role="status" className="text-xs font-semibold">
             {n}

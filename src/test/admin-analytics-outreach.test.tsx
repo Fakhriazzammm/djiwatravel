@@ -58,7 +58,7 @@ afterEach(cleanup);
 describe("analytics outreach popup", () => {
   it("opens for one user without leaving the page", async () => {
     render(<UserSections data={data} />);
-    fireEvent.click(screen.getAllByRole("button", { name: "Kirim" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Push ke a@contoh.id" }));
     expect(await screen.findByText("Kirim ke 1 pelanggan")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Kirim sekarang" })).toBeTruthy();
   });
@@ -66,7 +66,11 @@ describe("analytics outreach popup", () => {
   it("opens in bulk for the ticked users", async () => {
     render(<UserSections data={data} />);
     fireEvent.click(screen.getByLabelText("Pilih semua"));
-    fireEvent.click(screen.getByRole("button", { name: "Push / email massal (2)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Email massal (2)" }));
     expect(await screen.findByText("Kirim ke 2 pelanggan")).toBeTruthy();
+    const pressed = (name: RegExp) =>
+      screen.getByRole("button", { name }).getAttribute("aria-pressed");
+    expect(pressed(/Push notifikasi/)).toBe("false");
+    expect(pressed(/Email \d|Email.*(penerima|memuat)/)).toBe("true");
   });
 });

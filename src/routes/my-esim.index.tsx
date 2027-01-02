@@ -21,6 +21,7 @@ import { TopupFlow } from "@/components/topup-flow";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import { EsimWallet } from "@/components/esim-wallet";
 import { EsimStatusBadge } from "@/components/esim-status-badge";
+import { PushOptInPrompt } from "@/components/push-opt-in-row";
 import { EsimMenu, type EsimSection } from "@/components/esim-menu";
 import { Page, Wordmark, btnPrimary, group, label } from "@/components/shell";
 import { destinationArt } from "@/lib/destination-art";
@@ -521,6 +522,7 @@ function MyEsim() {
         </div>
       ) : (
         <>
+          <PushOptInPrompt />
           <EsimWallet active={active} pending={pending} />
           {history.length > 0 &&
             (showHistory || active.length + pending.length === 0 ? (

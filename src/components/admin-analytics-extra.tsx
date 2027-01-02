@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Bars, Block, Columns, DataTable, Empty, Heat } from "@/components/admin-analytics-ui";
-import { OutreachDialog, type Outreach } from "@/components/admin-outreach-dialog";
+import { OutreachDialog, type Channel, type Outreach } from "@/components/admin-outreach-dialog";
 import { formatRupiah } from "@/lib/admin-dashboard-metrics";
 import { toCsv } from "@/lib/analytics-insights";
 import { getMemberActivity } from "@/lib/analytics-engagement.fn";
@@ -62,6 +62,7 @@ const SORTS = {
   spend: "Belanja terbesar",
 } as const;
 
+const CHANNEL = { push: "Push", email: "Email" } as const;
 const TONE = {
   Aktif: "bg-emerald-50 text-emerald-700",
   "Mulai sepi": "bg-amber-50 text-amber-700",
@@ -76,7 +77,7 @@ function StatusPill({ member }: { member: Member }) {
 
 const waLink = (phone: string) => `https://wa.me/${phone.replace(/\D/g, "").replace(/^0/, "62")}`;
 
-function MemberDetail({ member, onSend }: { member: Member; onSend: () => void }) {
+function MemberDetail({ member, onSend }: { member: Member; onSend: (channel: Channel) => void }) {
   const [data, setData] = useState<MemberActivity | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -97,9 +98,17 @@ function MemberDetail({ member, onSend }: { member: Member; onSend: () => void }
       hint={`${member.name ?? "Member"} · ${member.email ?? "tanpa email"}`}
       action={
         <div className="flex flex-wrap justify-end gap-1">
-          <button type="button" className={btn} disabled={!member.email} onClick={onSend}>
-            Kirim push / email
-          </button>
+          {(["push", "email"] as const).map((channel) => (
+            <button
+              key={channel}
+              type="button"
+              className={btn}
+              disabled={!member.email}
+              onClick={() => onSend(channel)}
+            >
+              Kirim {CHANNEL[channel]}
+            </button>
+          ))}
           {member.whatsapp && (
             <a
               className={`${btn} inline-flex items-center`}
@@ -173,7 +182,8 @@ export function UserSections({ data }: { data: UsersExtra }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [selected, setSelected] = useState<string | null>(data.members[0]?.id ?? null);
   const [outreach, setOutreach] = useState<Outreach | null>(null);
-  const compose = (emails: string[], kind: ActionKind) => setOutreach({ emails, ...MESSAGE[kind] });
+  const compose = (emails: string[], kind: ActionKind, channel?: Channel) =>
+    setOutreach({ emails, channel, ...MESSAGE[kind] });
   const key = (m: Member) =>
     sort === "visits"
       ? (m.visits ?? -1)
@@ -267,14 +277,17 @@ export function UserSections({ data }: { data: UsersExtra }) {
           <button type="button" className={btn} onClick={exportCsv}>
             CSV
           </button>
-          <button
-            type="button"
-            className={`${btn} ml-auto bg-brand-red text-white`}
-            disabled={!(picked.length || allEmails.length)}
-            onClick={() => compose(picked.length ? picked : allEmails, "quiet")}
-          >
-            Push / email massal ({picked.length || allEmails.length})
-          </button>
+          {(["push", "email"] as const).map((channel) => (
+            <button
+              key={channel}
+              type="button"
+              className={`${btn} bg-brand-red text-white ${channel === "push" ? "ml-auto" : ""}`}
+              disabled={!(picked.length || allEmails.length)}
+              onClick={() => compose(picked.length ? picked : allEmails, "quiet", channel)}
+            >
+              {CHANNEL[channel]} massal ({picked.length || allEmails.length})
+            </button>
+          ))}
         </div>
         <div className="max-h-96 overflow-auto">
           <table className="w-full whitespace-nowrap text-left text-xs">
@@ -353,13 +366,19 @@ export function UserSections({ data }: { data: UsersExtra }) {
                   </td>
                   <td className="py-1" onClick={(e) => e.stopPropagation()}>
                     {m.email && (
-                      <button
-                        type="button"
-                        className={btn}
-                        onClick={() => compose([m.email!], "quiet")}
-                      >
-                        Kirim
-                      </button>
+                      <div className="flex gap-1">
+                        {(["push", "email"] as const).map((channel) => (
+                          <button
+                            key={channel}
+                            type="button"
+                            className={btn}
+                            aria-label={`${CHANNEL[channel]} ke ${m.email}`}
+                            onClick={() => compose([m.email!], "quiet", channel)}
+                          >
+                            {CHANNEL[channel]}
+                          </button>
+                        ))}
+                      </div>
                     )}
                   </td>
                 </tr>
@@ -373,7 +392,7 @@ export function UserSections({ data }: { data: UsersExtra }) {
       {member && (
         <MemberDetail
           member={member}
-          onSend={() => member.email && compose([member.email], "quiet")}
+          onSend={(channel) => member.email && compose([member.email], "quiet", channel)}
         />
       )}
 

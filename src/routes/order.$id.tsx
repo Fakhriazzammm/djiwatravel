@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { EsimMenu } from "@/components/esim-menu";
+import { PushOptInPrompt } from "@/components/push-opt-in-row";
 import { CircleCheck } from "lucide-react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Check, Printer, Receipt, RefreshCw } from "lucide-react";
@@ -53,6 +54,7 @@ function Shell({ children }: { children: ReactNode }) {
   return (
     <Page tabs={false}>
       {children}
+      <PushOptInPrompt />
       <EsimMenu section="saya" />
     </Page>
   );
