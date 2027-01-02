@@ -28,8 +28,12 @@ const primary = `tap mt-3 flex min-h-11 w-full items-center justify-center gap-2
 
 type Filter = "all" | "active" | "pending";
 
+/** The size as sold: the package name says "3 GB" where the raw byte count rounds to 3.2 GB. */
 const quota = (o: Order) =>
-  o.unlimited ? "Unlimited" : o.volumeBytes ? formatGb(o.volumeBytes) : "";
+  o.unlimited
+    ? "Unlimited"
+    : (/\d+(\.\d+)?\s?(GB|MB)/i.exec(o.packageName ?? "")?.[0] ??
+      (o.volumeBytes ? formatGb(o.volumeBytes) : ""));
 const title = (o: Order) =>
   [locationCodesLabel(o.locationCodes), quota(o)].filter(Boolean).join(" ");
 const shortDate = (at: number) =>
